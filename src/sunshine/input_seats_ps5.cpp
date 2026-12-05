@@ -50,6 +50,7 @@ struct gamepad_owner_t {
     const void *key;
     std::string owner;
     uint32_t picked;
+    uint32_t features = 0;  // x-ml-general.featureFlags (set_gamepad_features)
 };
 std::mutex gamepad_owners_mutex;
 std::vector<gamepad_owner_t> gamepad_owners;
@@ -66,6 +67,13 @@ uint32_t gamepad_picked(const feedback_queue_t &queue) {
     std::lock_guard lock(gamepad_owners_mutex);
     for (const auto &entry : gamepad_owners)
         if (entry.key == queue.get() && !entry.queue.expired()) return entry.picked;
+    return 0;
+}
+
+uint32_t gamepad_features(const feedback_queue_t &queue) {
+    std::lock_guard lock(gamepad_owners_mutex);
+    for (const auto &entry : gamepad_owners)
+        if (entry.key == queue.get() && !entry.queue.expired()) return entry.features;
     return 0;
 }
 
@@ -90,6 +98,14 @@ void set_gamepad_owner(const feedback_queue_t &queue, std::string_view owner, ui
     }
     forget_card_in_use(std::string(owner));
     greet_spectator(std::string(owner), picked);
+}
+
+// Right after set_gamepad_owner (Sunshine patch 0054), before the session's gamepads arrive.
+void set_gamepad_features(const feedback_queue_t &queue, std::uint32_t features) {
+    if (!queue) return;
+    std::lock_guard lock(gamepad_owners_mutex);
+    for (auto &entry : gamepad_owners)
+        if (entry.key == queue.get()) entry.features = features;
 }
 
 paired_device_t paired_device(const std::string &cert) {

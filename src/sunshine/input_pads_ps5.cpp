@@ -6,6 +6,7 @@
 #include "control/client_app.hpp"
 #include "control/menu_access.hpp"
 #include "input/gamepad_map.hpp"
+#include "input/haptic_pcm.hpp"
 #include "input/pad_roles.hpp"
 #include "input/pad_touch.hpp"
 #include "input/profile_rules.hpp"
@@ -67,9 +68,12 @@ int alloc_gamepad(input_t &input, const gamepad_id_t &id, const gamepad_arrival_
     if (id.globalIndex < 0 || id.globalIndex >= MAX_GAMEPADS) return -1;
     const std::string owner = gamepad_owner(feedback);
     const uint32_t picked = gamepad_picked(feedback);
+    const uint32_t features = gamepad_features(feedback);
     std::lock_guard lock(input->mutex);
     input->feedback[id.globalIndex] = std::move(feedback);
     input->client_index[id.globalIndex] = id.clientRelativeIndex;
+    input->waveform_session[id.globalIndex] = features & prospero::haptic_pcm::kSessionFeature;
+    input->waveform_controller[id.globalIndex] = false;  // set_gamepad_capabilities, right after
     input->touch_combo[id.globalIndex] = !prospero::has_touchpad(arrival.capabilities, arrival.supportedButtons);
     input->combo[id.globalIndex] = {};
     if (input->touch_combo[id.globalIndex])
@@ -122,6 +126,7 @@ int rebind_gamepad(input_t &input, const gamepad_id_t &id, feedback_queue_t feed
     if (id.globalIndex < 0 || id.globalIndex >= MAX_GAMEPADS) return -1;
     const int nr = id.globalIndex;
     const uint32_t picked = gamepad_picked(feedback);
+    const uint32_t features = gamepad_features(feedback);
     std::lock_guard lock(input->mutex);
     // Another stream of its device takes the slot over, as at a reconnect: a request or turn of it ends.
     pass_slot_gone(*input, nr, true);
@@ -146,8 +151,20 @@ int rebind_gamepad(input_t &input, const gamepad_id_t &id, feedback_queue_t feed
     input->watch_told[nr] = {};
     input->feedback[id.globalIndex] = std::move(feedback);
     input->client_index[id.globalIndex] = id.clientRelativeIndex;
+    input->waveform_session[id.globalIndex] = features & prospero::haptic_pcm::kSessionFeature;
     request_motion(*input, id.globalIndex);
     return 0;
+}
+
+// The arrival's capabilities, also of a retained gamepad its new stream rebound (Sunshine patch 0054).
+void set_gamepad_capabilities(input_t &input, const gamepad_id_t &id, std::uint16_t capabilities) {
+    if (id.globalIndex < 0 || id.globalIndex >= MAX_GAMEPADS) return;
+    std::lock_guard lock(input->mutex);
+    const bool plays = capabilities & prospero::haptic_pcm::kControllerCapability;
+    if (plays && !input->waveform_controller[id.globalIndex])
+        BOOST_LOG(info) << "PS5 virtual pad "sv << id.globalIndex << ": its client plays DualSense haptics"sv
+                        << (input->waveform_session[id.globalIndex] ? ""sv : ", but its stream didn't ask for them"sv);
+    input->waveform_controller[id.globalIndex] = plays;
 }
 
 // What a slot keeps of the pad it held, forgotten when that pad is taken off the console (the stream's pad left, or its

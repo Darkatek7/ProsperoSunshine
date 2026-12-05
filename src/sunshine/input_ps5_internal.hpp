@@ -123,6 +123,9 @@ struct input_raw_t {
     std::array<prospero::TouchpadCombo, MAX_GAMEPADS> combo{};
     std::array<feedback_queue_t, MAX_GAMEPADS> feedback{};
     std::array<uint8_t, MAX_GAMEPADS> client_index{};
+    // Whether each slot's client plays the DualSense waveform: its controller said so (capability 0x8000) and its session
+    // asked for it (feature 0x04). input/haptic_pcm.hpp.
+    std::array<bool, MAX_GAMEPADS> waveform_controller{}, waveform_session{};
     std::array<std::array<uint8_t, 2>, MAX_GAMEPADS> motors{};
     std::array<std::array<uint8_t, 3>, MAX_GAMEPADS> colors{};
     std::array<prospero::TriggerBlock, MAX_GAMEPADS> triggers{};
@@ -208,7 +211,9 @@ struct input_raw_t {
     std::jthread output_thread;
     std::jthread haptic_thread;
     prospero::HapticEnvelope haptics;
-    std::atomic_bool haptics_enabled{false};  // haptic_mode = rumble
+    std::atomic_bool haptics_enabled{false};  // haptic_mode = rumble or native
+    std::atomic_bool haptics_native{false};   // haptic_mode = native
+    std::atomic_int haptic_percent{100};      // haptic_strength, for the waveform
     std::array<prospero::MotorChoice, MAX_GAMEPADS> motor_choice{};
     // Passing the controller (input/pass_control.hpp, input_pass_ps5.cpp): the request or turn; per slot, whether its
     // client has to let go before its input goes on (who got the controller at a handover), and whether it was taken off
@@ -264,6 +269,11 @@ extern input_raw_t *live_input;
 void note_credential_restore();
 std::string gamepad_owner(const feedback_queue_t &queue);
 uint32_t gamepad_picked(const feedback_queue_t &queue);
+uint32_t gamepad_features(const feedback_queue_t &queue);
+// Whether the haptic channel goes to slot nr's client as the waveform rather than as rumble. Caller holds input.mutex.
+inline bool plays_waveform(const input_raw_t &input, int nr) {
+    return input.haptics_native && input.waveform_controller[nr] && input.waveform_session[nr] && input.feedback[nr];
+}
 paired_device_t paired_device(const std::string &cert);
 std::string profile_name(uint32_t user);
 std::optional<prospero::ProfileSet> profiles_of(const std::string &uuid);

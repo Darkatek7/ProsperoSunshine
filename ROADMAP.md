@@ -211,6 +211,14 @@ nur ein erfolgreicher Build.
     Stream in dieser Wartezeit, wartet das Ende der Sitzung sie ab (bis zu 5 s statt 1 s), und eine Wiederöffnung des
     anderen Aufnahmeplatzes wartet so lange hinter ihr; beides trifft nur, während ein gestartetes Spiel die Ausgabe
     übernimmt.
+24. **Haptik als Wellenform** (Issue 72, `haptic_mode = native`, Sunshine-Patch 0054, `src/input/haptic_pcm.hpp`): Der Host
+    schickt den Haptik-Kanal einem Client mit Vibepollos Wellenform-Erweiterung als Meldung `0x5601` (5 ms 48 kHz 16 Bit
+    Stereo, unzuverlässig auf ENet-Kanal 8), wenn die Sitzung Merkmal `0x04` und der Controller Fähigkeit `0x8000` nennt;
+    die anderen bekommen weiter Rumble (`docs/re/haptics.md`, „Wellenform zum Client“). Gebaut und mit Unit-Tests geprüft,
+    **auf der Konsole noch nicht**. Offen: Nightjar unter Android und auf dem Mac mit einem DualSense am USB-Kabel in Teardown
+    und Astro's Playroom, die Verzögerung gegenüber Rumble, und ob die Uhr des Kanals (64 Frames je 21,3 ms) gegen die des
+    Hosts so wenig driftet wie angenommen. Danach, getrennt: der Controller-Lautsprecher über `sceAvcap2OpenPadSpk` als
+    `0x5602` (Issue 68), erst als Probe.
 
 ## Bis 1.0
 
@@ -240,8 +248,7 @@ Haptik von PS5-Spielen als Rumble (eine Annäherung, ab Werk aus) und ein abschw
 Weiter offen: weitere Firmware-Versionen (Checkliste `docs/firmware-porting.md`; ResourceArbitrator per NID, Rest live zu
 prüfen).
 
-Bewusst nicht geplant: echte Haptik (Moonlight hat keinen Kanal dafür, der Host gibt nur ihren Pegel als Rumble weiter);
-harte Trigger nach dem Stream lassen sich nur in Moonlight beheben. AV1, Mikrofon und Internetzugriff durch den Host selbst
+Bewusst nicht geplant: harte Trigger nach dem Stream lassen sich nur in Moonlight beheben. AV1, Mikrofon und Internetzugriff durch den Host selbst
 (Moonlight über das Internet geht mit der eigenen Portfreigabe oder Tailscale).
 
 ## Risiken

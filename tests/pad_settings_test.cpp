@@ -55,7 +55,13 @@ int main() {
     assert(bad.notes.size() == 3);
     assert(bad.notes[0] == "trigger_knock_strength isn't a whole number from 0 to 100, using 100");
     assert(bad.notes[1] == "haptic_strength isn't a whole number from 0 to 200, using 100");
-    assert(bad.notes[2] == "haptic_mode is neither rumble nor off, using off");
+    assert(bad.notes[2] == "haptic_mode is neither rumble, native nor off, using off");
+
+    // native: the waveform where the client plays it, so rumble for the others too.
+    const std::map<std::string, std::string> wave{{"haptic_mode", "native"}};
+    const auto native = read_pad_settings(wave);
+    assert(native.native && native.rumble && native.notes.empty());
+    assert(!good.native && !(native == good));
 
     puts("PASS: pad settings (percentages: clean numbers in range, 100 and a note for anything else; haptic_mode)");
     return 0;

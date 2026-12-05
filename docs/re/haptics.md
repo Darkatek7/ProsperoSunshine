@@ -5,6 +5,31 @@ Spiele für die PS5 steuern den DualSense über einen Audio-ähnlichen Haptik-Ka
 `sunshine.conf` während eines Streams `sceAvcap2ReadHaptic` und gibt den Pegel als Rumble weiter
 (`poll_haptics` in `src/sunshine/input_ps5.cpp`, `src/platform/ps5/haptic_envelope.hpp`).
 
+## Wellenform zum Client (`haptic_mode = native`, nicht auf der Konsole geprüft)
+
+Vibepollo (ein Sunshine-Fork für Windows und Linux) hat eine Erweiterung, die die Haptik selbst zum Client bringt, festgelegt in
+`src/ControllerHaptics.h` von Nonary/moonlight-common-c: Steuermeldung `0x5601`, verschlüsselt wie die anderen, aber
+unzuverlässig auf ENet-Kanal 8. Inhalt nach dem Kopf: Version 1, Format 1 (48 kHz, 16 Bit, Stereo), Controller, Folgenummer,
+Zahl der Frames (240, also 5 ms), reserviert 0, dann die Samples links und rechts, alles Little Endian. Der Client verlangt sie
+mit Bit `0x04` in `x-ml-general.featureFlags` und je Controller mit Fähigkeit `0x8000` in der Ankunftsmeldung. Das gepinnte Sunshine
+liest beides schon, nutzt es aber nicht.
+
+Der Kanal der Konsole hat 3 kHz, die Rate, die ein DualSense über Bluetooth bekommt. Mit `native` macht der Host aus jedem Paket
+16 Bit (mit `haptic_strength`), aus jedem Sample 16 linear verbundene (48 kHz) und daraus Blöcke zu 240 Frames
+(`src/input/haptic_pcm.hpp`). Ein Paket ergibt 1024 Frames, gut vier Blöcke. Gesendet wird einer je 5 ms aus der
+Steuerschleife (Sunshine-Patch 0054), denn Nightjar hält höchstens 960 Frames (20 ms) vor und leert seine Schlange, wenn mehr
+kommt oder ein Block älter als 20 ms ist (`DualSenseHapticsQueue.java`, `controller_audio.rs`); ein ganzes Paket auf einmal
+wäre jedes Mal verworfen worden. Nach einer Stockung gehen höchstens zwei Blöcke zusammen, mehr als drei Pakete Rückstand
+fallen weg. Stille nach den letzten vier Blöcken geht nicht hinaus; der Client kehrt 100 ms nach dem letzten Ton zum Rumble
+zurück.
+
+Wie beim Rumble bekommt nur der Client des Host-Pads die Wellenform (oder wer es gerade fährt), und nur, wenn beide Bits gesetzt
+sind. Dann geht der Kanal nicht zusätzlich als Rumble an diesen Client; das klassische Rumble eines Spiels bleibt. Alle anderen
+Clients bekommen den Kanal wie mit `rumble`. Das Log nennt, welcher Pad die Wellenform bekommt.
+
+Clients (Stand Dezember 2026, aus den Quellen): Nightjar (Android und macOS nur mit DualSense am USB-Kabel, ab Werk aus),
+Delos (Android, USB) und Nonarys moonlight-qt (Windows und Linux, USB und Bluetooth; auf macOS ohne Haptik).
+
 ## Gemessen auf 13.00
 
 Vom Maintainer mit `haptic_mode = rumble` (Review von PR 35): `OpenHaptic 0 2 2 <RA-Id> flag=0 rc=0`, `haptic Start rc=0`, etwa 0,3 s nach

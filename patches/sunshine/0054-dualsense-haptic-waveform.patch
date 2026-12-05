@@ -1,0 +1,201 @@
+ProsperoSunshine: the console's haptic channel as Vibepollo's DualSense waveform (0x5601), paced one 5 ms block at a time
+
+diff --git a/src/platform/common.h b/src/platform/common.h
+index 2f974ae..d5e8891 100644
+--- a/src/platform/common.h
++++ b/src/platform/common.h
+@@ -5,6 +5,7 @@
+ #pragma once
+ 
+ // standard includes
++#include <algorithm>
+ #include <bitset>
+ #include <filesystem>
+ #include <functional>
+@@ -122,6 +123,7 @@ namespace platf {
+     set_rgb_led,  ///< Set RGB LED
+     set_player_leds,  ///< Set player indicator LEDs
+     set_adaptive_triggers,  ///< Set adaptive triggers
++    haptics_pcm,  ///< ProsperoSunshine: one packet of the console's haptic channel, sent as DualSense waveform blocks (0x5601)
+   };
+ 
+   /**
+@@ -229,6 +231,23 @@ namespace platf {
+       return msg;
+     }
+ 
++    /**
++     * @brief ProsperoSunshine: one packet of the console's haptic channel for a controller that plays the waveform.
++     *
++     * @param id Controller identifier.
++     * @param samples 3 kHz 16-bit stereo, left and right.
++     * @param frames Number of stereo frames, at most 64.
++     * @return Feedback message describing the samples.
++     */
++    static gamepad_feedback_msg_t make_haptics_pcm(std::uint16_t id, const std::int16_t *samples, std::size_t frames) {
++      gamepad_feedback_msg_t msg;
++      msg.type = gamepad_feedback_e::haptics_pcm;
++      msg.id = id;
++      msg.data.haptics_pcm.frames = static_cast<std::uint8_t>(std::min<std::size_t>(frames, msg.data.haptics_pcm.samples.size() / 2));
++      std::copy_n(samples, msg.data.haptics_pcm.frames * 2, msg.data.haptics_pcm.samples.begin());
++      return msg;
++    }
++
+     gamepad_feedback_e type;  ///< Feedback command type stored in the union payload.
+     std::uint16_t id;  ///< Controller identifier associated with this message.
+ 
+@@ -266,6 +285,11 @@ namespace platf {
+         std::array<uint8_t, 10> left;  ///< Left adaptive-trigger effect parameters.
+         std::array<uint8_t, 10> right;  ///< Right adaptive-trigger effect parameters.
+       } adaptive_triggers;  ///< Adaptive-trigger effect payload.
++
++      struct {
++        std::uint8_t frames;  ///< Stereo frames in samples.
++        std::array<std::int16_t, 128> samples;  ///< 3 kHz 16-bit stereo from the console's haptic channel.
++      } haptics_pcm;  ///< ProsperoSunshine: haptic waveform payload.
+     } data;  ///< Controller feedback payload for the selected feedback type.
+   };
+ 
+@@ -1315,6 +1339,23 @@ namespace platf {
+    */
+   void set_gamepad_owner(const feedback_queue_t &feedback_queue, std::string_view owner, uint32_t requested_profile);
+ 
++  /**
++   * @brief ProsperoSunshine: tell the platform which Moonlight features (x-ml-general.featureFlags) a session asked for.
++   *
++   * @param feedback_queue The session's feedback queue, as set_gamepad_owner was given it.
++   * @param ml_feature_flags The session's flags, such as the DualSense waveform (0x04).
++   */
++  void set_gamepad_features(const feedback_queue_t &feedback_queue, std::uint32_t ml_feature_flags);
++
++  /**
++   * @brief ProsperoSunshine: the capabilities a client's controller arrival named, also for a retained gamepad it rebinds.
++   *
++   * @param input The platform input.
++   * @param id The gamepad.
++   * @param capabilities LI_CCAP_* flags of the arrival.
++   */
++  void set_gamepad_capabilities(input_t &input, const gamepad_id_t &id, std::uint16_t capabilities);
++
+   /**
+    * @brief ProsperoSunshine: called right before a call that may hang, such as binding a stream port.
+    *
+diff --git a/src/input.cpp b/src/input.cpp
+index d2895c9..8494323 100644
+--- a/src/input.cpp
++++ b/src/input.cpp
+@@ -1827,7 +1827,10 @@ namespace input {
+       util::endian::little(packet->capabilities),
+       util::endian::little(packet->supportedButtonFlags),
+     };
+-    static_cast<void>(alloc_gamepad(input, packet->controllerNumber, arrival));
++    // ProsperoSunshine: also for a retained gamepad, which alloc_gamepad only rebinds.
++    if (const auto id = alloc_gamepad(input, packet->controllerNumber, arrival); id >= 0) {
++      platf::set_gamepad_capabilities(platf_input, {id, packet->controllerNumber}, arrival.capabilities);
++    }
+   }
+ 
+   /**
+diff --git a/src/stream.cpp b/src/stream.cpp
+index 81d6852..37acbe6 100644
+--- a/src/stream.cpp
++++ b/src/stream.cpp
+@@ -40,6 +40,7 @@ extern "C" {
+ #include "utility.h"
+ #include "video/frame_pacing.hpp"
+ #include "control/session_run.hpp"
++#include "input/haptic_pcm.hpp"
+ 
+ constexpr int IDX_START_A = 0;  ///< Control-stream message index for the first stream-start packet.
+ constexpr int IDX_START_B = 1;  ///< Control-stream message index for the second stream-start packet.
+@@ -451,8 +452,8 @@ namespace stream {
+      * @param peer Remote endpoint associated with the socket.
+      * @return Network operation status.
+      */
+-    int send(const std::string_view &payload, net::peer_t peer) {
+-      if (auto packet = enet_packet_create(payload.data(), payload.size(), ENET_PACKET_FLAG_RELIABLE); enet_peer_send(peer, 0, packet)) {
++    int send(const std::string_view &payload, net::peer_t peer, std::uint8_t channel = 0, bool reliable = true) {
++      if (auto packet = enet_packet_create(payload.data(), payload.size(), reliable ? ENET_PACKET_FLAG_RELIABLE : 0); enet_peer_send(peer, channel, packet)) {
+         enet_packet_destroy(packet);
+ 
+         return -1;
+@@ -563,6 +564,8 @@ namespace stream {
+       std::uint32_t seq;  ///< Sequence number for the next encrypted control message.
+ 
+       platf::feedback_queue_t feedback_queue;  ///< Queue of controller feedback awaiting control-channel delivery.
++      std::array<prospero::haptic_pcm::Pacer, 16> haptics;  ///< ProsperoSunshine: each controller's waveform, sent one 5 ms block at a time.
++      bool haptics_told = false;  ///< ProsperoSunshine: a waveform without the session's flag or a refused send was logged.
+       safe::mail_raw_t::event_t<video::hdr_info_t> hdr_queue;  ///< Queue of HDR metadata awaiting control-channel delivery.
+     } control;  ///< Runtime state for the encrypted GameStream control channel.
+ 
+@@ -1137,6 +1140,16 @@ namespace stream {
+         encrypted_payload;
+ 
+       payload = encode_control(session, util::view(plaintext), encrypted_payload);
++    } else if (msg.type == platf::gamepad_feedback_e::haptics_pcm) {
++      // ProsperoSunshine: paced by send_haptics, not sent here.
++      if (!(session->config.mlFeatureFlags & prospero::haptic_pcm::kSessionFeature) || msg.id >= session->control.haptics.size()) {
++        if (!std::exchange(session->control.haptics_told, true)) {
++          BOOST_LOG(warning) << "Haptic waveform dropped: the session didn't ask for it (featureFlags "sv << session->config.mlFeatureFlags << ')';
++        }
++        return 0;
++      }
++      session->control.haptics[msg.id].push(msg.data.haptics_pcm.samples.data(), msg.data.haptics_pcm.frames, std::chrono::steady_clock::now());
++      return 0;
+     } else {
+       BOOST_LOG(error) << "Unknown gamepad feedback message type"sv;
+       return -1;
+@@ -1152,6 +1165,37 @@ namespace stream {
+     return 0;
+   }
+ 
++  /**
++   * @brief ProsperoSunshine: send the waveform blocks that are due, one per controller every 5 ms, as Vibepollo's 0x5601.
++   *
++   * @param session The session object.
++   */
++  void send_haptics(session_t *session) {
++    namespace pcm = prospero::haptic_pcm;
++    if (!session->control.peer || !(session->config.mlFeatureFlags & pcm::kSessionFeature)) {
++      return;
++    }
++    const auto now = std::chrono::steady_clock::now();
++    for (std::uint16_t id = 0; id < session->control.haptics.size(); ++id) {
++      while (const auto block = session->control.haptics[id].next(now)) {
++        std::array<std::uint8_t, 4 + pcm::kPayloadSize> plaintext;
++        plaintext[0] = static_cast<std::uint8_t>(pcm::kPacketType);
++        plaintext[1] = static_cast<std::uint8_t>(pcm::kPacketType >> 8);
++        plaintext[2] = static_cast<std::uint8_t>(pcm::kPayloadSize);
++        plaintext[3] = static_cast<std::uint8_t>(pcm::kPayloadSize >> 8);
++        const auto body = pcm::encode(id, *block);
++        std::ranges::copy(body, plaintext.begin() + 4);
++        std::array<std::uint8_t, sizeof(control_encrypted_t) + crypto::cipher::round_to_pkcs7_padded(sizeof(plaintext)) + crypto::cipher::tag_size>
++          encrypted_payload;
++        const auto payload = encode_control(session, util::view(plaintext), encrypted_payload);
++        if (session->broadcast_ref->control_server.send(payload, session->control.peer, pcm::kChannel, false) &&
++            !std::exchange(session->control.haptics_told, true)) {
++          BOOST_LOG(warning) << "Haptic waveform not sent: the client has "sv << session->control.peer->channelCount << " control channels"sv;
++        }
++      }
++    }
++  }
++
+   /**
+    * @brief Send the selected HDR mode to the connected client over the control channel.
+    *
+@@ -1410,6 +1454,7 @@ namespace stream {
+ 
+               send_feedback_msg(session, *feedback_msg);
+             }
++            send_haptics(session);
+ 
+             auto &hdr_queue = session->control.hdr_queue;
+             while (session->control.peer && hdr_queue->peek()) {
+@@ -2523,6 +2568,7 @@ namespace stream {
+       // The mail hands out the same queue while someone holds it: the new input's, or a resumed input's once it is rebound.
+       session.owner_queue = session.mail->queue<platf::gamepad_feedback_msg_t>(mail::gamepad_feedback);
+       platf::set_gamepad_owner(session.owner_queue, session.client_cert, session.requested_profile);
++      platf::set_gamepad_features(session.owner_queue, session.config.mlFeatureFlags);
+       session.input = input::alloc(session.mail, session.input_session_id);
+ 
+       session.broadcast_ref = broadcast.ref();
