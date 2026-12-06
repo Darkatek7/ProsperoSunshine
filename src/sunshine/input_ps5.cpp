@@ -138,7 +138,8 @@ static void load_pad_settings(input_raw_t &input, bool first) {
 
 // Reads what the system wants from each pad at the cadence of Remote Play's own reader and passes on
 // changes of the motors, the light bar and the trigger effects. Only titles using the classic two-motor rumble set the motors;
-// see docs/re/pad-output.md. Every half second, while pads are open, it also looks whether a game is in front.
+// see docs/re/pad-output.md. Every half second, while pads are open or a slot only watches, it also looks whether a game
+// is in front.
 // How often the host checks that the console left its seated devices in their profiles (keep_owners).
 constexpr auto owner_check = 100ms;
 
@@ -169,7 +170,10 @@ static void poll_pad_output(std::stop_token stop, input_raw_t *input) {
                 input->streaming_known = true;
             }
             if (front) input->game_in_front = *front;
-            any_pad = std::any_of(input->pads.begin(), input->pads.end(), [](const ps_pad *pad) { return pad != nullptr; });
+            // A slot that only watches counts too: its device may ask for the controller of one at the console, which needs
+            // to know whether a game is in front (pass_ask) while the host has no pad on the console at all.
+            any_pad = std::any_of(input->pads.begin(), input->pads.end(), [](const ps_pad *pad) { return pad != nullptr; }) ||
+                      std::any_of(input->spectating.begin(), input->spectating.end(), [](bool watches) { return watches; });
             check_seat_switches(*input);
             pass_tick(*input);
             release_keyboard_ps(*input);
