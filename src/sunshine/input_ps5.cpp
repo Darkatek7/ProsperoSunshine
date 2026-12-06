@@ -29,6 +29,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -207,6 +208,13 @@ static void poll_pad_output(std::stop_token stop, input_raw_t *input) {
                 prospero::TriggerBlock triggers;
                 std::memcpy(triggers.data(), output.triggers, sizeof output.triggers);
                 set_triggers(*input, nr, triggers);
+                // Field 6, the mode the game set with scePadSetVibrationMode: whether it drives the haptics or the classic motors.
+                if (input->vibration_mode[nr] != output.values[0]) {
+                    input->vibration_mode[nr] = output.values[0];
+                    BOOST_LOG(debug) << "PS5 virtual pad "sv << nr << " vibration mode "sv << output.values[0] << ", fields 7 to 12 "sv
+                                     << output.values[1] << ',' << output.values[2] << ',' << output.values[3] << ','
+                                     << output.values[4] << ',' << output.values[5] << ',' << output.flag_b;
+                }
             }
         }
         std::this_thread::sleep_for(10ms);
@@ -254,6 +262,11 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
     prospero::HapticSplitter splitter;
     std::array<int16_t, prospero::kHapticFrames * 2> pcm{};
     int waveform_to = -1;  // the slot the waveform went to last, for the log
+    struct {
+        unsigned packets = 0, sound = 0;
+        float peak = 0;
+        std::chrono::steady_clock::time_point next{};
+    } heard;
     auto opened_at = std::chrono::steady_clock::now();
     std::error_code attempt_ec;
     if (std::filesystem::exists(haptic_attempt(), attempt_ec)) {
@@ -394,6 +407,19 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
                 waveform_to = to;
             }
             if (to >= 0) input->feedback[to]->raise(gamepad_feedback_msg_t::make_haptics_pcm(input->client_index[to], pcm.data(), frames));
+            // What the channel carries, every 5 s at debug: whether a game drives it at all, or only the classic motors.
+            ++heard.packets;
+            float peak = 0;
+            for (std::size_t i = 0; i < frames * 2; ++i) peak = std::max(peak, std::isfinite(samples[i]) ? std::fabs(samples[i]) : 0.0f);
+            if (peak >= 0.001f) ++heard.sound;
+            heard.peak = std::max(heard.peak, peak);
+            if (const auto now = std::chrono::steady_clock::now(); now >= heard.next) {
+                if (heard.packets)
+                    BOOST_LOG(debug) << "PS5 haptics: "sv << heard.packets << " packets in 5 s, "sv << heard.sound << " with sound, peak "sv
+                                     << heard.peak << (to >= 0 ? ", as the waveform"sv : ", as rumble"sv);
+                heard = {};
+                heard.next = now + 5s;
+            }
         } else {
             std::this_thread::sleep_for(2ms);
         }

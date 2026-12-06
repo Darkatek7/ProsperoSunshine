@@ -129,6 +129,7 @@ struct input_raw_t {
     std::array<std::array<uint8_t, 2>, MAX_GAMEPADS> motors{};
     std::array<std::array<uint8_t, 3>, MAX_GAMEPADS> colors{};
     std::array<prospero::TriggerBlock, MAX_GAMEPADS> triggers{};
+    std::array<uint32_t, MAX_GAMEPADS> vibration_mode{};  // output field 6 as last logged (docs/re/pad-output.md)
     std::array<prospero::PadTouch, MAX_GAMEPADS> touch{};
     kbm_t shared;                             // removed when no session is left (client_session)
     std::vector<std::pair<uint64_t, int>> owner_fixes;  // keep_owners: times each bus id was seated back
