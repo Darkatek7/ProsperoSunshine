@@ -115,6 +115,29 @@ Issue 36“) und ein Debug-Build in jedem Release („Debug-Build (PR 29) zusamm
 
 ## Neuere Nachweise
 
+### Release 0.8.1, CI-Dateien auf der Konsole (2026-12-06, 13.00)
+
+Konsolenrunde p91 mit den CI-Dateien des Tags `v0.8.1` (`deb53269`), für dauernd installiert: App `v01.000.037` neu
+registriert, einmal gestartet (`installed the bundled host`, Autoload-Slot nachgezogen), über `app.quit` geschlossen, Host
+mit `host_restart.elf` neu gestartet. Host-Datei, Kopie im Autoload-Slot und ELF der App bytegleich mit dem aus dem Archiv;
+`0.8.1 commit=deb53269`, `controller_table=ready`.
+
+- **Streams, Startbildschirm, 30 s:** H.264 1080p60 1795 Bilder, HEVC 1080p60 1794, HEVC 4K60 1784; je 0 fehlend, jedes
+  Bild dekodiert, bei HEVC hatte jedes Bild seine Referenz (`rfi_verify`).
+- **Ein Controller an der Konsole übernimmt das Profil, normale Variante:** Testclient 1 mit Controller über der
+  Mario-64-Demo, sein Pad als User1. Der Controller der Testwerkzeuge kam dazu, die Konsole fragte „Who's using this
+  controller?“. Der Fokus stand dabei auf User2 (Bildschirmfoto nach einem ersten Stream, ohne laufenden Stream); mit
+  Links und Kreuz bekam er User1 (`[Assign] … UserId:0x1ea2f4d9`, danach `sceMbusDisconnectDevice` auf dem Pad des Streams
+  wie mit dem DualSense). 1,65 s nach der Zuweisung nahm der Host sein Pad vom Profil (`left its profile`), der nächste
+  Druck des Streams kam nicht dazu (`not added: a controller at the console is on its profile`). Nach `ps5_detach` kam
+  der nächste Druck wieder als User1 dazu, ohne Frage. 5071 Bilder, 0 fehlend.
+- **Debug-Datei aus dem Speicher:** `0.8.1-debug commit=deb53269`, Selbsttest `problems=0`, H.264 1795 und HEVC 1793
+  Bilder, 0 fehlend.
+- **Stopps:** 3, jeder mit `exit_value=0`, ohne Coredump. Beim Schließen der App wieder `Exit spawn failed : 0x80aa001a`,
+  ohne Absturz, wie bei 0.8.0.
+- **Danach:** Zustandsdateien und `autoload.txt` bytegleich mit vorher, Verlauf ohne die Teststreams, kein `control_lan`,
+  kein Controller der Testwerkzeuge.
+
 ### Ein Controller an der Konsole übernimmt sein Profil vom Stream (2026-12-05, 13.00, Debug-Build `202f7ab2` aus dem Speicher, nicht veröffentlicht)
 
 Konsolenrunden p89 (installierter Host 0.8.0) und p90 (Debug-Build `202f7ab2` aus dem Speicher), mit dem echten DualSense
