@@ -555,6 +555,7 @@ input_t input() {
                         << " profile(s); on a device with profiles of its own, that decides PS and Create"sv;
     raw->game_in_front = game_in_front();
     load_pad_settings(*raw, true);
+    take_over_at_start();
     raw->output_thread = std::jthread(poll_pad_output, raw);
     raw->haptic_thread = std::jthread(poll_haptics, raw);
     {

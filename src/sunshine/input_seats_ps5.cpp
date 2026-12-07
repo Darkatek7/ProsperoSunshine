@@ -21,11 +21,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -900,6 +903,7 @@ void close_welcome(input_raw_t &input) {
 
 static void turn_off_at_console(input_raw_t &input, int nr, uint32_t user, const std::vector<uint64_t> &targets,
                                 const std::string &who);
+static bool can_turn_off();
 
 // Caller holds input.mutex. No device names or profile ids in the log: it goes into the report people post.
 pad_open add_pad(input_raw_t &input, int nr, bool host, bool take_over) {
@@ -1031,7 +1035,7 @@ pad_open add_pad(input_raw_t &input, int nr, bool host, bool take_over) {
     // so, and not how to ask for another player's controller, which the same hold would otherwise be.
     const auto may_take = [&](const prospero::ProfileUse &use) {
         return input.take_over_on && prospero::takes_over(true, plan.kind, use) &&
-               input.take_over_gate.may_try(cert, std::chrono::steady_clock::now());
+               input.take_over_gate.may_try(cert, std::chrono::steady_clock::now()) && can_turn_off();
     };
     // A controller at the console is on the profile the pad would play as: it watches, and a press tries again (at most
     // once a second, prospero::tries_open), so it joins once that controller is off. Not for the rest of the stream as
@@ -1628,11 +1632,35 @@ void give_way(input_raw_t &input) {
 
 // --- Taking a profile over from a controller at the console (input/take_over.hpp) ---
 
+// While this file exists the host turns no controller at the console off, whatever take_over_at_console says: the host
+// stopped during that call once (it was measured on 13.00 only; elsewhere its form isn't known). Delete it to try again.
+static std::filesystem::path take_over_blocked_file() { return platf::appdata() / "take_over_blocked"; }
+// Exists while the call runs. Found at the start, the host stopped in it, and take_over_blocked is made, so that one bad
+// call can't stop every host after it at the next hold.
+static std::filesystem::path take_over_attempt_file() { return platf::appdata() / "take_over_attempt"; }
+
+void take_over_at_start() {
+    std::error_code ec;
+    if (!std::filesystem::exists(take_over_attempt_file(), ec)) return;
+    BOOST_LOG(warning) << "PS5 input: the host stopped while it turned a controller at the console off; no profile is taken "
+                          "over until "sv
+                       << take_over_blocked_file().string() << " is deleted"sv;
+    std::ofstream(take_over_blocked_file()).flush();
+    std::filesystem::remove(take_over_attempt_file(), ec);
+}
+
+// Whether the host can turn a controller at the console off: the call resolved on this firmware, and it didn't stop a host
+// before (take_over_blocked).
+static bool can_turn_off() {
+    std::error_code ec;
+    return ps_mbus_disconnect_ready() == 0 && !std::filesystem::exists(take_over_blocked_file(), ec);
+}
+
 // Pad nr sits in the profile now, beside the controllers at the console on it (targets, from the read before its bind):
-// each of them still listed is turned off, and take_over_tick looks whether they went. Until then give_way leaves the pad
-// alone. What its client holds now (the hold's Up+Triangle) stays out of the game until it lets go, as at a handover of
-// passing the controller. A call the console refused undoes it at take_over_tick's next look. Bus ids in the log, no
-// profile ids or names. Caller holds input.mutex.
+// each of them still on the profile is turned off, and take_over_tick looks whether they went. Until then give_way leaves
+// the pad alone. What its client holds now (the hold's Up+Triangle) stays out of the game until it lets go, as at a
+// handover of passing the controller. A call the console refused, or a table that can't tell after the bind, undoes it at
+// take_over_tick's next look. Bus ids in the log, no profile ids or names. Caller holds input.mutex.
 static void turn_off_at_console(input_raw_t &input, int nr, uint32_t user, const std::vector<uint64_t> &targets,
                                 const std::string &who) {
     const auto now = std::chrono::steady_clock::now();
@@ -1640,28 +1668,39 @@ static void turn_off_at_console(input_raw_t &input, int nr, uint32_t user, const
     check = {input.pads[nr], user, {}, false, now, now};
     const gamepad_state_t &held = input.last_state[nr];
     input.pass_gate[nr] = prospero::handover_holds(held.buttonFlags, held.lt, held.rt, held.lsX, held.lsY, held.rsX, held.rsY);
-    // Read again after the bind: one that went meanwhile isn't called for. A read that can't be gone by goes by the one
-    // before the bind, which listed them a moment ago.
-    const auto after = at_console(input, false, give_way_removed_ms);
+    // Read again after the bind: only a controller still on the profile is turned off, not one that went or moved to
+    // another profile meanwhile. Right after the bind the table may show the stream's own controller still moving (owner
+    // changed), so up to three reads 50 ms apart; one that still can't tell goes by the read before the bind, which listed
+    // them on the profile a moment ago.
+    auto after = at_console(input, false, give_way_removed_ms);
+    for (int read = 1; read < 3 && !after.table.known(); ++read) {
+        std::this_thread::sleep_for(50ms);
+        after = at_console(input, false, give_way_removed_ms);
+    }
+    if (!after.table.known())
+        BOOST_LOG(info) << "PS5 virtual pad "sv << nr << ": the console's controller table can't be gone by after its bind ("sv
+                        << prospero::table_gap_name(after.table.gap) << "); it goes by the read before"sv;
     for (const uint64_t device : targets) {
-        const bool listed = !after.table.known() || std::any_of(after.table.controllers.begin(), after.table.controllers.end(),
-                                                                [&](const auto &entry) { return entry.first == device; });
         char id[24];
         std::snprintf(id, sizeof id, "0x%llx", static_cast<unsigned long long>(device));
-        if (!listed) {
+        check.turned_off.push_back(device);  // looked for all the same
+        if (after.table.known() && prospero::still_on(after.table, user, {device}) != prospero::Answer::yes) {
             BOOST_LOG(info) << "PS5 virtual pad "sv << nr << ": the controller at the console "sv << id
-                            << " went before it was turned off"sv;
-            check.turned_off.push_back(device);  // looked for all the same
+                            << " left the profile before it was turned off"sv;
             continue;
         }
-        // Said before the call: should it hang, this line is the record.
+        // Said before the call: should it hang, this line is the record, and take_over_attempt the next host's.
         BOOST_LOG(info) << "PS5 virtual pad "sv << nr << ": turning the controller at the console "sv << id << " off"sv;
+        std::error_code ec;
+        std::ofstream(take_over_attempt_file()).flush();
         const int rc = ps_mbus_disconnect(device);
-        check.turned_off.push_back(device);
+        std::filesystem::remove(take_over_attempt_file(), ec);
         if (rc == 0) continue;
+        // The take-over is undone: another controller on the profile isn't turned off for nothing.
         check.refused = true;
         BOOST_LOG(warning) << "PS5 virtual pad "sv << nr << ": the console refused to turn the controller at the console "sv << id
                            << " off ("sv << rc << "); the take-over is undone"sv;
+        break;
     }
     if (check.refused) return;
     BOOST_LOG(info) << "PS5 virtual pad "sv << nr << " took its profile over; "sv << targets.size()
@@ -1704,7 +1743,7 @@ static void undo_take_over(input_raw_t &input, int nr, bool refused, prospero::A
 
 bool take_over_hold(input_raw_t &input, int nr) {
     if (!input.take_over_on || nr < 0 || nr >= MAX_GAMEPADS || input.pads[nr] || !input.waiting[nr] || !input.spectating[nr] ||
-        input.released[nr] || input.owner[nr].empty() || ps_profile_bind_ready() != 0)
+        input.released[nr] || input.owner[nr].empty() || ps_profile_bind_ready() != 0 || !can_turn_off())
         return false;
     const std::string cert = input.owner[nr];
     const auto device = paired_device(cert);

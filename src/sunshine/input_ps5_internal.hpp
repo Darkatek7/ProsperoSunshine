@@ -341,6 +341,9 @@ bool take_over_hold(input_raw_t &input, int nr);
 // The check after a take-over: the controllers turned off went, or the stream's pad goes off again. From poll_pad_output,
 // which calls it often; it reads the table once a second while a check runs. Caller holds input.mutex.
 void take_over_tick(input_raw_t &input);
+// At the host's start: a host before it stopped while it turned a controller at the console off (take_over_attempt), and
+// taking a profile over is blocked until take_over_blocked is deleted.
+void take_over_at_start();
 
 // input_pads_ps5.cpp
 void request_motion(const input_raw_t &input, int nr);
