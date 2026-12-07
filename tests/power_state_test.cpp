@@ -27,9 +27,13 @@ int main() {
         assert(!watch.left());
         assert(watch.feed(PowerState{1000, 0x200000}) == Step::leaving);
         assert(watch.left());
-        // Said once: what comes after, also a working console after waking, stops nothing a second time.
-        assert(watch.feed(PowerState{1000, 0x200400}) == Step::same);
-        assert(watch.feed(PowerState{1000, 0}) == Step::same);
+        // Further non-working states do not report another departure. Working again re-arms the watch.
+        assert(watch.feed(PowerState{1000, 0x200400}) == Step::changed);
+        assert(watch.feed(std::nullopt) == Step::same);
+        assert(watch.left());
+        assert(watch.feed(PowerState{1000, 0}) == Step::changed);
+        assert(!watch.left());
+        assert(watch.feed(PowerState{1000, 0x400}) == Step::leaving);
         assert(watch.left());
     }
     {
@@ -67,6 +71,6 @@ int main() {
         assert(!watch.left());
     }
 
-    std::cout << "PASS: power state (working by state and status, leaving once and only after working, failed "
+    std::cout << "PASS: power state (working by state and status, leaving once until working again, failed "
                  "readings ignored)\n";
 }

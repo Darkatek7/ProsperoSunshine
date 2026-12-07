@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Whether the console is leaving its working state (rest mode, power off), from the two event flags the system keeps
 // for it: SceSystemStateMgrInfo holds the state as a number, SceSystemStateMgrStatus the bits of a change under way.
-// The host can't stay through rest mode (README, "Known limits"), so main_ps5.cpp stops it when this says so, while
-// the console still runs its processes. Portable and tested (tests/power_state_test.cpp); the flags themselves are
+// Portable and tested (tests/power_state_test.cpp); the flags themselves are
 // read in src/platform/ps5/power_state.c.
 #pragma once
 
@@ -33,22 +32,23 @@ public:
     enum class Step {
         same,     // nothing new
         changed,  // another state or status than before, worth a debug line
-        leaving,  // the console was working and no longer is: stop the host. Said once.
+        leaving,  // the console was working and no longer is: said once until it works again
     };
 
     // A reading that failed (no value) changes nothing: a flag that can't be read must not stop a stream.
     constexpr Step feed(std::optional<PowerState> reading) {
-        if (!reading || left_) return Step::same;
+        if (!reading) return Step::same;
         const bool first = !last_;
         if (!first && *reading == *last_) return Step::same;
         last_ = reading;
         if (power_working(*reading)) {
             seen_working_ = true;
+            left_ = false;
             return Step::changed;
         }
         // A host started while the console still wakes up reads a state other than working at first. Only a console
         // that was seen working can leave it.
-        if (!seen_working_) return Step::changed;
+        if (!seen_working_ || left_) return Step::changed;
         left_ = true;
         return Step::leaving;
     }
