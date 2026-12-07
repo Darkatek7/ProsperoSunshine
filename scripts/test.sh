@@ -41,6 +41,7 @@ run_test shared_capture_test "$root/out/shared_capture_fake.o" "$root/src/platfo
 run_test gamepad_map_test
 run_test pad_roles_test
 run_test pad_touch_test
+run_test orientation_test
 run_test keyboard_map_test
 run_test text_typist_test
 run_test hevc_refs_test

@@ -20,7 +20,9 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <thread>
@@ -182,6 +184,7 @@ void forget_pad_state(input_raw_t &input, int nr) {
     input.motor_choice[nr] = {};
     input.triggers[nr] = {};
     input.touch[nr].clear();
+    input.motion[nr] = {};
     input.back[nr] = false;
     input.ps_held[nr] = false;
     input.combo[nr] = {};
@@ -287,6 +290,7 @@ static void hold_back(input_raw_t &input, int nr, const gamepad_state_t &state) 
         input.held_back[nr] = true;
         input.back[nr] = input.ps_held[nr] = false;
         input.touch[nr].clear();
+        input.motion[nr] = {};
         ps_pad_neutral(input.pads[nr]);
         BOOST_LOG(info) << "PS5 virtual pad "sv << nr << ": no game in front, and its profile doesn't reach the console's menus: its input waits"sv;
     }
@@ -407,11 +411,13 @@ void gamepad_touch(input_t &input, const gamepad_touch_t &touch) {
     const bool routed = pass_route(*input, nr, passed);
     if (!routed && !input->pads[nr]) return;
     auto &fingers = input->touch[nr];
-    // Sunshine sends this when a session ends and the pad stays. A last motion sample left in place would keep turning a
-    // game's camera; a client sending it mid-stream only loses the 10 ms to its next sample.
+    // Sunshine sends this when a session ends and the pad stays. Leave the pad and its filter at rest for the next stream.
     if (touch.eventType == prospero::moonlight::touch_cancel_all) {
         fingers.clear();
-        if (ps_pad *rest = routed ? passed : input->pads[nr]) ps_pad_rest(rest);
+        if (ps_pad *rest = routed ? passed : input->pads[nr]) {
+            input->motion[routed ? input->pass.holder() : nr] = {};
+            ps_pad_rest(rest);
+        }
         return;
     }
     // The touchpad moves the pointer of some of the console's screens.
@@ -431,20 +437,54 @@ void gamepad_touch(input_t &input, const gamepad_touch_t &touch) {
     ps_pad_set_touch(pad, fingers.count(), points.data());
 }
 
+static void log_motion(input_raw_t::pad_motion_t &motion, int nr, bool accel, std::chrono::steady_clock::time_point now) {
+    if (motion.log_start.time_since_epoch().count() == 0 || now - motion.last_sample >= 1s) {
+        motion.log_start = now;
+        motion.accel_samples = motion.gyro_samples = 0;
+    }
+    motion.last_sample = now;
+    const auto elapsed = now - motion.log_start;
+    if (elapsed < 2s) {
+        ++(accel ? motion.accel_samples : motion.gyro_samples);
+        return;
+    }
+    const float seconds = std::chrono::duration<float>(elapsed).count();
+    constexpr float deg = 180.0f / std::numbers::pi_v<float>;
+    const auto [up_x, up_y, up_z] = motion.filter.up_in_pad();
+    const float tilt_x = deg * std::atan2(-up_z, up_y);
+    const float tilt_z = deg * std::atan2(up_x, std::hypot(up_y, up_z));
+    const auto [x, y, z, w] = motion.filter.quaternion();
+    BOOST_LOG(debug) << "PS5 virtual pad "sv << nr << " motion: accel "sv << motion.accel_samples / seconds << " Hz, gyro "sv
+                     << motion.gyro_samples / seconds << " Hz, tilt X "sv << tilt_x << " deg, tilt Z "sv << tilt_z << " deg, q=("sv
+                     << x << ',' << y << ',' << z << ',' << w << ')';
+    motion.log_start = now;
+    motion.accel_samples = accel ? 1 : 0;
+    motion.gyro_samples = accel ? 0 : 1;
+}
+
 void gamepad_motion(input_t &input, const gamepad_motion_t &motion) {
     const int nr = motion.id.globalIndex;
     if (nr < 0 || nr >= MAX_GAMEPADS) return;
+    const auto now = std::chrono::steady_clock::now();
     std::lock_guard lock(input->mutex);
     ps_pad *passed = nullptr;
-    ps_pad *pad = pass_route(*input, nr, passed) ? passed : pad_for_input(*input, nr);
+    const bool routed = pass_route(*input, nr, passed);
+    ps_pad *pad = routed ? passed : pad_for_input(*input, nr);
     if (!pad) return;
-    if (motion.motionType == prospero::moonlight::motion_accel) {
-        const float xyz[3] = {prospero::accel_to_g(motion.x), prospero::accel_to_g(motion.y), prospero::accel_to_g(motion.z)};
-        ps_pad_set_acceleration(pad, xyz);
-    } else if (motion.motionType == prospero::moonlight::motion_gyro) {
-        const float xyz[3] = {prospero::gyro_to_rad(motion.x), prospero::gyro_to_rad(motion.y), prospero::gyro_to_rad(motion.z)};
-        ps_pad_set_angular_velocity(pad, xyz);
-    }
+    const bool accel = motion.motionType == prospero::moonlight::motion_accel;
+    if (!accel && motion.motionType != prospero::moonlight::motion_gyro) return;
+    const auto convert = accel ? prospero::accel_to_g : prospero::gyro_to_rad;
+    const prospero::Orientation::Vector xyz{convert(motion.x), convert(motion.y), convert(motion.z)};
+    const int destination = routed ? input->pass.holder() : nr;
+    auto &state = input->motion[destination];
+    using Sensor = prospero::Orientation::Sensor;
+    if (!state.filter.update(accel ? Sensor::accel : Sensor::gyro, xyz, now)) return;
+    ps_pad_set_orientation(pad, state.filter.quaternion().data());
+    if (accel)
+        ps_pad_set_acceleration(pad, xyz.data());
+    else
+        ps_pad_set_angular_velocity(pad, xyz.data());
+    log_motion(state, destination, accel, now);
 }
 
 std::vector<supported_gamepad_t> &supported_gamepads(input_t *) {

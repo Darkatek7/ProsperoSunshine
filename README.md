@@ -722,7 +722,8 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
   HDR10 values, and other screens may handle that differently. Screenshots that Windows takes of an HDR stream look washed out
   or burnt; that's the screenshot, not the stream.
 - The pad's touchpad and motion sensors are measured with the test client only, not yet with a real Moonlight client or in a game
-  that uses them. Motion has no orientation, because Moonlight sends none.
+  that uses them. The host estimates orientation from Moonlight's accelerometer and gyro readings. Heading can drift, and tilt
+  controls in games still need a console test.
 - Moonlight knows only the classic two-motor rumble. Games that drive the DualSense's haptics instead send nothing to your
   controller, unless **Vibration** in the app's Settings turns those haptics into a rough two-motor rumble, or with Native
   sends them as they are to a client with Vibepollo's waveform extension (see below). Whether your device vibrates also

@@ -72,6 +72,8 @@ int ps_pad_set_touch(ps_pad *pad, uint8_t count, const ps_pad_touch points[2]);
 int ps_pad_set_angular_velocity(ps_pad *pad, const float xyz[3]);
 // In g.
 int ps_pad_set_acceleration(ps_pad *pad, const float xyz[3]);
+// Stages a unit quaternion, w last, so the next sensor insert carries it with the sensor reading.
+void ps_pad_set_orientation(ps_pad *pad, const float xyzw[4]);
 // Lifts all fingers and puts motion at rest; buttons and sticks stay.
 int ps_pad_rest(ps_pad *pad);
 // Reads the current output state. Remote Play polls this every 10 ms.

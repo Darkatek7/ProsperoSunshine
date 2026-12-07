@@ -810,7 +810,11 @@ void close_welcome(input_raw_t &input) {
     const auto now = std::chrono::steady_clock::now();
     if (input.welcome_pressed >= 0) {
         if (now < input.welcome_release) return;
-        if (input.pads[input.welcome_pressed]) ps_pad_neutral(input.pads[input.welcome_pressed]);
+        const int nr = input.welcome_pressed;
+        if (input.pads[nr]) {
+            input.motion[nr] = {};
+            ps_pad_neutral(input.pads[nr]);
+        }
         input.welcome_pressed = -1;
     }
     if (now < input.welcome_check) return;
@@ -890,6 +894,7 @@ void close_welcome(input_raw_t &input) {
 // Caller holds input.mutex. No device names or profile ids in the log: it goes into the report people post.
 pad_open add_pad(input_raw_t &input, int nr, bool host) {
     auto *&pad = input.pads[nr];
+    input.motion[nr] = {};
     input.seat[nr] = 0;
     input.menu_checked[nr] = {};  // its menus go by the profile it gets
     input.held_back[nr] = false;
@@ -1185,6 +1190,7 @@ static bool switch_seat(input_raw_t &input, int nr, std::size_t &round) {
     input.colors[nr] = {};
     input.triggers[nr] = {};
     input.touch[nr].clear();
+    input.motion[nr] = {};
     input.unseated_since[nr] = {};  // what the bus said of the pad in its old profile
     input.unseated_told[nr] = false;
     uint32_t seated = next;
@@ -1482,6 +1488,7 @@ taken_off_t take_off(input_raw_t &input, int nr, bool from_page) {
     const gamepad_state_t &held = input.last_state[nr];
     off.holds = prospero::wakes_pad(held.buttonFlags, held.lt, held.rt, held.lsX, held.lsY, held.rsX, held.rsY);
     pass_pad_gone(input, nr);
+    input.motion[nr] = {};  // the neutral write also happens if removal is refused
     off.removal_rc = ps_pad_remove(input.pads[nr], &off.neutral_rc);
     if (prospero::pad_removal(off.neutral_rc, off.removal_rc) == prospero::PadRemoval::refused) return off;
     off.removed = true;

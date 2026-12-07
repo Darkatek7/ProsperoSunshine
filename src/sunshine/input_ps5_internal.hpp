@@ -8,6 +8,7 @@
 #include "input/gamepad_map.hpp"
 #include "input/haptic_pcm.hpp"
 #include "input/keyboard_map.hpp"
+#include "input/orientation.hpp"
 #include "input/pad_release.hpp"
 #include "input/pad_roles.hpp"
 #include "input/pad_settings.hpp"
@@ -135,6 +136,13 @@ struct input_raw_t {
     std::array<prospero::TriggerBlock, MAX_GAMEPADS> triggers{};
     std::array<uint32_t, MAX_GAMEPADS> vibration_mode{};  // output field 6 as last logged (docs/re/pad-output.md)
     std::array<prospero::PadTouch, MAX_GAMEPADS> touch{};
+    // Follows the virtual pad, including when a guest drives it. Reset with the pad's motion block.
+    struct pad_motion_t {
+        prospero::Orientation filter;
+        std::chrono::steady_clock::time_point log_start{}, last_sample{};
+        unsigned accel_samples = 0, gyro_samples = 0;
+    };
+    std::array<pad_motion_t, MAX_GAMEPADS> motion{};
     kbm_t shared;                             // removed when no session is left (client_session)
     std::vector<std::pair<uint64_t, int>> owner_fixes;  // keep_owners: times each bus id was seated back
     // Profiles the host signed in whose last controller left: signed out once their time comes (sign_out_due).
