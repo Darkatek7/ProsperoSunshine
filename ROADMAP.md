@@ -214,11 +214,19 @@ nur ein erfolgreicher Build.
 24. **Haptik als Wellenform** (Issue 72, `haptic_mode = native`, Sunshine-Patch 0054, `src/input/haptic_pcm.hpp`): Der Host
     schickt den Haptik-Kanal einem Client mit Vibepollos Wellenform-Erweiterung als Meldung `0x5601` (5 ms 48 kHz 16 Bit
     Stereo, unzuverlässig auf ENet-Kanal 8), wenn die Sitzung Merkmal `0x04` und der Controller Fähigkeit `0x8000` nennt;
-    die anderen bekommen weiter Rumble (`docs/re/haptics.md`, „Wellenform zum Client“). Gebaut und mit Unit-Tests geprüft,
-    **auf der Konsole noch nicht**. Offen: Nightjar unter Android und auf dem Mac mit einem DualSense am USB-Kabel in Teardown
+    die anderen bekommen weiter Rumble (`docs/re/haptics.md`, „Wellenform zum Client“). Seit 0.8.2; auf 13.00 mit dem
+    Testclient gemessen (STATUS, „Haptik als DualSense-Wellenform“), mit einem echten Client noch nicht. Offen: Nightjar unter Android und auf dem Mac mit einem DualSense am USB-Kabel in Teardown
     und Astro's Playroom, die Verzögerung gegenüber Rumble, und ob die Uhr des Kanals (64 Frames je 21,3 ms) gegen die des
     Hosts so wenig driftet wie angenommen. Danach, getrennt: der Controller-Lautsprecher über `sceAvcap2OpenPadSpk` als
     `0x5602` (Issue 68), erst als Probe.
+25. **Übernahme von einem Controller an der Konsole** (Issue 77, `take_over_at_console`, seit 0.8.2): auf 13.00 gemessen
+    (STATUS, „Profil von einem Controller an der Konsole übernehmen“). Offen auf der Konsole: das Zurückholen am DualSense
+    nach einer Übernahme, ein Gerät, das nicht als das Profil spielen darf, und 10.20. Issue 71, Fall B (den Controller an
+    ein Gerät weitergeben, das **nicht** als dieses Profil spielen darf), kann auf `ps_mbus_disconnect` und der Prüfung
+    danach (`input/take_over.hpp`) aufbauen.
+26. **Neigungssteuerung** (Issue 72, seit 0.8.2): Die Ausrichtung kommt an (STATUS, „Ausrichtung des Pads aus Moonlights
+    Bewegung“); offen ist, ob ein Spiel mit Neigungssteuerung die Richtung so erwartet (Quaternion oder sein Kehrwert,
+    Vorzeichen der Achsen), und `scePadResetOrientation`. Braucht ein solches Spiel oder einen Test eines Meldenden.
 
 ## Bis 1.0
 

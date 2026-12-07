@@ -355,7 +355,8 @@ this on.
 - Taking it back at the console works as before: turning the DualSense on brings up "Who's using this controller?", and
   picking the profile there gives it to the DualSense; the host takes the stream's controller off (below).
 - The call that turns the controller off was measured on 13.00: a DualSense turned off, and the game read the stream's
-  controller from its next press. The feature as a whole wasn't tried on a console yet, nor on other firmware. If the
+  controller from its next press. On 13.00 the whole take-over worked with a DualSense in Super Mario 64, and the tools'
+  virtual controller was given back after five seconds as described; other firmware is untried. If the
   host stops during that call, it leaves `take_over_blocked` in `/data/prosperosunshine/` and takes no profile over from
   then on; delete that file to let it try again.
 
@@ -753,8 +754,8 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
   HDR10 values, and other screens may handle that differently. Screenshots that Windows takes of an HDR stream look washed out
   or burnt; that's the screenshot, not the stream.
 - The pad's touchpad and motion sensors are measured with the test client only, not yet with a real Moonlight client or in a game
-  that uses them. The host estimates orientation from Moonlight's accelerometer and gyro readings. Heading can drift, and tilt
-  controls in games still need a console test.
+  that uses them. The host estimates orientation from Moonlight's accelerometer and gyro readings, and on 13.00 a title read
+  it as the host wrote it (test client). Heading can drift, and tilt controls in games still need a console test.
 - Moonlight knows only the classic two-motor rumble. Games that drive the DualSense's haptics instead send nothing to your
   controller, unless **Vibration** in the app's Settings turns those haptics into a rough two-motor rumble, or with Native
   sends them as they are to a client with Vibepollo's waveform extension (see below). Whether your device vibrates also
@@ -786,10 +787,10 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
   client also gets rumble if its stream's control connection isn't encrypted (control v2) or lacks the extension's channel;
   the log says why. Clients that play it are Nightjar (Android and Mac with the DualSense on a USB cable; turn on **USB
   DualSense driver** and **USB DualSense audio and haptics** under Controller), Delos (Android, USB) and Nonary's Moonlight
-  fork (Windows and Linux). Not tried on a console by us yet; the contributor who added it uses it daily with Delos and
-  Nightjar. If the host stops while the channel is open, or a call
-  into it crashes, the host leaves `haptic_blocked` in `/data/prosperosunshine/` and keeps the channel closed from then on;
-  delete that file to let it try again.
+  fork (Windows and Linux). On 13.00 the waveform reached our test client in full, about 184 blocks a second; we haven't
+  felt it with a real client, the contributor who added it uses it daily with Delos and Nightjar. If the host stops while
+  the channel is open, or a call into it crashes, the host leaves `haptic_blocked` in `/data/prosperosunshine/` and keeps
+  the channel closed from then on; delete that file to let it try again.
 - Moonlight can't wake the console. It wakes a host with a Wake-on-LAN packet, and the PS5 ignores those: it only wakes for
   Remote Play's own wake message. The host can't help either, because the console stops it in rest mode. To wake the console
   from your phone, use a Remote Play client that can wake it, such as chiaki-ng, then start Moonlight.
