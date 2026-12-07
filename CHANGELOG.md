@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **The host stops when the console goes to rest mode.** It watches the system's power state flags and ends as on QUIT,
+  with its streams, the capture session and its controllers, instead of sleeping with them. `quit_on_rest_mode = 0` in
+  `sunshine.conf` keeps the old behaviour. Tried on firmware 11.40 (`STATUS.md`).
+
 ## 0.8.1 (2026-12-05)
 
 ### Fixed

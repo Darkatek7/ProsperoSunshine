@@ -5,6 +5,7 @@
 #include "apps/titles.hpp"
 #include "control/control_server.hpp"
 #include "control/listener_watch.hpp"
+#include "control/power_state.hpp"
 #include "control/stream_list.hpp"
 #include "diag/thread_load.hpp"
 #include "input/title_profile.hpp"
@@ -34,6 +35,7 @@
 #include "src/video.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -50,6 +52,7 @@ extern "C" {
 #include <ps5/kernel.h>
 #include <ps5/klog.h>
 #include "platform/ps5/diag.h"
+#include "platform/ps5/power_state.h"
 #include "platform/ps5/ra_nids.h"
 int sceKernelSetProcessName(const char *name);
 }
@@ -366,6 +369,42 @@ int main(int argc, char *argv[]) {
                     taken.c_str());
     prospero::ControlServer control(shutdown_event);
     prospero::web::WebServer web(control, shutdown_event);
+    // The host can't stay through rest mode (README, "Known limits"): when the console leaves its working state, the host
+    // stops as on QUIT, with its streams, the capture session and its controllers, while the console still runs it.
+    // Nothing starts it again after waking. quit_on_rest_mode = 0 in sunshine.conf leaves the host running as before.
+    std::atomic<bool> stopped_for_rest{false};
+    std::jthread power_thread;
+    if (setting("quit_on_rest_mode") != "0") {
+        power_thread = std::jthread([&](std::stop_token stop) {
+            prospero::PowerWatch watch;
+            for (bool readable = false; !stop.stop_requested(); std::this_thread::sleep_for(100ms)) {
+                uint16_t state = 0;
+                uint64_t status = 0;
+                if (ps_power_read(&state, &status) != 0) {
+                    if (!readable) {
+                        BOOST_LOG(warning) << "Rest mode can't be noticed: the system's power state flags can't be read"sv;
+                        ps_diag_log("ProsperoSunshine: rest mode watch off, the power state flags can't be read\n");
+                        return;
+                    }
+                    continue;
+                }
+                readable = true;
+                const auto step = watch.feed(prospero::PowerState{state, status});
+                if (step == prospero::PowerWatch::Step::same) continue;
+                BOOST_LOG(debug) << "Power state "sv << state << ", status 0x"sv << std::hex << status << std::dec;
+                if (step != prospero::PowerWatch::Step::leaving) continue;
+                ps_diag_log("ProsperoSunshine: rest mode: the console leaves the working state (state=%u status=%#llx), "
+                            "the host stops\n", static_cast<unsigned>(state), static_cast<unsigned long long>(status));
+                BOOST_LOG(warning) << "The console leaves the working state (rest mode or power off): the host stops"sv;
+                stopped_for_rest = true;
+                shutdown_event->raise(true);
+                return;
+            }
+        });
+    } else {
+        BOOST_LOG(info) << "The host stays running when the console goes to rest mode (quit_on_rest_mode = 0)"sv;
+        ps_diag_log("ProsperoSunshine: host quit_on_rest_mode=0\n");
+    }
     for (bool again = true; again;) {
         ps_diag_trace("start the services: HTTP(S), RTSP, control socket, report, mDNS\n");
         std::jthread http_thread{nvhttp::start};
@@ -395,6 +434,8 @@ int main(int argc, char *argv[]) {
         ps_diag_log("ProsperoSunshine: host ready control_port=%u\n", prospero::ControlServer::port);
 
         again = wait_or_ports_lost(shutdown_event, ports, services, control);
+        // Rest mode takes the ports too: a host that stops for it does not start its services anew.
+        if (stopped_for_rest) again = false;
         if (again) {
             // The log files stop taking lines after rest mode; the old sunshine.log stays as its rotated copy.
             ps_diag_reopen();

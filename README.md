@@ -726,12 +726,11 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
 - Moonlight knows only the classic two-motor rumble. Games that drive the DualSense's haptics instead send nothing to your
   controller, unless **Vibration** in the app's Settings turns those haptics into a rough two-motor rumble (see below).
   Whether your device vibrates also depends on the Moonlight client.
-- **Rest mode is not supported.** Turn the console off instead, or leave it on. The host does start its services again after
-  waking, which worked in two tests on the home screen, with no game open and no stream running. With a game open and a
-  stream running, the console and the game came back in one test, but the host stayed unreachable until it was restarted.
-  In an earlier test, before the host did that, the console hung after waking and had to be switched off at the power
-  button; the cause is unknown. No more is planned here, so if the host doesn't answer after rest mode, restart it from
-  the app or restart the console.
+- **The host does not stay up through rest mode.** When the console goes to rest mode it stops itself, as with **Stop**:
+  running streams end, and the capture session and controllers are released. Start it again after waking (from the app, or
+  by loading the payload). `quit_on_rest_mode = 0` in `sunshine.conf` leaves it running as before; its ports are gone after
+  waking, it tries to start its services anew, and on one console a rest mode during a stream then left the console
+  unresponsive. Tried with `sceSystemStateMgrEnterStandby` and a Remote Play wake on firmware 11.40 only (`STATUS.md`).
 - Adaptive triggers work with Moonlight on a PC and a DualSense; the other official clients ignore them. A user reports them
   working with R3VALATiON's Artemis fork on Android and a DualSense over Bluetooth. Only Teardown has been tested. If a stream
   ends during an effect, the trigger stays stiff until you connect again, because Moonlight doesn't reset it.

@@ -225,6 +225,7 @@ extern const std::size_t prospero_web_asset_count = sizeof prospero_web_assets /
         src/control/autoload_host.cpp src/control/file_bridge.cpp app/src/psapp/autoload.cpp src/apps/titles.cpp
         src/apps/profile_card.cpp src/platform/ps5/title_launch.c
         src/platform/ps5/console_users.c src/platform/ps5/profile_seat.c src/platform/ps5/user_service.c
+        src/platform/ps5/power_state.c
         src/platform/ps5/thread_counters.cpp)
     # Sunshine includes its own headers as "src/..." and "..."; FFmpeg's internal headers include a
     # "config.h" that must not resolve to Sunshine's, hence -idirafter for the Sunshine tree.
