@@ -203,7 +203,9 @@ controller of the player's own device. All by button position, on any controller
 
 The web page's Players tab shows a waiting request with **Accept** and **Decline**, and a passed controller with **Take
 back**. When a controller at the console holds the game (a DualSense in the room), it can't be passed yet: the host
-can't read its buttons, and it never takes a controller away from someone in the room. The same goes when a controller
+can't read its buttons, and it never takes a controller away from someone in the room for a friend. Only a device that may
+play as that profile can take it from there, with **Take over at the console** on (see "Taking a profile over from the
+console" below). The same goes when a controller
 at the console plays as the player's profile next to the player's stream controller: the game may read either, so the
 request is refused with a notice and the friend may ask again at once. Someone in the room who turns a DualSense on and
 picks the player's profile at the console's question takes the controller over, and the friend's turn ends (see "A
@@ -271,7 +273,8 @@ It is off until you set a login, and nothing listens on its port before that.
   for a count of frames. The list is kept in
   `/data/prosperosunshine/stream_history.txt` and outlasts a host restart, and `sunshine.log` gets a `Stream ended:` line
   with the same numbers, without the device.
-- Settings changed on the page apply when the host starts again. After **Save** the page offers to restart it, and until
+- Settings changed on the page apply when the host starts again, except **Take over at the console** and the vibration
+  and trigger settings under Controller, which apply within seconds. After **Save** the page offers to restart it, and until
   then a banner says the saved settings aren't applied yet. The Experimental switches stay in the app, where they are
   checked against the firmware.
 
@@ -329,8 +332,31 @@ another device's controller joins that profile. Anything else at the console on 
 with another kind than a controller, which another kind of controller may be) keeps the rule from before the list for
 that profile (below).
 
+**Taking a profile over from the console** (off by default): a player who left their DualSense on downstairs can play
+their own profile from upstairs. With **Take over at the console** on (Controller in the web page's Settings,
+`take_over_at_console = 1` in `sunshine.conf`; read within seconds, also during a stream), the console's notice about that
+controller says how: hold **Up+Triangle** for 2 seconds on the stream's controller. The host then puts the stream's
+controller on the profile and turns the controller at the console off; the game reads the stream's controller from its
+next press, and the console says who took which profile over. Only a device that may play as that profile can (its card,
+its list of profiles, or as the console's user, by the rules above), and only when nothing but the controller at the
+console keeps it out: never a profile another stream's controller plays as, nor one held for another device.
+- The same hold asks another player for their controller (passing the controller, above) wherever a stream only watches
+  for another reason. Where a hold would take a profile over, the console's notice names only that.
+- A controller the console's call doesn't turn off stays on the profile, as the test tools' virtual controller did on
+  13.00. The host looks at the console's list of controllers from two seconds after the call on; if one it turned off is
+  still on the profile five seconds after it (or the list can't tell by then), it takes the stream's controller off again,
+  the console says so, and the stream only watches. So does a call the console refuses. The device may try again 20
+  seconds later; a hold before that is told how long.
+- The device's keyboard and mouse follow its controller, as always. A friend's turn with a stream's controller on that
+  profile ends as it does when someone at the console takes the profile (below).
+- Taking it back at the console works as before: turning the DualSense on brings up "Who's using this controller?", and
+  picking the profile there gives it to the DualSense; the host takes the stream's controller off (below).
+- The call that turns the controller off was measured on 13.00: a DualSense turned off, and the game read the stream's
+  controller from its next press. Not tried on other firmware yet.
+
 **Taking a profile over at the console:** turning a controller on at the console while a stream's controller plays as
-its profile brings up the console's "Who's using this controller?". Once that profile is picked there, the host takes
+its profile brings up the console's "Who's using this controller?" (also after the stream took the profile over from it,
+above). Once that profile is picked there, the host takes
 the stream's controller off within about two seconds, the console says so, and the game reads the controller at the
 console. Until now the stream's controller stayed and the game read only that one (measured on 13.00 with a DualSense,
 `STATUS.md`). The stream then only watches as above, and its next press after that controller is off plays as the
