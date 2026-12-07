@@ -204,7 +204,7 @@ controller of the player's own device. All by button position, on any controller
 The web page's Players tab shows a waiting request with **Accept** and **Decline**, and a passed controller with **Take
 back**. When a controller at the console holds the game (a DualSense in the room), it can't be passed yet: the host
 can't read its buttons, and it never takes a controller away from someone in the room for a friend. Only a device that may
-play as that profile can take it from there, with **Take over at the console** on (see "Taking a profile over from the
+play as that profile can take it from there, with **Take over** on (see "Taking a profile over from the
 console" below). The same goes when a controller
 at the console plays as the player's profile next to the player's stream controller: the game may read either, so the
 request is refused with a notice and the friend may ask again at once. Someone in the room who turns a DualSense on and
@@ -273,7 +273,7 @@ It is off until you set a login, and nothing listens on its port before that.
   for a count of frames. The list is kept in
   `/data/prosperosunshine/stream_history.txt` and outlasts a host restart, and `sunshine.log` gets a `Stream ended:` line
   with the same numbers, without the device.
-- Settings changed on the page apply when the host starts again, except **Take over at the console** and the vibration
+- Settings changed on the page apply when the host starts again, except **Take over** and the vibration
   and trigger settings under Controller, which apply within seconds. After **Save** the page offers to restart it, and until
   then a banner says the saved settings aren't applied yet. The Experimental switches stay in the app, where they are
   checked against the firmware.
@@ -333,7 +333,7 @@ with another kind than a controller, which another kind of controller may be) ke
 that profile (below).
 
 **Taking a profile over from the console** (off by default): a player who left their DualSense on downstairs can play
-their own profile from upstairs. With **Take over at the console** on (Controller in the web page's Settings,
+their own profile from upstairs. With **Take over** on (Controller in the app's or the web page's Settings,
 `take_over_at_console = 1` in `sunshine.conf`; read within seconds, also during a stream), the console's notice about that
 controller says how: hold **Up+Triangle** for 2 seconds on the stream's controller. The host then puts the stream's
 controller on the profile and turns the controller at the console off; the game reads the stream's controller from its
@@ -525,7 +525,7 @@ console as before. A device's own keyboard and mouse then play as the profile it
 don't count as using it: two devices that both play as the console's user type and point as that profile together, as
 the console's shared keyboard and mouse did before.
 
-**By game:** with **Keys by game** on (Controller in the app's Settings, `keyboard_mouse_profile_by_game = 1`, off by
+**By game:** with **Keys by game** on (Controller in the web page's Settings, `keyboard_mouse_profile_by_game = 1`, off by
 default) the running game picks the profile, from a map of about 3,000 PS4 and PS5 games made from Wikidata. In the web
 page's **Apps** tab, **Keyboard and mouse** gives any installed game a profile of your choice, which counts either way
 and for the game in front within a few seconds of the next key or mouse input. The choices go into

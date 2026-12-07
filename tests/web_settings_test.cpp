@@ -18,12 +18,17 @@ int main() {
     for (const auto &spec : psapp::option_specs()) assert(ids.count(static_cast<int>(spec.group)) == 1);
     for (const auto &spec : psapp::web_option_specs()) assert(ids.count(static_cast<int>(spec.group)) == 1);
 
-    // The keyboard's settings (docs/keyboard-profiles.md): by game in the app's Controller group, the other two on the web page
-    // only, found by find_option all the same, with the host's profiles and the host's range for the mouse.
+    // The keyboard's settings (docs/keyboard-profiles.md): all three on the web page only, in the Controller group, found by
+    // find_option all the same, with the host's profiles and the host's range for the mouse. Their tile in the app went to
+    // take_over_at_console.
     const psapp::OptionSpec *by_game = psapp::find_option("keyboard_mouse_profile_by_game");
     assert(by_game && by_game->group == psapp::OptionGroup::controller && by_game->kind == psapp::OptionKind::toggle);
-    assert(std::any_of(psapp::option_specs().begin(), psapp::option_specs().end(),
+    assert(std::any_of(psapp::web_option_specs().begin(), psapp::web_option_specs().end(),
                        [](const psapp::OptionSpec &spec) { return std::string(spec.key) == "keyboard_mouse_profile_by_game"; }));
+    const psapp::OptionSpec *take_over = psapp::find_option("take_over_at_console");
+    assert(take_over && take_over->group == psapp::OptionGroup::controller && take_over->kind == psapp::OptionKind::toggle);
+    assert(std::any_of(psapp::option_specs().begin(), psapp::option_specs().end(),
+                       [](const psapp::OptionSpec &spec) { return std::string(spec.key) == "take_over_at_console"; }));
     const psapp::OptionSpec *profile = psapp::find_option("keyboard_mouse_profile");
     assert(profile && profile->kind == psapp::OptionKind::choice && profile->choices.size() == prospero::profile_names.size());
     for (size_t i = 0; i < prospero::profile_names.size(); i++) assert(profile->choices[i].value == prospero::profile_names[i]);

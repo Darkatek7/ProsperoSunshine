@@ -107,10 +107,11 @@ const std::vector<OptionSpec> &option_specs()
         {G::controller, I::sliders, "trigger_knock_strength", "Trigger knock",
          "Softens the hard knock some games send when firing. 0 turns it off.",
          OptionKind::number, "100 %", {}, 0, 100, 5, 100, "%"},
-        // The host reads this one at its start (Sunshine patch 0018, docs/keyboard-profiles.md); the web page has the
-        // keyboard's other two (web_option_specs) and its choice per game.
-        {G::controller, I::sliders, "keyboard_mouse_profile_by_game", "Keys by game",
-         "On: a keyboard and mouse get the keys that suit the game in front, from the host's title map. The web page picks them per game.",
+        // The host reads this one within seconds, in a running stream too (src/input/pad_settings.hpp,
+        // src/input/take_over.hpp). Off, a stream's controller only watches while a controller at the console plays as
+        // its profile. It has the tile Keys by game had: the page has no room for a fifth Controller tile.
+        {G::controller, I::sliders, "take_over_at_console", "Take over",
+         "On: a stream that only watches as a controller at the console has its profile takes it with Up+Triangle held 2 s.",
          OptionKind::toggle, "Off", {}, 0, 0, 1, 0},
         };
         // The Experimental switches, which the host reads itself (src/sunshine/main_ps5.cpp), not Sunshine.
@@ -133,9 +134,13 @@ const std::vector<OptionSpec> &web_option_specs()
 {
     using G = OptionGroup;
     using I = icons::Icon;
-    // Both read by the host at its start (Sunshine patch 0017). The profiles are the host's (src/input/keyboard_pad.hpp,
+    // The keyboard's three, read by the host at its start (Sunshine patches 0017 and 0018, docs/keyboard-profiles.md),
+    // beside its choice per game in the web page's Apps tab. The profiles are the host's (src/input/keyboard_pad.hpp,
     // profile_names, which tests/web_settings_test.cpp holds this list to).
     static const std::vector<OptionSpec> specs = {
+        {G::controller, I::sliders, "keyboard_mouse_profile_by_game", "Keys by game",
+         "On: a keyboard and mouse get the keys that suit the game in front, from the host's title map. Apps picks them per game.",
+         OptionKind::toggle, "Off", {}, 0, 0, 1, 0},
         {G::controller, I::sliders, "keyboard_mouse_profile", "Keyboard profile",
          "The keys a keyboard and mouse play with where nothing picks a profile for the game: Keys by game, or a choice in Apps.",
          OptionKind::choice, "Standard",
@@ -150,13 +155,6 @@ const std::vector<OptionSpec> &web_option_specs()
         {G::controller, I::sliders, "keyboard_mouse_sensitivity", "Mouse speed",
          "Where the mouse's speed starts on a device that hasn't turned it with Ctrl+Alt and the wheel. 100 is the base speed.",
          OptionKind::number, "100 %", {}, 10, 1000, 10, 100, "%"},
-        // The host reads this one within seconds, in a running stream too (src/input/pad_settings.hpp,
-        // src/input/take_over.hpp). Off, a stream's controller only watches while a controller at the console plays as
-        // its profile.
-        {G::controller, I::sliders, "take_over_at_console", "Take over at the console",
-         "On: a stream that only watches because a controller at the console has its profile takes the profile with "
-         "Up+Triangle held 2 s, and that controller turns off.",
-         OptionKind::toggle, "Off", {}, 0, 0, 1, 0},
     };
     return specs;
 }
