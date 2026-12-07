@@ -4,8 +4,9 @@
 // (motors, light bar, trigger effects, the haptic channel's rumble) to whoever drives it, the notices, and the web page's
 // answers. Nothing on the console's bus changes: no device comes or goes, nothing is bound, nobody is signed in. A
 // controller at the console holding the game (the console's controller table shows one on the profile in front and no pad
-// of the host's sits in it) can't pass yet: the host can't read its buttons, and it never binds, unbinds or disconnects
-// a device it didn't add.
+// of the host's sits in it) can't pass yet: the host can't read its buttons, and passing never binds, unbinds or
+// disconnects a device it didn't add. Taking a profile over (input/take_over.hpp, take_over_hold) is the one place the
+// host turns off a controller at the console, for a device that may play as that profile, with the same hold.
 #include "input/gamepad_map.hpp"
 #include "input/pass_control.hpp"
 #include "platform/ps5/pad.h"
@@ -346,6 +347,9 @@ void pass_tick(input_raw_t &input) {
     // nothing: PassControl::ask would drop it, so the console isn't asked about it either.
     for (const int nr : input.pass.asking(now)) {
         if (input.pass.guest_device_is(input.owner[nr])) continue;
+        // A slot that only watches as a controller at the console has a profile its device may play as takes that profile
+        // over with the same hold, where take_over_at_console is on (input/take_over.hpp); its notice said so.
+        if (take_over_hold(input, nr)) continue;
         uint32_t front = 0;
         const auto step = input.pass.ask(pass_ask(input, nr, now, front), now);
         if (step.notice == prospero::PassNotice::asked) input.pass_as = front;

@@ -353,6 +353,11 @@ SETTINGS = {
          "help": "Where the mouse's speed starts on a device that hasn't turned it with Ctrl+Alt and the wheel.", "kind": "number",
          "default": "100 %", "choices": [], "min": 10, "max": 1000, "step": 10, "app_only": False, "locked": False, "state": "",
          "value": None},
+        # Taking a profile over from a controller at the console (web_option_specs, src/input/take_over.hpp).
+        {"key": "take_over_at_console", "group": 4, "label": "Take over at the console",
+         "help": "On: a stream that only watches because a controller at the console has its profile takes the profile with "
+                 "Up+Triangle held 2 s, and that controller turns off.", "kind": "toggle", "default": "Off", "choices": [],
+         "min": 0, "max": 0, "step": 1, "app_only": False, "locked": False, "state": "", "value": None},
     ],
 }
 # /api/keyboard (src/web/web_server.cpp): the profile by game for the Apps tab; POST /api/keyboard/title changes it here.

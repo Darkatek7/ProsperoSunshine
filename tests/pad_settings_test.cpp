@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // trigger_knock_strength, haptic_mode and haptic_strength from sunshine.conf: a clean number in range is taken, anything else
-// gives 100 and a note for the log.
+// gives 100 and a note for the log. take_over_at_console: on for 1 only.
 #include "input/pad_settings.hpp"
 #include <cassert>
 #include <cstdio>
@@ -63,6 +63,21 @@ int main() {
     assert(native.native && native.rumble && native.notes.empty());
     assert(!good.native && !(native == good));
 
-    puts("PASS: pad settings (percentages: clean numbers in range, 100 and a note for anything else; haptic_mode)");
+    // take_over_at_console: off unless set, on only for 1; anything but 0 or 1 is off with a note. A change counts.
+    assert(!empty.take_over);
+    const std::map<std::string, std::string> take_on{{"take_over_at_console", "1"}}, take_off{{"take_over_at_console", "0"}};
+    const auto on = read_pad_settings(take_on);
+    assert(on.take_over && on.notes.empty() && !(on == empty));
+    assert(!read_pad_settings(take_off).take_over && read_pad_settings(take_off).notes.empty());
+    assert(read_pad_settings(take_off) == empty);
+    for (const char *typo : {"yes", "true", "on", "2", ""}) {
+        const std::map<std::string, std::string> odd{{"take_over_at_console", typo}};
+        const auto read = read_pad_settings(odd);
+        assert(!read.take_over && read.notes.size() == 1);
+        assert(read.notes[0] == "take_over_at_console is neither 0 nor 1, using 0");
+    }
+
+    puts("PASS: pad settings (percentages: clean numbers in range, 100 and a note for anything else; haptic_mode; "
+         "take_over_at_console)");
     return 0;
 }

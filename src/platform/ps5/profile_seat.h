@@ -88,6 +88,17 @@ void ps_profile_name(uint32_t user, char *name, size_t size);
 // A notification on the console's screen, for everyone in the room and in the stream.
 void ps_notify(const char *text);
 
+// Takes a controller off the console by its bus id from the controller table (sceMbusDisconnectDevice), plainly, with
+// this process's own credentials: a DualSense turns off (13.00); a virtual pad such as the tools' stays on the bus all the
+// same, so whether it went is for the table to say. Returns the call's result, -1 while libSceMbus isn't up,
+// PS_MBUS_NO_CALL where the call didn't resolve. The host calls it only on a controller at the console whose profile a
+// stream takes over (input/take_over.hpp), never on its own devices.
+#define PS_MBUS_NO_CALL (-4)
+int ps_mbus_disconnect(uint64_t device);
+// Whether ps_mbus_disconnect can be called: 0, -1 while libSceMbus isn't up, PS_MBUS_NO_CALL where the call didn't
+// resolve. Asked before a stream's pad is bound beside the controller to take off, so that a failure leaves nothing there.
+int ps_mbus_disconnect_ready(void);
+
 #ifdef __cplusplus
 }
 #endif

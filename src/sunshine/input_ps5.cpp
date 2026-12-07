@@ -125,7 +125,7 @@ static bool game_in_front() {
 
 // Sunshine doesn't know these keys (input/pad_settings.hpp). Read at the start and again whenever the file changes, so a
 // change takes effect within seconds, in a running stream too: the knock from the next effect the game sends, the vibration
-// at once. Logs what changed.
+// at once, taking a profile over at the next hold. Logs what changed.
 static void load_pad_settings(input_raw_t &input, bool first) {
     auto read = prospero::read_pad_settings(config::parse_config(file_handler::read_file(config::sunshine.config_file.c_str())));
     for (const auto &note : read.notes) BOOST_LOG(warning) << "PS5 input: "sv << note;
@@ -136,7 +136,13 @@ static void load_pad_settings(input_raw_t &input, bool first) {
     input.haptic_percent = now.haptic_strength;
     input.haptics_native = now.native;
     input.haptics_enabled = now.rumble;
+    input.take_over_on = now.take_over;
     if (now.knock != before.knock) BOOST_LOG(info) << "PS5 input: trigger knock "sv << now.knock << '%';
+    if (first || now.take_over != before.take_over)
+        BOOST_LOG(info) << (now.take_over ? "PS5 input: take_over_at_console on: a stream that only watches as a controller at the "
+                                            "console has its profile takes it over with Up+Triangle held 2 s"sv
+                                          : "PS5 input: take_over_at_console off: a stream only watches while a controller at the "
+                                            "console has its profile"sv);
     // What waits of the waveform was made in the mode and at the strength before: it doesn't go out after the change.
     if (!first && (now.rumble != before.rumble || now.native != before.native || now.haptic_strength != before.haptic_strength)) {
         std::lock_guard lock(input.mutex);
@@ -194,6 +200,7 @@ static void poll_pad_output(std::stop_token stop, input_raw_t *input) {
                 keep_owners(*input);
                 sign_out_due(*input);
             }
+            take_over_tick(*input);
             give_way(*input);
             close_welcome(*input);
             for (int nr = 0; nr < MAX_GAMEPADS; ++nr) {

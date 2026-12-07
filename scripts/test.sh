@@ -66,6 +66,7 @@ run_test session_end_test
 run_test session_run_test -pthread
 run_test pad_release_test
 run_test pass_control_test
+run_test take_over_test
 run_test input_transport_test
 run_test stream_history_test
 run_test capture_mode_test

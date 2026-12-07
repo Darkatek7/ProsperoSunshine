@@ -32,14 +32,21 @@ int sceKernelSendNotificationRequest(int, notify_request *, size_t, int);
 // sceMbusGetDeviceInfoByCondition_: the controller table (ps_controller_table). Its arguments, its condition and its
 // entries as a contributor's probe found them (src/probes/pad_profile_census/README.md, mbus_owner_readonly.c).
 #define MBUS_TABLE "KRL-S9qBqXw"
+// sceMbusDisconnectDevice: the console's login manager calls it with a controller's 64-bit bus id when another controller
+// takes that one's profile at its question ("sceMbusDisconnectDevice(0x0000000000030300) : 0", 13.00). Its prototype isn't
+// known: it gets the id and zeros after it, as the sign-in calls do. Called plainly from this process, it turned a
+// DualSense off on 13.00 (2026-12-07, the probe of GitHub issue 71 case B); the tools' virtual pad stayed on the bus.
+#define MBUS_DISCONNECT "WNxCIjZdcTo"
 typedef int (*mbus_init_fn)(uint64_t, uint64_t);
 typedef int (*mbus_bind_fn)(uint64_t device, int32_t user);
 typedef int (*mbus_info_fn)(uint64_t device, void *info, uint32_t size);
 typedef int (*mbus_table_fn)(const void *condition, int32_t flags, void *entries, int32_t capacity, int32_t *aux_a,
                              int32_t *aux_b, uint32_t entry_size);
+typedef int (*mbus_disconnect_fn)(uint64_t device, uint64_t, uint64_t, uint64_t);
 static pthread_mutex_t setup_lock = PTHREAD_MUTEX_INITIALIZER;
 static mbus_bind_fn mbus_bind;    // set once libSceMbus is up; read under setup_lock
 static mbus_info_fn mbus_info;    // set with it
+static mbus_disconnect_fn mbus_disconnect;  // set with it; NULL where the call didn't resolve
 static mbus_table_fn mbus_table;  // set with it once its code matched (check_table); read under setup_lock
 // ps_controller_table_ready's answer: -1 not checked yet, 1 ready, 0 unsupported, PS_CONTROLLER_TABLE_RETRYING while its
 // code couldn't be copied (tried again by ps_controller_table, TABLE_TRIES in all). Under setup_lock, as the rest.
@@ -84,6 +91,7 @@ static mbus_bind_fn setup(void)
         if (init && init(0, 0) == 0) {
             mbus_info = (mbus_info_fn)kernel_dynlib_resolve(-1, module, MBUS_INFO);
             mbus_bind = (mbus_bind_fn)kernel_dynlib_resolve(-1, module, MBUS_BIND);
+            mbus_disconnect = (mbus_disconnect_fn)kernel_dynlib_resolve(-1, module, MBUS_DISCONNECT);
             // The table's call is checked when libSceMbus first comes up: a firmware whose call doesn't match keeps it off
             // for the rest of the process. A copy of its code that failed is tried again (ps_controller_table).
             if (mbus_bind && table_state == -1) {
@@ -421,4 +429,23 @@ void ps_notify(const char *text)
     memset(&request, 0, sizeof request);
     strncpy(request.message, text ? text : "", sizeof request.message - 1);
     sceKernelSendNotificationRequest(0, &request, sizeof request, 0);
+}
+
+int ps_mbus_disconnect_ready(void)
+{
+    if (!setup()) return -1;
+    pthread_mutex_lock(&setup_lock);
+    const bool found = mbus_disconnect != NULL;
+    pthread_mutex_unlock(&setup_lock);
+    return found ? 0 : PS_MBUS_NO_CALL;
+}
+
+int ps_mbus_disconnect(uint64_t device)
+{
+    if (!setup()) return -1;
+    pthread_mutex_lock(&setup_lock);
+    const mbus_disconnect_fn disconnect = mbus_disconnect;
+    pthread_mutex_unlock(&setup_lock);
+    if (!disconnect) return PS_MBUS_NO_CALL;
+    return disconnect(device, 0, 0, 0);
 }

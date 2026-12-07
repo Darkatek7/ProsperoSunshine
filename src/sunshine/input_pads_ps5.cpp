@@ -59,12 +59,36 @@ static void hint_ps_keys(input_raw_t &input, int nr) {
 }
 
 // add_pad, then the hint for a device without a PS button.
-static pad_open open_pad(input_raw_t &input, int nr, bool host) {
-    const pad_open opened = add_pad(input, nr, host);
+static pad_open open_pad(input_raw_t &input, int nr, bool host, bool take_over = false) {
+    const pad_open opened = add_pad(input, nr, host, take_over);
     if (opened == pad_open::opened) hint_ps_keys(input, nr);
     return opened;
 }
 
+pad_open open_waiting(input_raw_t &input, int nr, bool take_over) {
+    const prospero::WaitingSlot slot{input.waiting[nr], input.spectating[nr], input.released[nr], input.release_gate[nr],
+                                     input.watch_tried[nr]};
+    // This first use only brings up the console's question for the new pad (or, for a device with its own
+    // profiles, seats it in the next one); the next press answers it. A watching pad takes a role anew.
+    const bool host = input.spectating[nr] && input.roles.attach(nr, input.owner[nr]);
+    const pad_open opened = open_pad(input, nr, host, take_over);
+    switch (opened) {
+    case pad_open::opened:
+        prospero::pad_opened(slot);
+        input.pass_barred[nr] = false;  // joined: it may ask for the controller again once it watches
+        request_motion(input, nr);
+        break;
+    case pad_open::watching:
+        prospero::pad_watches(slot);
+        input.roles.detach(nr);
+        break;
+    case pad_open::failed:
+        prospero::pad_open_failed(slot);
+        input.roles.detach(nr);
+        break;
+    }
+    return opened;
+}
 
 int alloc_gamepad(input_t &input, const gamepad_id_t &id, const gamepad_arrival_t &arrival, feedback_queue_t feedback) {
     if (id.globalIndex < 0 || id.globalIndex >= MAX_GAMEPADS) return -1;
@@ -196,6 +220,7 @@ void forget_pad_state(input_raw_t &input, int nr) {
     input.unseated_since[nr] = {};
     input.unseated_told[nr] = false;
     input.pass_gate[nr] = false;  // what its client held at a handover no longer meets that pad
+    input.take_over[nr] = {};    // a take-over's check is about that pad
     // The X held on it for the console's welcome screen (close_welcome) went with it: its release must not reach a later
     // pad in the slot.
     if (input.welcome_pressed == nr) input.welcome_pressed = -1;
@@ -320,24 +345,7 @@ void apply_gamepad(input_raw_t *input, int nr, const gamepad_state_t &client_sta
         const prospero::WaitingSlot slot{input->waiting[nr], input->spectating[nr], input->released[nr], input->release_gate[nr],
                                          input->watch_tried[nr]};
         if (!prospero::tries_open(slot, used, input_from_client(), std::chrono::steady_clock::now())) return;
-        // This first use only brings up the console's question for the new pad (or, for a device with its own
-        // profiles, seats it in the next one); the next press answers it. A watching pad takes a role anew.
-        const bool host = input->spectating[nr] && input->roles.attach(nr, input->owner[nr]);
-        switch (open_pad(*input, nr, host)) {
-            case pad_open::opened:
-                prospero::pad_opened(slot);
-                input->pass_barred[nr] = false;  // joined: it may ask for the controller again once it watches
-                break;
-            case pad_open::watching:
-                prospero::pad_watches(slot);
-                input->roles.detach(nr);
-                return;
-            case pad_open::failed:
-                prospero::pad_open_failed(slot);
-                input->roles.detach(nr);
-                return;
-        }
-        request_motion(*input, nr);
+        if (open_waiting(*input, nr) != pad_open::opened) return;
     }
     if (!input->pads[nr]) return;
     // L1+L2+R1+R2 held for switch_hold, or the keyboard pad's Ctrl+Backspace at once: poll_pad_output switches the profile.
