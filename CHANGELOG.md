@@ -8,6 +8,12 @@
   with its streams, the capture session and its controllers, instead of sleeping with them. `quit_on_rest_mode = 0` in
   `sunshine.conf` keeps the old behaviour. Tried on firmware 11.40 (`STATUS.md`).
 
+### Fixed
+
+- A request for the controller while a controller at the console held the game got "There is no controller to pass"
+  when the host had no controller of its own on the console: whether a game is in front was only looked at while it had
+  one. Found on 13.00 with the test tools' controller at the console.
+
 ## 0.8.1 (2026-12-05)
 
 ### Fixed
