@@ -25,6 +25,10 @@ public:
     static std::shared_ptr<SharedCapture> acquire(int &rc, int slot = 0, bool open_when_stuck = true);
     // The open session if there is one, without opening it or waiting for an open in progress; else null.
     static std::shared_ptr<SharedCapture> attach(int slot = 0);
+    // Whether someone still holds the slot's session, without holding it (attach would, and could then be the last to let
+    // go of it). True while an open is under way there. The close itself runs on in the last holder's thread after this
+    // turns false.
+    static bool held(int slot);
     ~SharedCapture();
     SharedCapture(const SharedCapture &) = delete;
     SharedCapture &operator=(const SharedCapture &) = delete;

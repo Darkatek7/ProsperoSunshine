@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Whether the console is leaving its working state (rest mode, power off), from the two event flags the system keeps
 // for it: SceSystemStateMgrInfo holds the state as a number, SceSystemStateMgrStatus the bits of a change under way.
-// Portable and tested (tests/power_state_test.cpp); the flags themselves are
-// read in src/platform/ps5/power_state.c.
+// main_ps5.cpp ends the host's streams when this says so (end_streams_for_rest), while the console still runs its
+// processes, and keeps watching: after waking, the next rest mode is noticed too. Portable and tested
+// (tests/power_state_test.cpp); the flags themselves are read in src/platform/ps5/power_state.c.
 #pragma once
 
 #include <cstdint>

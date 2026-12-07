@@ -4,9 +4,11 @@
 
 ### Changed
 
-- **The host stops when the console goes to rest mode.** It watches the system's power state flags and ends as on QUIT,
-  with its streams, the capture session and its controllers, instead of sleeping with them. `quit_on_rest_mode = 0` in
-  `sunshine.conf` keeps the old behaviour. Tried on firmware 11.40 (`STATUS.md`).
+- **Streams end before the console goes to rest mode, and the host stays.** The host watches the system's power state
+  flags, as the contributor of PR 78 found them, and ends every stream while the console still runs it: their
+  controllers leave the console and the capture session closes. After waking it starts its services again, as before. A
+  stream running into rest mode had left the host unreachable after waking, and froze a console on 11.40 in one of three
+  tries by that contributor. `end_streams_on_rest = 0` in `sunshine.conf` lets streams run into rest mode as before.
 
 ### Fixed
 
