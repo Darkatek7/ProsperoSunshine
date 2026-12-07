@@ -118,6 +118,22 @@ Issue 36“) und ein Debug-Build in jedem Release („Debug-Build (PR 29) zusamm
 
 ## Neuere Nachweise
 
+### Release 0.8.2, CI-Dateien auf der Konsole (2026-12-07, 13.00)
+
+Konsolenrunde p97 mit den CI-Dateien des Tags `v0.8.2` (`941096a5`), für dauernd installiert: App `v01.000.038`
+hochgeladen und neu registriert, einmal gestartet (`installed the bundled host`, Autoload-Slot nachgezogen), über
+`app.quit` geschlossen, Host mit `host_restart.elf` neu gestartet. Host-Datei, Kopie im Autoload-Slot und ELF der App
+bytegleich mit dem aus dem Archiv; `0.8.2 commit=941096a5`, `controller_table=ready`.
+
+- **Streams, Startbildschirm, 30 s:** H.264 1080p60 1793 Bilder, HEVC 1080p60 1790, HEVC 4K60 1775; je 0 fehlend, jedes
+  Bild dekodiert, bei HEVC hatte jedes Bild seine Referenz (`rfi_verify`).
+- **Debug-Datei aus dem Speicher:** `0.8.2-debug commit=941096a5`, Selbsttest `problems=0`, H.264 1794 und HEVC 1790
+  Bilder, 0 fehlend.
+- **Stopps:** 3, jeder mit `exit_value=0`, ohne Coredump. Beim Start der App meldete `ps5_launch` `0x80940011`, die App lief
+  trotzdem; beim Schließen wieder `Exit spawn failed`, ohne Absturz, wie bei 0.8.0 und 0.8.1.
+- **Danach:** Zustandsdateien und `autoload.txt` bytegleich mit vorher, Verlauf ohne die Teststreams, kein Controller der
+  Testwerkzeuge.
+
 ### Profil von einem Controller an der Konsole übernehmen (2026-12-07, 13.00, Issue 77, Debug-Build `610d7dfc` aus dem Speicher)
 
 Konsolenrunden p93 und p96, der DualSense des Besitzers auf User1, Super Mario 64 in einem Level, Testclient 1 mit einem
