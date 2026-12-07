@@ -747,11 +747,15 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
   host's controller gets this rumble, not a second player's. Measured on 9.60 and 13.00. With Artemis on Android, a DualSense
   over Bluetooth vibrates only with the client's rumble emulation on.
   **Native** instead of Rumble (`haptic_mode = native`) sends the channel itself to a client that plays DualSense haptics, as
-  Vibepollo does (its waveform extension, message `0x5601`): the controller gets the game's haptic waveform, at the 3 kHz a
-  DualSense gets over Bluetooth from the console. Other clients keep
-  getting rumble. Such clients are Nightjar (Android and Mac with the DualSense on a USB cable; turn on **USB DualSense
-  driver** and **USB DualSense audio and haptics** under Controller), Delos (Android, USB) and Nonary's Moonlight fork
-  (Windows and Linux). Not tried on a console yet. If the host stops while the channel is open, or a call
+  Vibepollo does (its waveform extension, message `0x5601`): the controller gets the game's haptic waveform. The console's
+  channel has 3 kHz, the rate a DualSense gets over Bluetooth from the console; the extension carries 48 kHz, so the host
+  joins each sample to the next with a straight line. As with Rumble, the channel goes only to the client driving the host's
+  controller: as the waveform if that client plays it, as rumble if not, and a second player's controller gets neither. A
+  client also gets rumble if its stream's control connection isn't encrypted (control v2) or lacks the extension's channel;
+  the log says why. Clients that play it are Nightjar (Android and Mac with the DualSense on a USB cable; turn on **USB
+  DualSense driver** and **USB DualSense audio and haptics** under Controller), Delos (Android, USB) and Nonary's Moonlight
+  fork (Windows and Linux). Not tried on a console by us yet; the contributor who added it uses it daily with Delos and
+  Nightjar. If the host stops while the channel is open, or a call
   into it crashes, the host leaves `haptic_blocked` in `/data/prosperosunshine/` and keeps the channel closed from then on;
   delete that file to let it try again.
 - Moonlight can't wake the console. It wakes a host with a Wake-on-LAN packet, and the PS5 ignores those: it only wakes for
