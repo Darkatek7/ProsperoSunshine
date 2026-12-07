@@ -724,8 +724,9 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
 - The pad's touchpad and motion sensors are measured with the test client only, not yet with a real Moonlight client or in a game
   that uses them. Motion has no orientation, because Moonlight sends none.
 - Moonlight knows only the classic two-motor rumble. Games that drive the DualSense's haptics instead send nothing to your
-  controller, unless **Vibration** in the app's Settings turns those haptics into a rough two-motor rumble (see below).
-  Whether your device vibrates also depends on the Moonlight client.
+  controller, unless **Vibration** in the app's Settings turns those haptics into a rough two-motor rumble, or with Native
+  sends them as they are to a client with Vibepollo's waveform extension (see below). Whether your device vibrates also
+  depends on the Moonlight client.
 - **Rest mode is not supported.** Turn the console off instead, or leave it on. The host does start its services again after
   waking, which worked in two tests on the home screen, with no game open and no stream running. With a game open and a
   stream running, the console and the game came back in one test, but the host stayed unreachable until it was restarted.
@@ -740,11 +741,17 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
   host runs, so Save is enough).
 - PS5 games send their vibration through a haptic channel and leave the classic motors alone, so a client gets none.
   **Vibration** set to Rumble under Controller in the app's Settings (`haptic_mode = rumble` in `sunshine.conf`, off unless
-  set) passes the channel's level on as rumble during a stream, a rough match for a DualSense on the console; **Rumble
+  set) passes the channel's level on as rumble during a stream, a rough match for a DualSense on the console; **Vibration
   level** (`haptic_strength`, 0 to 200, 100 unless set) sets the strength. Both are read within seconds while the host
   runs, so Save is enough. A game with rumble of its own keeps it. The channel is one for the whole console, so only the
   host's controller gets this rumble, not a second player's. Measured on 9.60 and 13.00. With Artemis on Android, a DualSense
-  over Bluetooth vibrates only with the client's rumble emulation on. If the host stops while the channel is open, or a call
+  over Bluetooth vibrates only with the client's rumble emulation on.
+  **Native** instead of Rumble (`haptic_mode = native`) sends the channel itself to a client that plays DualSense haptics, as
+  Vibepollo does (its waveform extension, message `0x5601`): the controller gets the game's haptic waveform, at the 3 kHz a
+  DualSense gets over Bluetooth from the console. Other clients keep
+  getting rumble. Such clients are Nightjar (Android and Mac with the DualSense on a USB cable; turn on **USB DualSense
+  driver** and **USB DualSense audio and haptics** under Controller), Delos (Android, USB) and Nonary's Moonlight fork
+  (Windows and Linux). Not tried on a console yet. If the host stops while the channel is open, or a call
   into it crashes, the host leaves `haptic_blocked` in `/data/prosperosunshine/` and keeps the channel closed from then on;
   delete that file to let it try again.
 - Moonlight can't wake the console. It wakes a host with a Wake-on-LAN packet, and the PS5 ignores those: it only wakes for

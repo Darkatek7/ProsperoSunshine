@@ -95,12 +95,13 @@ const std::vector<OptionSpec> &option_specs()
          "The same for devices over the internet, where more gets lost.",
          OptionKind::number, "As at home", {}, 0, 80, 1, 20, "%"},
         // The next three the host reads itself, within seconds and in a running stream too (src/input/pad_settings.hpp).
-        // haptic_mode: the haptics of a PS5 game as two-motor rumble, on the host's controller only (docs/re/haptics.md).
+        // haptic_mode: the haptics of a PS5 game on the host's controller only (docs/re/haptics.md): as two-motor rumble, or
+        // with native as the DualSense waveform to a client that plays it (input/haptic_pcm.hpp) and rumble to the others.
         {G::controller, I::sliders, "haptic_mode", "Vibration",
-         "Rumble: PS5 games' vibration reaches the host's controller as rumble.",
-         OptionKind::choice, "Off", {{"off", "Off"}, {"rumble", "Rumble"}}, 0, 0, 1, 0},
-        {G::controller, I::sliders, "haptic_strength", "Rumble level",
-         "How strong that rumble is. 100 is as measured, 200 twice as strong.",
+         "Native: DualSense haptics where the client plays them, else rumble.",
+         OptionKind::choice, "Off", {{"off", "Off"}, {"rumble", "Rumble"}, {"native", "Native"}}, 0, 0, 1, 0},
+        {G::controller, I::sliders, "haptic_strength", "Vibration level",
+         "How strong that vibration is. 100 is as measured, 200 twice as strong.",
          OptionKind::number, "100 %", {}, 0, 200, 5, 100, "%"},
         // Trigger effect 0x26 (src/input/gamepad_map.hpp): 100 leaves it as the game sent it, 0 takes it away.
         {G::controller, I::sliders, "trigger_knock_strength", "Trigger knock",

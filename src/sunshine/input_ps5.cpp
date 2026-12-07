@@ -7,6 +7,7 @@
 #include "apps/titles.hpp"
 #include "control/menu_access.hpp"
 #include "input/gamepad_map.hpp"
+#include "input/haptic_pcm.hpp"
 #include "input/pad_settings.hpp"
 #include "input/profile_rules.hpp"
 #include "platform/ps5/capture.h"
@@ -28,6 +29,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -130,10 +132,13 @@ static void load_pad_settings(input_raw_t &input, bool first) {
     const auto &now = input.pad_settings;
     input.knock_percent = now.knock;
     input.haptics.set_strength(now.haptic_strength);
+    input.haptic_percent = now.haptic_strength;
+    input.haptics_native = now.native;
     input.haptics_enabled = now.rumble;
     if (now.knock != before.knock) BOOST_LOG(info) << "PS5 input: trigger knock "sv << now.knock << '%';
-    if (first || now.rumble != before.rumble || now.haptic_strength != before.haptic_strength)
-        BOOST_LOG(info) << "PS5 input: vibration "sv << (now.rumble ? "rumble"sv : "off"sv) << " at "sv << now.haptic_strength << '%';
+    if (first || now.rumble != before.rumble || now.native != before.native || now.haptic_strength != before.haptic_strength)
+        BOOST_LOG(info) << "PS5 input: vibration "sv << (now.native ? "native"sv : now.rumble ? "rumble"sv : "off"sv) << " at "sv
+                        << now.haptic_strength << '%';
 }
 
 // Reads what the system wants from each pad at the cadence of Remote Play's own reader and passes on
@@ -197,14 +202,23 @@ static void poll_pad_output(std::stop_token stop, input_raw_t *input) {
                     continue;
                 }
                 // The channel is the console's, one for all players: only the host's pad feels it, so a guest doesn't feel the host's
-                // shots. A game's classic rumble is each pad's own, as before. Both go to whoever drives the pad (set_motors).
-                const auto from_channel = input->roles.is_host(nr) ? rumble : std::array<uint8_t, 2>{0, 0};
+                // shots. A game's classic rumble is each pad's own, as before. Both go to whoever drives the pad (set_motors). A
+                // client that plays the waveform gets the channel that way (poll_haptics), not also as rumble.
+                const bool channel_as_rumble = input->roles.is_host(nr) && !plays_waveform(*input, input->pass.feedback_slot(nr));
+                const auto from_channel = channel_as_rumble ? rumble : std::array<uint8_t, 2>{0, 0};
                 const auto motors = input->motor_choice[nr].choose({output.motors[0], output.motors[1]}, from_channel, now_ms);
                 set_motors(*input, nr, motors[0], motors[1]);
                 set_color(*input, nr, output.color[0], output.color[1], output.color[2]);
                 prospero::TriggerBlock triggers;
                 std::memcpy(triggers.data(), output.triggers, sizeof output.triggers);
                 set_triggers(*input, nr, triggers);
+                // Field 6, the mode the game set with scePadSetVibrationMode: whether it drives the haptics or the classic motors.
+                if (input->vibration_mode[nr] != output.values[0]) {
+                    input->vibration_mode[nr] = output.values[0];
+                    BOOST_LOG(debug) << "PS5 virtual pad "sv << nr << " vibration mode "sv << output.values[0] << ", fields 7 to 12 "sv
+                                     << output.values[1] << ',' << output.values[2] << ',' << output.values[3] << ','
+                                     << output.values[4] << ',' << output.values[5] << ',' << output.flag_b;
+                }
             }
         }
         std::this_thread::sleep_for(10ms);
@@ -240,7 +254,8 @@ int haptic_read_step(void *argument) {
 }
 
 // Reads the haptic channel during a stream and hands its level to poll_pad_output as rumble. Games made for the PS5 send their
-// vibration only this way; Moonlight has no channel for it, but it has the two motors. See docs/re/haptics.md.
+// vibration only this way; Moonlight has no channel for it, but it has the two motors. See docs/re/haptics.md. With
+// haptic_mode = native, a client that plays the DualSense waveform gets the samples themselves (input/haptic_pcm.hpp).
 static void poll_haptics(std::stop_token stop, input_raw_t *input) {
     const auto shutdown_event = mail::man->event<bool>(mail::shutdown);
     std::shared_ptr<prospero::SharedCapture> shared;
@@ -249,6 +264,13 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
     std::vector<uint8_t> packet(0x10000);
     alignas(16) uint8_t header[0x400];  // only 0x18 are known; room in case the call writes more
     prospero::HapticSplitter splitter;
+    std::array<int16_t, prospero::kHapticFrames * 2> pcm{};
+    int waveform_to = -1;  // the slot the waveform went to last, for the log
+    struct {
+        unsigned packets = 0, sound = 0;
+        float peak = 0;
+        std::chrono::steady_clock::time_point next{};
+    } heard;
     auto opened_at = std::chrono::steady_clock::now();
     std::error_code attempt_ec;
     if (std::filesystem::exists(haptic_attempt(), attempt_ec)) {
@@ -375,7 +397,33 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
         }
         if (rc > 0) {
             const auto frames = std::min(prospero::kHapticFrames, static_cast<std::size_t>(rc) / (2 * sizeof(float)));
-            input->haptics.feed(splitter.process(reinterpret_cast<const float *>(packet.data()), frames));
+            const auto *samples = reinterpret_cast<const float *>(packet.data());
+            input->haptics.feed(splitter.process(samples, frames));
+            prospero::haptic_pcm::to_pcm16(samples, frames, input->haptic_percent, pcm.data());
+            std::lock_guard lock(input->mutex);
+            int to = -1;
+            for (int nr = 0; nr < MAX_GAMEPADS && to < 0; ++nr)
+                if (input->pads[nr] && input->roles.is_host(nr) && plays_waveform(*input, input->pass.feedback_slot(nr)))
+                    to = input->pass.feedback_slot(nr);
+            if (to != waveform_to) {
+                if (to >= 0) BOOST_LOG(info) << "PS5 haptics: the waveform goes to pad "sv << to << "'s client"sv;
+                else BOOST_LOG(info) << "PS5 haptics: no client plays the waveform, the channel goes as rumble"sv;
+                waveform_to = to;
+            }
+            if (to >= 0) input->feedback[to]->raise(gamepad_feedback_msg_t::make_haptics_pcm(input->client_index[to], pcm.data(), frames));
+            // What the channel carries, every 5 s at debug: whether a game drives it at all, or only the classic motors.
+            ++heard.packets;
+            float peak = 0;
+            for (std::size_t i = 0; i < frames * 2; ++i) peak = std::max(peak, std::isfinite(samples[i]) ? std::fabs(samples[i]) : 0.0f);
+            if (peak >= 0.001f) ++heard.sound;
+            heard.peak = std::max(heard.peak, peak);
+            if (const auto now = std::chrono::steady_clock::now(); now >= heard.next) {
+                if (heard.packets)
+                    BOOST_LOG(debug) << "PS5 haptics: "sv << heard.packets << " packets in 5 s, "sv << heard.sound << " with sound, peak "sv
+                                     << heard.peak << (to >= 0 ? ", as the waveform"sv : ", as rumble"sv);
+                heard = {};
+                heard.next = now + 5s;
+            }
         } else {
             std::this_thread::sleep_for(2ms);
         }
