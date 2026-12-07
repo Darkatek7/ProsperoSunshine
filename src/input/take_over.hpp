@@ -18,7 +18,8 @@
 //   has one meaning for each player.
 // - Who may take over: the device may play as the profile by the rules a press goes by (its card, its list, or as the
 //   console's user: join_plan), and nothing but the controller at the console keeps it out (take_over_block): never a
-//   profile another stream's controller plays as, one held for another device, or one the device may not play as.
+//   profile another stream's controller plays as, a card of one the host holds for another device (a list joins such a
+//   one, as it does without a controller at the console), or one the device may not play as.
 // - The controllers to turn off are those the table listed on the profile before the bind, the host's own left out
 //   (console_controllers_on).
 // - The check after the turn off goes by those bus ids (still_on): a DualSense turned on again gets a new id (0x30300

@@ -339,7 +339,8 @@ controller says how: hold **Up+Triangle** for 2 seconds on the stream's controll
 controller on the profile and turns the controller at the console off; the game reads the stream's controller from its
 next press, and the console says who took which profile over. Only a device that may play as that profile can (its card,
 its list of profiles, or as the console's user, by the rules above), and only when nothing but the controller at the
-console keeps it out: never a profile another stream's controller plays as, nor one held for another device.
+console keeps it out: never a profile another stream's controller plays as, nor from a card one the host holds for
+another device.
 - The same hold asks another player for their controller (passing the controller, above) wherever a stream only watches
   for another reason. Where a hold would take a profile over, the console's notice names only that.
 - A controller the console's call doesn't turn off stays on the profile, as the test tools' virtual controller did on
@@ -352,7 +353,7 @@ console keeps it out: never a profile another stream's controller plays as, nor 
 - Taking it back at the console works as before: turning the DualSense on brings up "Who's using this controller?", and
   picking the profile there gives it to the DualSense; the host takes the stream's controller off (below).
 - The call that turns the controller off was measured on 13.00: a DualSense turned off, and the game read the stream's
-  controller from its next press. Not tried on other firmware yet.
+  controller from its next press. The feature as a whole wasn't tried on a console yet, nor on other firmware.
 
 **Taking a profile over at the console:** turning a controller on at the console while a stream's controller plays as
 its profile brings up the console's "Who's using this controller?" (also after the stream took the profile over from it,
