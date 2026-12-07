@@ -69,6 +69,7 @@ static void set_color(input_raw_t &input, int nr, uint8_t r, uint8_t g, uint8_t 
 }
 
 void feedback_off(input_raw_t &input, int nr) {
+    input.waveform_route.cut(nr);  // what waits of the channel's waveform for it doesn't go out either
     if (!input.feedback[nr]) return;
     input.feedback[nr]->raise(gamepad_feedback_msg_t::make_rumble(input.client_index[nr], 0, 0));
     // Against an empty block both triggers count as changed, so both go off whatever the client holds.
@@ -136,6 +137,11 @@ static void load_pad_settings(input_raw_t &input, bool first) {
     input.haptics_native = now.native;
     input.haptics_enabled = now.rumble;
     if (now.knock != before.knock) BOOST_LOG(info) << "PS5 input: trigger knock "sv << now.knock << '%';
+    // What waits of the waveform was made in the mode and at the strength before: it doesn't go out after the change.
+    if (!first && (now.rumble != before.rumble || now.native != before.native || now.haptic_strength != before.haptic_strength)) {
+        std::lock_guard lock(input.mutex);
+        input.waveform_route.cut();
+    }
     if (first || now.rumble != before.rumble || now.native != before.native || now.haptic_strength != before.haptic_strength)
         BOOST_LOG(info) << "PS5 input: vibration "sv << (now.native ? "native"sv : now.rumble ? "rumble"sv : "off"sv) << " at "sv
                         << now.haptic_strength << '%';
@@ -269,7 +275,7 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
     struct {
         unsigned packets = 0, sound = 0;
         float peak = 0;
-        std::chrono::steady_clock::time_point next{};
+        std::chrono::steady_clock::time_point since{};
     } heard;
     auto opened_at = std::chrono::steady_clock::now();
     std::error_code attempt_ec;
@@ -398,31 +404,44 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
         if (rc > 0) {
             const auto frames = std::min(prospero::kHapticFrames, static_cast<std::size_t>(rc) / (2 * sizeof(float)));
             const auto *samples = reinterpret_cast<const float *>(packet.data());
+            const auto captured = std::chrono::steady_clock::now();
             input->haptics.feed(splitter.process(samples, frames));
-            prospero::haptic_pcm::to_pcm16(samples, frames, input->haptic_percent, pcm.data());
-            std::lock_guard lock(input->mutex);
             int to = -1;
-            for (int nr = 0; nr < MAX_GAMEPADS && to < 0; ++nr)
-                if (input->pads[nr] && input->roles.is_host(nr) && plays_waveform(*input, input->pass.feedback_slot(nr)))
-                    to = input->pass.feedback_slot(nr);
+            {
+                // Under the lock, as a change of the strength or the mode, a pass or a pad that goes cuts the route under it:
+                // a packet made before such a change can't go out after it.
+                std::lock_guard lock(input->mutex);
+                prospero::haptic_pcm::Route route;
+                for (int nr = 0; nr < MAX_GAMEPADS && !route.to; ++nr) {
+                    const int slot = input->pass.feedback_slot(nr);
+                    if (input->pads[nr] && input->roles.is_host(nr) && plays_waveform(*input, slot))
+                        route = {input->waveform[slot], input->client_index[slot], slot, nr};
+                }
+                to = route.slot;
+                input->waveform_route.route(std::move(route));
+                if (to >= 0) {
+                    prospero::haptic_pcm::to_pcm16(samples, frames, input->haptic_percent, pcm.data());
+                    input->waveform_route.push(pcm.data(), frames, captured);
+                }
+            }
             if (to != waveform_to) {
                 if (to >= 0) BOOST_LOG(info) << "PS5 haptics: the waveform goes to pad "sv << to << "'s client"sv;
                 else BOOST_LOG(info) << "PS5 haptics: no client plays the waveform, the channel goes as rumble"sv;
                 waveform_to = to;
             }
-            if (to >= 0) input->feedback[to]->raise(gamepad_feedback_msg_t::make_haptics_pcm(input->client_index[to], pcm.data(), frames));
-            // What the channel carries, every 5 s at debug: whether a game drives it at all, or only the classic motors.
+            // What the channel carries, every 5 s at debug: whether a game drives it at all, or only the classic motors. A
+            // window starts with its first packet, so the first one and one after a pause count only what they say.
+            if (!heard.packets) heard.since = captured;
             ++heard.packets;
             float peak = 0;
             for (std::size_t i = 0; i < frames * 2; ++i) peak = std::max(peak, std::isfinite(samples[i]) ? std::fabs(samples[i]) : 0.0f);
             if (peak >= 0.001f) ++heard.sound;
             heard.peak = std::max(heard.peak, peak);
-            if (const auto now = std::chrono::steady_clock::now(); now >= heard.next) {
-                if (heard.packets)
-                    BOOST_LOG(debug) << "PS5 haptics: "sv << heard.packets << " packets in 5 s, "sv << heard.sound << " with sound, peak "sv
-                                     << heard.peak << (to >= 0 ? ", as the waveform"sv : ", as rumble"sv);
+            if (captured - heard.since >= 5s) {
+                const auto secs = std::chrono::duration_cast<std::chrono::milliseconds>(captured - heard.since).count() / 1000.0;
+                BOOST_LOG(debug) << "PS5 haptics: "sv << heard.packets << " packets in "sv << secs << " s, "sv << heard.sound
+                                 << " with sound, peak "sv << heard.peak << (to >= 0 ? ", as the waveform"sv : ", as rumble"sv);
                 heard = {};
-                heard.next = now + 5s;
             }
         } else {
             std::this_thread::sleep_for(2ms);

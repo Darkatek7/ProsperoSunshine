@@ -50,7 +50,7 @@ struct gamepad_owner_t {
     const void *key;
     std::string owner;
     uint32_t picked;
-    uint32_t features = 0;  // x-ml-general.featureFlags (set_gamepad_features)
+    std::weak_ptr<prospero::haptic_pcm::Waveforms> waveforms;  // the session's, if it asked for the waveform (set_gamepad_haptics)
 };
 std::mutex gamepad_owners_mutex;
 std::vector<gamepad_owner_t> gamepad_owners;
@@ -70,11 +70,11 @@ uint32_t gamepad_picked(const feedback_queue_t &queue) {
     return 0;
 }
 
-uint32_t gamepad_features(const feedback_queue_t &queue) {
+std::shared_ptr<prospero::haptic_pcm::Waveforms> gamepad_waveforms(const feedback_queue_t &queue) {
     std::lock_guard lock(gamepad_owners_mutex);
     for (const auto &entry : gamepad_owners)
-        if (entry.key == queue.get() && !entry.queue.expired()) return entry.features;
-    return 0;
+        if (entry.key == queue.get() && !entry.queue.expired()) return entry.waveforms.lock();
+    return nullptr;
 }
 
 static void greet_spectator(const std::string &cert, uint32_t picked);
@@ -100,12 +100,12 @@ void set_gamepad_owner(const feedback_queue_t &queue, std::string_view owner, ui
     greet_spectator(std::string(owner), picked);
 }
 
-// Right after set_gamepad_owner (Sunshine patch 0054), before the session's gamepads arrive.
-void set_gamepad_features(const feedback_queue_t &queue, std::uint32_t features) {
+// Right after set_gamepad_owner (Sunshine patch 0054), before the session's gamepads arrive or a retained one is rebound.
+void set_gamepad_haptics(const feedback_queue_t &queue, std::shared_ptr<prospero::haptic_pcm::Waveforms> waveforms) {
     if (!queue) return;
     std::lock_guard lock(gamepad_owners_mutex);
     for (auto &entry : gamepad_owners)
-        if (entry.key == queue.get()) entry.features = features;
+        if (entry.key == queue.get()) entry.waveforms = waveforms;
 }
 
 paired_device_t paired_device(const std::string &cert) {

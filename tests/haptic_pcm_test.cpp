@@ -3,6 +3,7 @@
 #include "input/haptic_pcm.hpp"
 #include <cassert>
 #include <cstdio>
+#include <memory>
 #include <vector>
 
 using namespace prospero::haptic_pcm;
@@ -66,10 +67,11 @@ int main() {
             auto block = pacer.next(t0 + n * 5ms);
             assert(block && block->sequence == n);
         }
-        assert(!pacer.next(t0 + 100ms));  // 64 frames left, less than a block
+        assert(!pacer.next(t0 + 20ms));  // 64 frames left, less than a block
         pacer.push(in.data(), kInputFrames, t0 + 21ms);
         auto fifth = pacer.next(t0 + 21ms);
         assert(fifth && fifth->sequence == 4);
+        assert(fifth->samples[0] == 16000);  // the rest of the packet before, no break
     }
 
     // After a stall no more than two blocks go out at once.
@@ -124,16 +126,160 @@ int main() {
         assert(blocks == 12);  // 3072 frames are 12.8 blocks
     }
 
-    // reset: what was waiting for the last client is gone.
+    // reset: what was waiting for the last client is gone, and the sequence goes on past a skipped number.
     {
         Pacer pacer;
         const auto t0 = clock_t_::now();
         const auto in = packet(500, 500);
         pacer.push(in.data(), kInputFrames, t0);
+        auto first = pacer.next(t0);
+        assert(first && first->sequence == 0);
         pacer.reset();
-        assert(!pacer.next(t0 + 10ms));
+        assert(!pacer.next(t0 + 10ms) && pacer.pending_frames() == 0);
+        pacer.push(in.data(), kInputFrames, t0 + 10ms);
+        auto after = pacer.next(t0 + 10ms);
+        assert(after && after->sequence == 2);
+        assert(after->samples[0] == 31);  // rises from silence again, not from the last sample before the cut
+        auto then = pacer.next(t0 + 15ms);
+        assert(then && then->sequence == 3);
     }
 
-    puts("PASS: haptic PCM (16 bit, 3 to 48 kHz, 0x5601 layout, one block per 5 ms, silence left out, lag cut)");
+    // A gap in the channel: the rest of a loud packet and the line from its last sample don't come back with a packet
+    // after it (here, silence 30 s later, which then isn't sent at all).
+    {
+        Pacer pacer;
+        auto t = clock_t_::now();
+        const auto loud = packet(20000, 20000), quiet = packet(0, 0);
+        pacer.push(loud.data(), kInputFrames, t);
+        for (int i = 0; i < 4; ++i, t += 5ms) assert(pacer.next(t));
+        assert(pacer.pending_frames() == 64);
+        t += 30s;
+        pacer.push(quiet.data(), kInputFrames, t);
+        assert(pacer.pending_frames() == kInputFrames * kUpsample);  // only the new packet waits
+        for (int i = 0; i < 8; ++i, t += 5ms) assert(!pacer.next(t));
+        // A loud packet after a shorter break: the same, it starts from silence.
+        pacer.push(loud.data(), kInputFrames, t);
+        for (int i = 0; i < 4; ++i, t += 5ms) assert(pacer.next(t));
+        t += kGap + 1ms;
+        pacer.push(packet(-4000, -4000).data(), kInputFrames, t);
+        auto block = pacer.next(t);
+        assert(block && block->samples[0] == -250 && block->samples[2 * 15] == -4000);
+        // Within the gap the packets join: no break.
+        Pacer joined;
+        auto u = clock_t_::now();
+        joined.push(loud.data(), kInputFrames, u);
+        for (int i = 0; i < 4; ++i, u += 5ms) assert(joined.next(u));
+        u += 3ms;  // 23 ms after the first, a packet's usual distance
+        joined.push(quiet.data(), kInputFrames, u);
+        auto rest = joined.next(u);
+        assert(rest && rest->samples[0] == 20000 && rest->sequence == 4);
+    }
+
+    // The age limit: after a stall of the sender nothing it held back goes out as if it were new.
+    {
+        Pacer pacer;
+        const auto t0 = clock_t_::now();
+        const auto in = packet(3000, 3000);
+        for (int i = 0; i < 3; ++i) pacer.push(in.data(), kInputFrames, t0);  // 64 ms waiting
+        auto first = pacer.next(t0);
+        assert(first && first->sequence == 0);
+        // 60 ms later the oldest waiting sample is 119 ms old: 19 ms of it go, the rest is still due.
+        auto late = pacer.next(t0 + 60ms);
+        assert(late && late->sequence == 2);  // one number skipped for the break
+        assert(pacer.pending_frames() == 3 * kInputFrames * kUpsample - 240 - 19 * 48 - 240);
+        // A stall of half a second: all of it is too old.
+        assert(!pacer.next(t0 + 500ms) && pacer.pending_frames() == 0);
+        pacer.push(in.data(), kInputFrames, t0 + 500ms);
+        auto fresh = pacer.next(t0 + 500ms);
+        assert(fresh && fresh->sequence == 4 && fresh->samples[0] == 187);
+        // A healthy stream stays below the limit: one packet each 21 ms, a look each 5 ms.
+        Pacer steady;
+        auto t = clock_t_::now();
+        int sent = 0;
+        for (int ms = 0; ms < 2000; ++ms, t += 1ms) {
+            if (ms % 21 == 0) steady.push(in.data(), kInputFrames, t);
+            if (ms % 5 == 0)
+                while (auto block = steady.next(t)) {
+                    assert(block->sequence == static_cast<std::uint32_t>(sent));
+                    ++sent;
+                }
+        }
+        // 21 ms is a little faster than the channel (21.3 ms): the Pacer trims the lag at 64 ms, which stays below the age limit,
+        // so no number is skipped and a block goes out at nearly every look.
+        assert(sent >= 395 && sent <= 400);
+    }
+
+    // The transport: control v2 and channel 8, or rumble.
+    {
+        assert(transport_for(true, 48) == Transport::ready);
+        assert(transport_for(true, 9) == Transport::ready);
+        assert(transport_for(true, 8) == Transport::few_channels);
+        assert(transport_for(true, 1) == Transport::few_channels);
+        assert(transport_for(false, 48) == Transport::no_control_v2);
+        Waveforms waveforms;
+        assert(waveforms.transport() == Transport::unknown);
+        assert(!plays(true, true, &waveforms));  // the control stream isn't there yet: rumble
+        waveforms.set_transport(Transport::ready);
+        assert(plays(true, true, &waveforms));
+        assert(!plays(false, true, &waveforms));  // haptic_mode isn't native
+        assert(!plays(true, false, &waveforms));  // the controller didn't say it plays it
+        assert(!plays(true, true, nullptr));  // the session didn't ask for it
+        waveforms.set_transport(Transport::few_channels);
+        assert(!plays(true, true, &waveforms));
+        waveforms.set_transport(Transport::no_control_v2);
+        assert(!plays(true, true, &waveforms));
+        waveforms.set_transport(Transport::ready);
+        const auto t0 = clock_t_::now();
+        const auto in = packet(800, 800);
+        waveforms.push(2, in.data(), kInputFrames, t0);
+        waveforms.push(kControllers, in.data(), kInputFrames, t0);  // no such controller: ignored
+        assert(!waveforms.next(0, t0) && waveforms.next(2, t0) && !waveforms.next(kControllers, t0));
+        waveforms.stop();
+        assert(waveforms.transport() == Transport::ended && !plays(true, true, &waveforms));
+        assert(!waveforms.next(2, t0 + 5ms));
+    }
+
+    // The route: a change cuts the old listener and the new one, cut() at once on an event, and the sequence keeps rising
+    // on a controller number that comes back.
+    {
+        auto a = std::make_shared<Waveforms>(), b = std::make_shared<Waveforms>();
+        a->set_transport(Transport::ready);
+        b->set_transport(Transport::ready);
+        Router router;
+        auto t = clock_t_::now();
+        const auto in = packet(6000, 6000);
+        assert(router.route({a, 0, 1, 1}));
+        assert(!router.route({a, 0, 1, 1}));
+        router.push(in.data(), kInputFrames, t);
+        auto first = a->next(0, t);
+        assert(first && first->sequence == 0);
+        // b's controller 0 had something left from an earlier time: it doesn't reach the new listener.
+        b->push(0, in.data(), kInputFrames, t);
+        assert(router.route({b, 0, 2, 1}));  // passed to slot 2's client
+        assert(!a->next(0, t + 5ms));  // the old one gets nothing more
+        assert(!b->next(0, t + 5ms));  // nor does the new one get what was left
+        router.push(in.data(), kInputFrames, t + 5ms);
+        assert(b->next(0, t + 5ms));
+        // An event on another pad leaves the route; one on its slot or its pad cuts it.
+        router.cut(3);
+        assert(router.current().to == b);
+        router.cut(1);
+        assert(!router.current().to && !b->next(0, t + 10ms));
+        router.cut(2);  // nothing left to cut
+        // Back to a: controller 0 there goes on above its last number, past one skipped.
+        t += 10ms;
+        assert(router.route({a, 0, 1, 1}));
+        router.push(in.data(), kInputFrames, t);
+        auto back = a->next(0, t);
+        assert(back && back->sequence == 2);
+        // The same listener through another host pad isn't a new route.
+        assert(!router.route({a, 0, 1, 4}) && router.current().pad == 4);
+        router.cut(-1);
+        assert(!router.current().to);
+        assert(!router.route({}));
+    }
+
+    puts("PASS: haptic PCM (16 bit, 3 to 48 kHz, 0x5601 layout, one block per 5 ms, silence left out, lag cut, cuts, gaps, age, "
+         "transport, routes)");
     return 0;
 }

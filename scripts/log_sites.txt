@@ -39,7 +39,7 @@ patches/sunshine/0026-paced-video.patch|BOOST_LOG(error) << "Broadcast video fai
 patches/sunshine/0032-serve-on-and-no-content.patch|BOOST_LOG(error) << "HTTP server on port "sv << web_server->config.port << ": "sv << again.what() << ", serving on"sv;
 patches/sunshine/0032-serve-on-and-no-content.patch|BOOST_LOG(error) << "HTTP server on port "sv << web_server->config.port << ": "sv << err.what() << ", serving on"sv;
 patches/sunshine/0032-serve-on-and-no-content.patch|BOOST_LOG(fatal) << "Couldn't start http server on port "sv << web_server->config.port << ": "sv << err.what();
-patches/sunshine/0054-dualsense-haptic-waveform.patch|BOOST_LOG(warning) << "Haptic waveform not sent: the client has "sv << session->control.peer->channelCount << " control channels"sv;
+patches/sunshine/0054-dualsense-haptic-waveform.patch|BOOST_LOG(warning) << "Haptic waveform: the client asked for it, but its control stream has "sv << session->control.peer->channelCount << " channels; it gets rumble"sv;
 src/platform/ps5/capture.c|if (after->failed[i] && !before->failed[i]) ps_diag_log("ProsperoSunshine: experimental disabled feature=%s\n", ps_exp_switch_at(i)->name);
 src/sunshine/audio_ps5.cpp|BOOST_LOG(info) << "PS5 audio: 12-channel levels (RMS, channel 0 to 11):"sv << line;
 src/sunshine/audio_ps5.cpp|if (const auto line = hub_.meter.line(now, static_cast<int>(hub_.mics.size()))) BOOST_LOG(debug) << *line;

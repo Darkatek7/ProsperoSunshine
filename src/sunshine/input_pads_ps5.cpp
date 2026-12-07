@@ -68,11 +68,12 @@ int alloc_gamepad(input_t &input, const gamepad_id_t &id, const gamepad_arrival_
     if (id.globalIndex < 0 || id.globalIndex >= MAX_GAMEPADS) return -1;
     const std::string owner = gamepad_owner(feedback);
     const uint32_t picked = gamepad_picked(feedback);
-    const uint32_t features = gamepad_features(feedback);
+    auto waveforms = gamepad_waveforms(feedback);
     std::lock_guard lock(input->mutex);
+    input->waveform_route.cut(id.globalIndex);
     input->feedback[id.globalIndex] = std::move(feedback);
     input->client_index[id.globalIndex] = id.clientRelativeIndex;
-    input->waveform_session[id.globalIndex] = features & prospero::haptic_pcm::kSessionFeature;
+    input->waveform[id.globalIndex] = std::move(waveforms);
     input->waveform_controller[id.globalIndex] = false;  // set_gamepad_capabilities, right after
     input->touch_combo[id.globalIndex] = !prospero::has_touchpad(arrival.capabilities, arrival.supportedButtons);
     input->combo[id.globalIndex] = {};
@@ -126,8 +127,13 @@ int rebind_gamepad(input_t &input, const gamepad_id_t &id, feedback_queue_t feed
     if (id.globalIndex < 0 || id.globalIndex >= MAX_GAMEPADS) return -1;
     const int nr = id.globalIndex;
     const uint32_t picked = gamepad_picked(feedback);
-    const uint32_t features = gamepad_features(feedback);
+    auto waveforms = gamepad_waveforms(feedback);
     std::lock_guard lock(input->mutex);
+    // The waveform for the slot's last stream stops here, and the new stream's controller plays it only once its own arrival
+    // says so (set_gamepad_capabilities): this one may be another controller at the same number, or come from a client that
+    // doesn't play it. Sunshine rebinds a retained pad as the stream starts, before any arrival.
+    input->waveform_route.cut(nr);
+    input->waveform_controller[nr] = false;
     // Another stream of its device takes the slot over, as at a reconnect: a request or turn of it ends.
     pass_slot_gone(*input, nr, true);
     // The stream taking up its device's last one may have been started for another profile, or for none while the pad sits
@@ -151,7 +157,7 @@ int rebind_gamepad(input_t &input, const gamepad_id_t &id, feedback_queue_t feed
     input->watch_told[nr] = {};
     input->feedback[id.globalIndex] = std::move(feedback);
     input->client_index[id.globalIndex] = id.clientRelativeIndex;
-    input->waveform_session[id.globalIndex] = features & prospero::haptic_pcm::kSessionFeature;
+    input->waveform[id.globalIndex] = std::move(waveforms);
     request_motion(*input, id.globalIndex);
     return 0;
 }
@@ -161,15 +167,17 @@ void set_gamepad_capabilities(input_t &input, const gamepad_id_t &id, std::uint1
     if (id.globalIndex < 0 || id.globalIndex >= MAX_GAMEPADS) return;
     std::lock_guard lock(input->mutex);
     const bool plays = capabilities & prospero::haptic_pcm::kControllerCapability;
+    if (plays != input->waveform_controller[id.globalIndex]) input->waveform_route.cut(id.globalIndex);
     if (plays && !input->waveform_controller[id.globalIndex])
         BOOST_LOG(info) << "PS5 virtual pad "sv << id.globalIndex << ": its client plays DualSense haptics"sv
-                        << (input->waveform_session[id.globalIndex] ? ""sv : ", but its stream didn't ask for them"sv);
+                        << (input->waveform[id.globalIndex] ? ""sv : ", but its stream didn't ask for them"sv);
     input->waveform_controller[id.globalIndex] = plays;
 }
 
 // What a slot keeps of the pad it held, forgotten when that pad is taken off the console (the stream's pad left, or its
 // device lost the profile it sat in): a later pad in the slot starts as a new one. Caller holds input.mutex.
 void forget_pad_state(input_raw_t &input, int nr) {
+    input.waveform_route.cut(nr);  // the channel's waveform from this pad, or to its client, stops at once
     input.colors[nr] = {};  // a later pad in this slot reports its colour anew
     input.motor_choice[nr] = {};
     input.triggers[nr] = {};

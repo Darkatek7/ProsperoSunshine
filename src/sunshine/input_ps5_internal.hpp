@@ -6,6 +6,7 @@
 #include "control/device_profiles.hpp"
 #include "control/menu_access.hpp"
 #include "input/gamepad_map.hpp"
+#include "input/haptic_pcm.hpp"
 #include "input/keyboard_map.hpp"
 #include "input/pad_release.hpp"
 #include "input/pad_roles.hpp"
@@ -123,9 +124,12 @@ struct input_raw_t {
     std::array<prospero::TouchpadCombo, MAX_GAMEPADS> combo{};
     std::array<feedback_queue_t, MAX_GAMEPADS> feedback{};
     std::array<uint8_t, MAX_GAMEPADS> client_index{};
-    // Whether each slot's client plays the DualSense waveform: its controller said so (capability 0x8000) and its session
-    // asked for it (feature 0x04). input/haptic_pcm.hpp.
-    std::array<bool, MAX_GAMEPADS> waveform_controller{}, waveform_session{};
+    // Whether each slot's client plays the DualSense waveform (input/haptic_pcm.hpp, plays): its controller said so in the
+    // arrival of the stream the slot is bound to now (capability 0x8000), and that stream's session, which asked for it
+    // (feature 0x04), has Waveforms. Both change with the feedback queue, under this lock.
+    std::array<bool, MAX_GAMEPADS> waveform_controller{};
+    std::array<std::shared_ptr<prospero::haptic_pcm::Waveforms>, MAX_GAMEPADS> waveform{};
+    prospero::haptic_pcm::Router waveform_route;  // where the channel's waveform goes now (poll_haptics)
     std::array<std::array<uint8_t, 2>, MAX_GAMEPADS> motors{};
     std::array<std::array<uint8_t, 3>, MAX_GAMEPADS> colors{};
     std::array<prospero::TriggerBlock, MAX_GAMEPADS> triggers{};
@@ -270,10 +274,11 @@ extern input_raw_t *live_input;
 void note_credential_restore();
 std::string gamepad_owner(const feedback_queue_t &queue);
 uint32_t gamepad_picked(const feedback_queue_t &queue);
-uint32_t gamepad_features(const feedback_queue_t &queue);
+std::shared_ptr<prospero::haptic_pcm::Waveforms> gamepad_waveforms(const feedback_queue_t &queue);
 // Whether the haptic channel goes to slot nr's client as the waveform rather than as rumble. Caller holds input.mutex.
 inline bool plays_waveform(const input_raw_t &input, int nr) {
-    return input.haptics_native && input.waveform_controller[nr] && input.waveform_session[nr] && input.feedback[nr];
+    return input.feedback[nr] &&
+           prospero::haptic_pcm::plays(input.haptics_native, input.waveform_controller[nr], input.waveform[nr].get());
 }
 paired_device_t paired_device(const std::string &cert);
 std::string profile_name(uint32_t user);
