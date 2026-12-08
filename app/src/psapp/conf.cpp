@@ -95,21 +95,23 @@ const std::vector<OptionSpec> &option_specs()
          "The same for devices over the internet, where more gets lost.",
          OptionKind::number, "As at home", {}, 0, 80, 1, 20, "%"},
         // The next three the host reads itself, within seconds and in a running stream too (src/input/pad_settings.hpp).
-        // haptic_mode: the haptics of a PS5 game as two-motor rumble, on the host's controller only (docs/re/haptics.md).
+        // haptic_mode: the haptics of a PS5 game on the host's controller only (docs/re/haptics.md): as two-motor rumble, or
+        // with native as the DualSense waveform to a client that plays it (input/haptic_pcm.hpp) and rumble to the others.
         {G::controller, I::sliders, "haptic_mode", "Vibration",
-         "Rumble: PS5 games' vibration reaches the host's controller as rumble.",
-         OptionKind::choice, "Off", {{"off", "Off"}, {"rumble", "Rumble"}}, 0, 0, 1, 0},
-        {G::controller, I::sliders, "haptic_strength", "Rumble level",
-         "How strong that rumble is. 100 is as measured, 200 twice as strong.",
+         "Native: DualSense haptics where the client plays them, else rumble.",
+         OptionKind::choice, "Off", {{"off", "Off"}, {"rumble", "Rumble"}, {"native", "Native"}}, 0, 0, 1, 0},
+        {G::controller, I::sliders, "haptic_strength", "Vibration level",
+         "How strong that vibration is. 100 is as measured, 200 twice as strong.",
          OptionKind::number, "100 %", {}, 0, 200, 5, 100, "%"},
         // Trigger effect 0x26 (src/input/gamepad_map.hpp): 100 leaves it as the game sent it, 0 takes it away.
         {G::controller, I::sliders, "trigger_knock_strength", "Trigger knock",
          "Softens the hard knock some games send when firing. 0 turns it off.",
          OptionKind::number, "100 %", {}, 0, 100, 5, 100, "%"},
-        // The host reads this one at its start (Sunshine patch 0018, docs/keyboard-profiles.md); the web page has the
-        // keyboard's other two (web_option_specs) and its choice per game.
-        {G::controller, I::sliders, "keyboard_mouse_profile_by_game", "Keys by game",
-         "On: a keyboard and mouse get the keys that suit the game in front, from the host's title map. The web page picks them per game.",
+        // The host reads this one within seconds, in a running stream too (src/input/pad_settings.hpp,
+        // src/input/take_over.hpp). Off, a stream's controller only watches while a controller at the console plays as
+        // its profile. It has the tile Keys by game had: the page has no room for a fifth Controller tile.
+        {G::controller, I::sliders, "take_over_at_console", "Take over",
+         "On: a stream that only watches as a controller at the console has its profile takes it with Up+Triangle held 2 s.",
          OptionKind::toggle, "Off", {}, 0, 0, 1, 0},
         };
         // The Experimental switches, which the host reads itself (src/sunshine/main_ps5.cpp), not Sunshine.
@@ -132,9 +134,13 @@ const std::vector<OptionSpec> &web_option_specs()
 {
     using G = OptionGroup;
     using I = icons::Icon;
-    // Both read by the host at its start (Sunshine patch 0017). The profiles are the host's (src/input/keyboard_pad.hpp,
+    // The keyboard's three, read by the host at its start (Sunshine patches 0017 and 0018, docs/keyboard-profiles.md),
+    // beside its choice per game in the web page's Apps tab. The profiles are the host's (src/input/keyboard_pad.hpp,
     // profile_names, which tests/web_settings_test.cpp holds this list to).
     static const std::vector<OptionSpec> specs = {
+        {G::controller, I::sliders, "keyboard_mouse_profile_by_game", "Keys by game",
+         "On: a keyboard and mouse get the keys that suit the game in front, from the host's title map. Apps picks them per game.",
+         OptionKind::toggle, "Off", {}, 0, 0, 1, 0},
         {G::controller, I::sliders, "keyboard_mouse_profile", "Keyboard profile",
          "The keys a keyboard and mouse play with where nothing picks a profile for the game: Keys by game, or a choice in Apps.",
          OptionKind::choice, "Standard",

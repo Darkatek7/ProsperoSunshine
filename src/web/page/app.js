@@ -720,7 +720,7 @@ function streamPlay(data, s) {
   else if (limbo.includes('unseated')) why = `its controller is on the console, but ${unseatedText(pads.find((p) => p.problem === 'unseated'))}, and its input reaches no one.`;
   else if (limbo.includes('asks')) why = 'the console asks who uses its controller. The player answers on the stream.';
   else if (limbo.length) why = 'its controller is on the console, but the host doesn\'t know which profile it plays as.';
-  else if (pads.some((p) => p.state === 'watching')) why = 'no profile is free for its controller: none is set, all are taken, or someone signed it in at the console. A button press tries again.';
+  else if (pads.some((p) => p.state === 'watching')) why = 'no profile is free for its controller: none is set, all are taken, someone signed it in at the console, or a controller at the console plays as it. A button press tries again. With Take over on (Settings, Controller), holding Up+Triangle 2 s takes a profile from a controller at the console.';
   else if (pads.some((p) => p.state === 'announced')) why = 'its controller hasn\'t been used yet. It joins at its first button press.';
   else why = 'it has no controller.';
   return { plays: false, why, pads };

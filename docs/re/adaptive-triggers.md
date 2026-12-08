@@ -26,7 +26,8 @@ Am selben Tag live gemessen: Teardown sendet Effekte an das virtuelle Pad, sie k
   `ControlStream.c:79-82` nennt das Format: undurchsichtige Bytes, die so an den Controller gehen.
 - Eine Fähigkeit des Clients dafür gibt es nicht (`LI_CCAP_*` in `Limelight.h:784-789`). Der Host sendet also blind.
 
-**Haptik: kein Weg.** Das Protokoll kennt nur `rumble`, `rumble_triggers`, Bewegung, RGB, Player-LEDs und Trigger. Vorsicht
+**Haptik: kein Weg** im gepinnten Protokoll (Nachtrag Dezember 2026: Vibepollos Erweiterung `0x5601` bringt sie, der Host
+schickt sie mit `haptic_mode = native`, siehe `haptics.md`). Das Protokoll kennt nur `rumble`, `rumble_triggers`, Bewegung, RGB, Player-LEDs und Trigger. Vorsicht
 beim Suchen: `ENABLE_HAPTICS_MAGIC` (`InputStream.c:663-683`) schaltet nur die Rumble-Meldungen der alten GFE frei.
 
 ## 2. Clients

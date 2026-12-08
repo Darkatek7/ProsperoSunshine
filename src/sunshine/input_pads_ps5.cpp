@@ -6,6 +6,7 @@
 #include "control/client_app.hpp"
 #include "control/menu_access.hpp"
 #include "input/gamepad_map.hpp"
+#include "input/haptic_pcm.hpp"
 #include "input/pad_roles.hpp"
 #include "input/pad_touch.hpp"
 #include "input/profile_rules.hpp"
@@ -19,7 +20,9 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <thread>
@@ -56,20 +59,48 @@ static void hint_ps_keys(input_raw_t &input, int nr) {
 }
 
 // add_pad, then the hint for a device without a PS button.
-static pad_open open_pad(input_raw_t &input, int nr, bool host) {
-    const pad_open opened = add_pad(input, nr, host);
+static pad_open open_pad(input_raw_t &input, int nr, bool host, bool take_over = false) {
+    const pad_open opened = add_pad(input, nr, host, take_over);
     if (opened == pad_open::opened) hint_ps_keys(input, nr);
     return opened;
 }
 
+pad_open open_waiting(input_raw_t &input, int nr, bool take_over) {
+    const prospero::WaitingSlot slot{input.waiting[nr], input.spectating[nr], input.released[nr], input.release_gate[nr],
+                                     input.watch_tried[nr]};
+    // This first use only brings up the console's question for the new pad (or, for a device with its own
+    // profiles, seats it in the next one); the next press answers it. A watching pad takes a role anew.
+    const bool host = input.spectating[nr] && input.roles.attach(nr, input.owner[nr]);
+    const pad_open opened = open_pad(input, nr, host, take_over);
+    switch (opened) {
+    case pad_open::opened:
+        prospero::pad_opened(slot);
+        input.pass_barred[nr] = false;  // joined: it may ask for the controller again once it watches
+        request_motion(input, nr);
+        break;
+    case pad_open::watching:
+        prospero::pad_watches(slot);
+        input.roles.detach(nr);
+        break;
+    case pad_open::failed:
+        prospero::pad_open_failed(slot);
+        input.roles.detach(nr);
+        break;
+    }
+    return opened;
+}
 
 int alloc_gamepad(input_t &input, const gamepad_id_t &id, const gamepad_arrival_t &arrival, feedback_queue_t feedback) {
     if (id.globalIndex < 0 || id.globalIndex >= MAX_GAMEPADS) return -1;
     const std::string owner = gamepad_owner(feedback);
     const uint32_t picked = gamepad_picked(feedback);
+    auto waveforms = gamepad_waveforms(feedback);
     std::lock_guard lock(input->mutex);
+    input->waveform_route.cut(id.globalIndex);
     input->feedback[id.globalIndex] = std::move(feedback);
     input->client_index[id.globalIndex] = id.clientRelativeIndex;
+    input->waveform[id.globalIndex] = std::move(waveforms);
+    input->waveform_controller[id.globalIndex] = false;  // set_gamepad_capabilities, right after
     input->touch_combo[id.globalIndex] = !prospero::has_touchpad(arrival.capabilities, arrival.supportedButtons);
     input->combo[id.globalIndex] = {};
     if (input->touch_combo[id.globalIndex])
@@ -122,7 +153,13 @@ int rebind_gamepad(input_t &input, const gamepad_id_t &id, feedback_queue_t feed
     if (id.globalIndex < 0 || id.globalIndex >= MAX_GAMEPADS) return -1;
     const int nr = id.globalIndex;
     const uint32_t picked = gamepad_picked(feedback);
+    auto waveforms = gamepad_waveforms(feedback);
     std::lock_guard lock(input->mutex);
+    // The waveform for the slot's last stream stops here, and the new stream's controller plays it only once its own arrival
+    // says so (set_gamepad_capabilities): this one may be another controller at the same number, or come from a client that
+    // doesn't play it. Sunshine rebinds a retained pad as the stream starts, before any arrival.
+    input->waveform_route.cut(nr);
+    input->waveform_controller[nr] = false;
     // Another stream of its device takes the slot over, as at a reconnect: a request or turn of it ends.
     pass_slot_gone(*input, nr, true);
     // The stream taking up its device's last one may have been started for another profile, or for none while the pad sits
@@ -146,17 +183,32 @@ int rebind_gamepad(input_t &input, const gamepad_id_t &id, feedback_queue_t feed
     input->watch_told[nr] = {};
     input->feedback[id.globalIndex] = std::move(feedback);
     input->client_index[id.globalIndex] = id.clientRelativeIndex;
+    input->waveform[id.globalIndex] = std::move(waveforms);
     request_motion(*input, id.globalIndex);
     return 0;
+}
+
+// The arrival's capabilities, also of a retained gamepad its new stream rebound (Sunshine patch 0054).
+void set_gamepad_capabilities(input_t &input, const gamepad_id_t &id, std::uint16_t capabilities) {
+    if (id.globalIndex < 0 || id.globalIndex >= MAX_GAMEPADS) return;
+    std::lock_guard lock(input->mutex);
+    const bool plays = capabilities & prospero::haptic_pcm::kControllerCapability;
+    if (plays != input->waveform_controller[id.globalIndex]) input->waveform_route.cut(id.globalIndex);
+    if (plays && !input->waveform_controller[id.globalIndex])
+        BOOST_LOG(info) << "PS5 virtual pad "sv << id.globalIndex << ": its client plays DualSense haptics"sv
+                        << (input->waveform[id.globalIndex] ? ""sv : ", but its stream didn't ask for them"sv);
+    input->waveform_controller[id.globalIndex] = plays;
 }
 
 // What a slot keeps of the pad it held, forgotten when that pad is taken off the console (the stream's pad left, or its
 // device lost the profile it sat in): a later pad in the slot starts as a new one. Caller holds input.mutex.
 void forget_pad_state(input_raw_t &input, int nr) {
+    input.waveform_route.cut(nr);  // the channel's waveform from this pad, or to its client, stops at once
     input.colors[nr] = {};  // a later pad in this slot reports its colour anew
     input.motor_choice[nr] = {};
     input.triggers[nr] = {};
     input.touch[nr].clear();
+    input.motion[nr] = {};
     input.back[nr] = false;
     input.ps_held[nr] = false;
     input.combo[nr] = {};
@@ -168,6 +220,7 @@ void forget_pad_state(input_raw_t &input, int nr) {
     input.unseated_since[nr] = {};
     input.unseated_told[nr] = false;
     input.pass_gate[nr] = false;  // what its client held at a handover no longer meets that pad
+    input.take_over[nr] = {};    // a take-over's check is about that pad
     // The X held on it for the console's welcome screen (close_welcome) went with it: its release must not reach a later
     // pad in the slot.
     if (input.welcome_pressed == nr) input.welcome_pressed = -1;
@@ -262,6 +315,7 @@ static void hold_back(input_raw_t &input, int nr, const gamepad_state_t &state) 
         input.held_back[nr] = true;
         input.back[nr] = input.ps_held[nr] = false;
         input.touch[nr].clear();
+        input.motion[nr] = {};
         ps_pad_neutral(input.pads[nr]);
         BOOST_LOG(info) << "PS5 virtual pad "sv << nr << ": no game in front, and its profile doesn't reach the console's menus: its input waits"sv;
     }
@@ -291,24 +345,7 @@ void apply_gamepad(input_raw_t *input, int nr, const gamepad_state_t &client_sta
         const prospero::WaitingSlot slot{input->waiting[nr], input->spectating[nr], input->released[nr], input->release_gate[nr],
                                          input->watch_tried[nr]};
         if (!prospero::tries_open(slot, used, input_from_client(), std::chrono::steady_clock::now())) return;
-        // This first use only brings up the console's question for the new pad (or, for a device with its own
-        // profiles, seats it in the next one); the next press answers it. A watching pad takes a role anew.
-        const bool host = input->spectating[nr] && input->roles.attach(nr, input->owner[nr]);
-        switch (open_pad(*input, nr, host)) {
-            case pad_open::opened:
-                prospero::pad_opened(slot);
-                input->pass_barred[nr] = false;  // joined: it may ask for the controller again once it watches
-                break;
-            case pad_open::watching:
-                prospero::pad_watches(slot);
-                input->roles.detach(nr);
-                return;
-            case pad_open::failed:
-                prospero::pad_open_failed(slot);
-                input->roles.detach(nr);
-                return;
-        }
-        request_motion(*input, nr);
+        if (open_waiting(*input, nr) != pad_open::opened) return;
     }
     if (!input->pads[nr]) return;
     // L1+L2+R1+R2 held for switch_hold, or the keyboard pad's Ctrl+Backspace at once: poll_pad_output switches the profile.
@@ -382,11 +419,13 @@ void gamepad_touch(input_t &input, const gamepad_touch_t &touch) {
     const bool routed = pass_route(*input, nr, passed);
     if (!routed && !input->pads[nr]) return;
     auto &fingers = input->touch[nr];
-    // Sunshine sends this when a session ends and the pad stays. A last motion sample left in place would keep turning a
-    // game's camera; a client sending it mid-stream only loses the 10 ms to its next sample.
+    // Sunshine sends this when a session ends and the pad stays. Leave the pad and its filter at rest for the next stream.
     if (touch.eventType == prospero::moonlight::touch_cancel_all) {
         fingers.clear();
-        if (ps_pad *rest = routed ? passed : input->pads[nr]) ps_pad_rest(rest);
+        if (ps_pad *rest = routed ? passed : input->pads[nr]) {
+            input->motion[routed ? input->pass.holder() : nr] = {};
+            ps_pad_rest(rest);
+        }
         return;
     }
     // The touchpad moves the pointer of some of the console's screens.
@@ -406,20 +445,54 @@ void gamepad_touch(input_t &input, const gamepad_touch_t &touch) {
     ps_pad_set_touch(pad, fingers.count(), points.data());
 }
 
+static void log_motion(input_raw_t::pad_motion_t &motion, int nr, bool accel, std::chrono::steady_clock::time_point now) {
+    if (motion.log_start.time_since_epoch().count() == 0 || now - motion.last_sample >= 1s) {
+        motion.log_start = now;
+        motion.accel_samples = motion.gyro_samples = 0;
+    }
+    motion.last_sample = now;
+    const auto elapsed = now - motion.log_start;
+    if (elapsed < 2s) {
+        ++(accel ? motion.accel_samples : motion.gyro_samples);
+        return;
+    }
+    const float seconds = std::chrono::duration<float>(elapsed).count();
+    constexpr float deg = 180.0f / std::numbers::pi_v<float>;
+    const auto [up_x, up_y, up_z] = motion.filter.up_in_pad();
+    const float tilt_x = deg * std::atan2(-up_z, up_y);
+    const float tilt_z = deg * std::atan2(up_x, std::hypot(up_y, up_z));
+    const auto [x, y, z, w] = motion.filter.quaternion();
+    BOOST_LOG(debug) << "PS5 virtual pad "sv << nr << " motion: accel "sv << motion.accel_samples / seconds << " Hz, gyro "sv
+                     << motion.gyro_samples / seconds << " Hz, tilt X "sv << tilt_x << " deg, tilt Z "sv << tilt_z << " deg, q=("sv
+                     << x << ',' << y << ',' << z << ',' << w << ')';
+    motion.log_start = now;
+    motion.accel_samples = accel ? 1 : 0;
+    motion.gyro_samples = accel ? 0 : 1;
+}
+
 void gamepad_motion(input_t &input, const gamepad_motion_t &motion) {
     const int nr = motion.id.globalIndex;
     if (nr < 0 || nr >= MAX_GAMEPADS) return;
+    const auto now = std::chrono::steady_clock::now();
     std::lock_guard lock(input->mutex);
     ps_pad *passed = nullptr;
-    ps_pad *pad = pass_route(*input, nr, passed) ? passed : pad_for_input(*input, nr);
+    const bool routed = pass_route(*input, nr, passed);
+    ps_pad *pad = routed ? passed : pad_for_input(*input, nr);
     if (!pad) return;
-    if (motion.motionType == prospero::moonlight::motion_accel) {
-        const float xyz[3] = {prospero::accel_to_g(motion.x), prospero::accel_to_g(motion.y), prospero::accel_to_g(motion.z)};
-        ps_pad_set_acceleration(pad, xyz);
-    } else if (motion.motionType == prospero::moonlight::motion_gyro) {
-        const float xyz[3] = {prospero::gyro_to_rad(motion.x), prospero::gyro_to_rad(motion.y), prospero::gyro_to_rad(motion.z)};
-        ps_pad_set_angular_velocity(pad, xyz);
-    }
+    const bool accel = motion.motionType == prospero::moonlight::motion_accel;
+    if (!accel && motion.motionType != prospero::moonlight::motion_gyro) return;
+    const auto convert = accel ? prospero::accel_to_g : prospero::gyro_to_rad;
+    const prospero::Orientation::Vector xyz{convert(motion.x), convert(motion.y), convert(motion.z)};
+    const int destination = routed ? input->pass.holder() : nr;
+    auto &state = input->motion[destination];
+    using Sensor = prospero::Orientation::Sensor;
+    if (!state.filter.update(accel ? Sensor::accel : Sensor::gyro, xyz, now)) return;
+    ps_pad_set_orientation(pad, state.filter.quaternion().data());
+    if (accel)
+        ps_pad_set_acceleration(pad, xyz.data());
+    else
+        ps_pad_set_angular_velocity(pad, xyz.data());
+    log_motion(state, destination, accel, now);
 }
 
 std::vector<supported_gamepad_t> &supported_gamepads(input_t *) {

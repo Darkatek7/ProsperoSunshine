@@ -10,6 +10,35 @@
   stream running into rest mode had left the host unreachable after waking, and froze a console on 11.40 in one of three
   tries by that contributor. `end_streams_on_rest = 0` in `sunshine.conf` lets streams run into rest mode as before.
 
+## 0.8.2 (2026-12-07)
+
+### Added
+
+- **Haptics as the DualSense waveform** (PR 79): **Vibration** set to **Native** under Controller in the app's Settings
+  (`haptic_mode = native`) sends PS5 games' haptic channel itself to a client that plays DualSense haptics with
+  Vibepollo's waveform extension (message `0x5601`): Nightjar, Delos and Nonary's Moonlight fork. The console's 3 kHz
+  channel goes out at the extension's 48 kHz. As with Rumble, only the client driving the host's controller gets it; a
+  client that doesn't play the waveform, or whose control connection lacks encryption or the extension's channel, gets
+  rumble. On 13.00 the waveform reached our test client in full, about 184 blocks a second; we haven't felt it with a real
+  client. Thanks to the contributor of PR 79, who uses it daily with Delos and Nightjar.
+- **Controller orientation** (issue 72): the host estimates the virtual DualSense's orientation from Moonlight's
+  accelerometer and gyro readings, so a game that reads how the controller is tilted gets it. On 13.00 a title read the
+  orientation as the host wrote it; tilt controls in a game are still untested, and heading can drift.
+- **Taking a profile over from a controller at the console** (issue 77, off by default): with **Take over** on under
+  Controller in the app's or the web page's Settings (`take_over_at_console = 1`, read within seconds), a stream that only watches because a
+  controller at the console plays as its profile takes that profile with **Up+Triangle** held for 2 seconds, on a profile
+  its device may play as. The host puts the stream's controller on it and turns the controller at the console off; a
+  controller that doesn't turn off (the test tools' virtual one) makes the host take the stream's controller off again
+  a few seconds later, and the device may try again after 20 seconds. Turning the DualSense on and picking the profile
+  at the console takes it back as before. The call that turns a controller off was measured on 13.00 with a DualSense
+  and with the tools' virtual controller. On 13.00 the take-over turned a DualSense off and the stream played on, and
+  with the tools' virtual controller the host took the stream's controller off again after five seconds.
+
+### Changed
+
+- **Keys by game** is set on the web page now, beside the keyboard's other two settings and its choice per game: the
+  app's Settings page had no room left, and its tile went to **Take over**.
+
 ### Fixed
 
 - A request for the controller while a controller at the console held the game got "There is no controller to pass"

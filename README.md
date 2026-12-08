@@ -5,7 +5,7 @@
 A native, Sunshine-compatible game-stream host for the PlayStation 5. Add your console to Moonlight and stream
 the PS5 screen, game audio and controller input over your LAN.
 
-> **Status: 0.8.1 ([changelog](CHANGELOG.md)).** Pairing, H.264, HEVC and HDR from 360p up to 4K at 30 or 60 fps, game audio, controller, keyboard and mouse input work end to end
+> **Status: 0.8.2 ([changelog](CHANGELOG.md)).** Pairing, H.264, HEVC and HDR from 360p up to 4K at 30 or 60 fps, game audio, controller, keyboard and mouse input work end to end
 > with Moonlight on PC, in the browser (Moonlight Web) and on iPhone. Sessions of 30 minutes and ten reconnects
 > were tested without errors on firmware 13.00. Firmware 10.20 was tested by a contributor at 1080p. Users report streams on
 > 8.60, 9.60, 10.40, 11.20, 11.40, 12.20, 12.40, 12.70, 13.40 and 13.60, not measured here ([what is verified](#what-is-verified)). A second device can join a running stream as another player, in its own codec, dynamic range or resolution up to 1080p. Not every client or game has
@@ -203,7 +203,9 @@ controller of the player's own device. All by button position, on any controller
 
 The web page's Players tab shows a waiting request with **Accept** and **Decline**, and a passed controller with **Take
 back**. When a controller at the console holds the game (a DualSense in the room), it can't be passed yet: the host
-can't read its buttons, and it never takes a controller away from someone in the room. The same goes when a controller
+can't read its buttons, and it never takes a controller away from someone in the room for a friend. Only a device that may
+play as that profile can take it from there, with **Take over** on (see "Taking a profile over from the
+console" below). The same goes when a controller
 at the console plays as the player's profile next to the player's stream controller: the game may read either, so the
 request is refused with a notice and the friend may ask again at once. Someone in the room who turns a DualSense on and
 picks the player's profile at the console's question takes the controller over, and the friend's turn ends (see "A
@@ -271,7 +273,8 @@ It is off until you set a login, and nothing listens on its port before that.
   for a count of frames. The list is kept in
   `/data/prosperosunshine/stream_history.txt` and outlasts a host restart, and `sunshine.log` gets a `Stream ended:` line
   with the same numbers, without the device.
-- Settings changed on the page apply when the host starts again. After **Save** the page offers to restart it, and until
+- Settings changed on the page apply when the host starts again, except **Take over** and the vibration
+  and trigger settings under Controller, which apply within seconds. After **Save** the page offers to restart it, and until
   then a banner says the saved settings aren't applied yet. The Experimental switches stay in the app, where they are
   checked against the firmware.
 
@@ -329,8 +332,37 @@ another device's controller joins that profile. Anything else at the console on 
 with another kind than a controller, which another kind of controller may be) keeps the rule from before the list for
 that profile (below).
 
+**Taking a profile over from the console** (off by default): a player who left their DualSense on downstairs can play
+their own profile from upstairs. With **Take over** on (Controller in the app's or the web page's Settings,
+`take_over_at_console = 1` in `sunshine.conf`; read within seconds, also during a stream), the console's notice about that
+controller says how: hold **Up+Triangle** for 2 seconds on the stream's controller. The host then puts the stream's
+controller on the profile and turns the controller at the console off; the game reads the stream's controller from its
+next press, and the console says who took which profile over. Only a device that may play as that profile can (its card,
+its list of profiles, or as the console's user, by the rules above), and only when nothing but the controller at the
+console keeps it out: never a profile another stream's controller plays as, nor from a card one the host holds for
+another device. A device that can choose freely (**Risky** in **Devices**), or whose profiles aren't set yet, may play
+as any profile, so it can turn off anyone's controller at the console; give it only its own profiles before turning
+this on.
+- The same hold asks another player for their controller (passing the controller, above) wherever a stream only watches
+  for another reason. Where a hold would take a profile over, the console's notice names only that.
+- A controller the console's call doesn't turn off stays on the profile, as the test tools' virtual controller did on
+  13.00. The host looks at the console's list of controllers from two seconds after the call on; if one it turned off is
+  still on the profile five seconds after it (or the list can't tell by then), it takes the stream's controller off again,
+  the console says so, and the stream only watches. So does a call the console refuses. The device may try again 20
+  seconds later; a hold before that is told how long.
+- The device's keyboard and mouse follow its controller, as always. A friend's turn with a stream's controller on that
+  profile ends as it does when someone at the console takes the profile (below).
+- Taking it back at the console works as before: turning the DualSense on brings up "Who's using this controller?", and
+  picking the profile there gives it to the DualSense; the host takes the stream's controller off (below).
+- The call that turns the controller off was measured on 13.00: a DualSense turned off, and the game read the stream's
+  controller from its next press. On 13.00 the whole take-over worked with a DualSense in Super Mario 64, and the tools'
+  virtual controller was given back after five seconds as described; other firmware is untried. If the
+  host stops during that call, it leaves `take_over_blocked` in `/data/prosperosunshine/` and takes no profile over from
+  then on; delete that file to let it try again.
+
 **Taking a profile over at the console:** turning a controller on at the console while a stream's controller plays as
-its profile brings up the console's "Who's using this controller?". Once that profile is picked there, the host takes
+its profile brings up the console's "Who's using this controller?" (also after the stream took the profile over from it,
+above). Once that profile is picked there, the host takes
 the stream's controller off within about two seconds, the console says so, and the game reads the controller at the
 console. Until now the stream's controller stayed and the game read only that one (measured on 13.00 with a DualSense,
 `STATUS.md`). The stream then only watches as above, and its next press after that controller is off plays as the
@@ -499,7 +531,7 @@ console as before. A device's own keyboard and mouse then play as the profile it
 don't count as using it: two devices that both play as the console's user type and point as that profile together, as
 the console's shared keyboard and mouse did before.
 
-**By game:** with **Keys by game** on (Controller in the app's Settings, `keyboard_mouse_profile_by_game = 1`, off by
+**By game:** with **Keys by game** on (Controller in the web page's Settings, `keyboard_mouse_profile_by_game = 1`, off by
 default) the running game picks the profile, from a map of about 3,000 PS4 and PS5 games made from Wikidata. In the web
 page's **Apps** tab, **Keyboard and mouse** gives any installed game a profile of your choice, which counts either way
 and for the game in front within a few seconds of the next key or mouse input. The choices go into
@@ -722,10 +754,12 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
   HDR10 values, and other screens may handle that differently. Screenshots that Windows takes of an HDR stream look washed out
   or burnt; that's the screenshot, not the stream.
 - The pad's touchpad and motion sensors are measured with the test client only, not yet with a real Moonlight client or in a game
-  that uses them. Motion has no orientation, because Moonlight sends none.
+  that uses them. The host estimates orientation from Moonlight's accelerometer and gyro readings, and on 13.00 a title read
+  it as the host wrote it (test client). Heading can drift, and tilt controls in games still need a console test.
 - Moonlight knows only the classic two-motor rumble. Games that drive the DualSense's haptics instead send nothing to your
-  controller, unless **Vibration** in the app's Settings turns those haptics into a rough two-motor rumble (see below).
-  Whether your device vibrates also depends on the Moonlight client.
+  controller, unless **Vibration** in the app's Settings turns those haptics into a rough two-motor rumble, or with Native
+  sends them as they are to a client with Vibepollo's waveform extension (see below). Whether your device vibrates also
+  depends on the Moonlight client.
 - **Rest mode:** when the console goes to rest mode, the host ends its streams first, while the console still runs it:
   Moonlight shows the stream as ended, the stream's controllers leave the console and the capture session closes. The
   host itself stays, and after waking it starts its services again, so Moonlight can connect as before. Without that, a
@@ -740,13 +774,23 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
   host runs, so Save is enough).
 - PS5 games send their vibration through a haptic channel and leave the classic motors alone, so a client gets none.
   **Vibration** set to Rumble under Controller in the app's Settings (`haptic_mode = rumble` in `sunshine.conf`, off unless
-  set) passes the channel's level on as rumble during a stream, a rough match for a DualSense on the console; **Rumble
+  set) passes the channel's level on as rumble during a stream, a rough match for a DualSense on the console; **Vibration
   level** (`haptic_strength`, 0 to 200, 100 unless set) sets the strength. Both are read within seconds while the host
   runs, so Save is enough. A game with rumble of its own keeps it. The channel is one for the whole console, so only the
   host's controller gets this rumble, not a second player's. Measured on 9.60 and 13.00. With Artemis on Android, a DualSense
-  over Bluetooth vibrates only with the client's rumble emulation on. If the host stops while the channel is open, or a call
-  into it crashes, the host leaves `haptic_blocked` in `/data/prosperosunshine/` and keeps the channel closed from then on;
-  delete that file to let it try again.
+  over Bluetooth vibrates only with the client's rumble emulation on.
+  **Native** instead of Rumble (`haptic_mode = native`) sends the channel itself to a client that plays DualSense haptics, as
+  Vibepollo does (its waveform extension, message `0x5601`): the controller gets the game's haptic waveform. The console's
+  channel has 3 kHz, the rate a DualSense gets over Bluetooth from the console; the extension carries 48 kHz, so the host
+  joins each sample to the next with a straight line. As with Rumble, the channel goes only to the client driving the host's
+  controller: as the waveform if that client plays it, as rumble if not, and a second player's controller gets neither. A
+  client also gets rumble if its stream's control connection isn't encrypted (control v2) or lacks the extension's channel;
+  the log says why. Clients that play it are Nightjar (Android and Mac with the DualSense on a USB cable; turn on **USB
+  DualSense driver** and **USB DualSense audio and haptics** under Controller), Delos (Android, USB) and Nonary's Moonlight
+  fork (Windows and Linux). On 13.00 the waveform reached our test client in full, about 184 blocks a second; we haven't
+  felt it with a real client, the contributor who added it uses it daily with Delos and Nightjar. If the host stops while
+  the channel is open, or a call into it crashes, the host leaves `haptic_blocked` in `/data/prosperosunshine/` and keeps
+  the channel closed from then on; delete that file to let it try again.
 - Moonlight can't wake the console. It wakes a host with a Wake-on-LAN packet, and the PS5 ignores those: it only wakes for
   Remote Play's own wake message. The host can't help either, because the console stops it in rest mode. To wake the console
   from your phone, use a Remote Play client that can wake it, such as chiaki-ng, then start Moonlight.

@@ -4,7 +4,7 @@ A device without a controller plays with its keyboard and mouse as a controller 
 ([README](../README.md#keyboard-and-mouse-as-a-controller)). How the keys and mouse map depends on the profile. Everything
 here is optional: without any setting, the `standard` profile applies and nothing else changes. The profiles, the map by
 game and your own list are for those who want them. The web page has the settings (Settings, under Controller) and a
-profile per game (Apps, Keyboard and mouse), the app has Keys by game; profiles of your own and changed keys live in a file.
+profile per game (Apps, Keyboard and mouse); profiles of your own and changed keys live in a file.
 
 ## Why these keys
 
@@ -191,7 +191,7 @@ layer of their own.
 
 ## The profile by game
 
-With **Keys by game** on (Controller in the app's or the web page's Settings, `keyboard_mouse_profile_by_game = 1` in
+With **Keys by game** on (Controller in the web page's Settings, `keyboard_mouse_profile_by_game = 1` in
 `sunshine.conf`, off by default; the host reads it when it starts), the game in front picks the profile:
 
 1. your own list, below;

@@ -152,6 +152,11 @@ int ps_pad_set_acceleration(ps_pad *pad, const float xyz[3])
     return insert(pad);
 }
 
+void ps_pad_set_orientation(ps_pad *pad, const float xyzw[4])
+{
+    memcpy(pad->block + ORIENTATION, xyzw, 4 * sizeof(float));
+}
+
 int ps_pad_read_output(ps_pad *pad, ps_pad_output *output)
 {
     if (!pad || !output) return -EINVAL;

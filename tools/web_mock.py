@@ -339,7 +339,7 @@ SETTINGS = {
         {"key": "upnp", "group": 1, "label": "UPnP", "help": "Asks the router to forward the ports.", "kind": "toggle",
          "default": "off", "choices": [], "min": 0, "max": 0, "step": 1, "app_only": False, "locked": False, "state": "",
          "value": "on"},
-        # The keyboard's three (app/src/psapp/conf.cpp): the first in the app's list, the other two in web_option_specs.
+        # The keyboard's three (app/src/psapp/conf.cpp, web_option_specs: the web page only).
         {"key": "keyboard_mouse_profile_by_game", "group": 4, "label": "Keys by game",
          "help": "On: a keyboard and mouse get the keys that suit the game in front, from the host's title map.",
          "kind": "toggle", "default": "Off", "choices": [], "min": 0, "max": 0, "step": 1, "app_only": False, "locked": False,
@@ -353,6 +353,11 @@ SETTINGS = {
          "help": "Where the mouse's speed starts on a device that hasn't turned it with Ctrl+Alt and the wheel.", "kind": "number",
          "default": "100 %", "choices": [], "min": 10, "max": 1000, "step": 10, "app_only": False, "locked": False, "state": "",
          "value": None},
+        # Taking a profile over from a controller at the console (the app's list, src/input/take_over.hpp).
+        {"key": "take_over_at_console", "group": 4, "label": "Take over",
+         "help": "On: a stream that only watches as a controller at the console has its profile takes it with Up+Triangle "
+                 "held 2 s.", "kind": "toggle", "default": "Off", "choices": [],
+         "min": 0, "max": 0, "step": 1, "app_only": False, "locked": False, "state": "", "value": None},
     ],
 }
 # /api/keyboard (src/web/web_server.cpp): the profile by game for the Apps tab; POST /api/keyboard/title changes it here.

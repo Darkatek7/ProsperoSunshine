@@ -6,13 +6,16 @@
 #include "control/device_profiles.hpp"
 #include "control/menu_access.hpp"
 #include "input/gamepad_map.hpp"
+#include "input/haptic_pcm.hpp"
 #include "input/keyboard_map.hpp"
+#include "input/orientation.hpp"
 #include "input/pad_release.hpp"
 #include "input/pad_roles.hpp"
 #include "input/pad_settings.hpp"
 #include "input/pad_touch.hpp"
 #include "input/pass_control.hpp"
 #include "input/profile_rules.hpp"
+#include "input/take_over.hpp"
 #include "input/text_typist.hpp"
 #include "platform/ps5/haptic_envelope.hpp"
 #include "platform/ps5/kbm.h"
@@ -123,10 +126,24 @@ struct input_raw_t {
     std::array<prospero::TouchpadCombo, MAX_GAMEPADS> combo{};
     std::array<feedback_queue_t, MAX_GAMEPADS> feedback{};
     std::array<uint8_t, MAX_GAMEPADS> client_index{};
+    // Whether each slot's client plays the DualSense waveform (input/haptic_pcm.hpp, plays): its controller said so in the
+    // arrival of the stream the slot is bound to now (capability 0x8000), and that stream's session, which asked for it
+    // (feature 0x04), has Waveforms. Both change with the feedback queue, under this lock.
+    std::array<bool, MAX_GAMEPADS> waveform_controller{};
+    std::array<std::shared_ptr<prospero::haptic_pcm::Waveforms>, MAX_GAMEPADS> waveform{};
+    prospero::haptic_pcm::Router waveform_route;  // where the channel's waveform goes now (poll_haptics)
     std::array<std::array<uint8_t, 2>, MAX_GAMEPADS> motors{};
     std::array<std::array<uint8_t, 3>, MAX_GAMEPADS> colors{};
     std::array<prospero::TriggerBlock, MAX_GAMEPADS> triggers{};
+    std::array<uint32_t, MAX_GAMEPADS> vibration_mode{};  // output field 6 as last logged (docs/re/pad-output.md)
     std::array<prospero::PadTouch, MAX_GAMEPADS> touch{};
+    // Follows the virtual pad, including when a guest drives it. Reset with the pad's motion block.
+    struct pad_motion_t {
+        prospero::Orientation filter;
+        std::chrono::steady_clock::time_point log_start{}, last_sample{};
+        unsigned accel_samples = 0, gyro_samples = 0;
+    };
+    std::array<pad_motion_t, MAX_GAMEPADS> motion{};
     kbm_t shared;                             // removed when no session is left (client_session)
     std::vector<std::pair<uint64_t, int>> owner_fixes;  // keep_owners: times each bus id was seated back
     // Profiles the host signed in whose last controller left: signed out once their time comes (sign_out_due).
@@ -208,7 +225,9 @@ struct input_raw_t {
     std::jthread output_thread;
     std::jthread haptic_thread;
     prospero::HapticEnvelope haptics;
-    std::atomic_bool haptics_enabled{false};  // haptic_mode = rumble
+    std::atomic_bool haptics_enabled{false};  // haptic_mode = rumble or native
+    std::atomic_bool haptics_native{false};   // haptic_mode = native
+    std::atomic_int haptic_percent{100};      // haptic_strength, for the waveform
     std::array<prospero::MotorChoice, MAX_GAMEPADS> motor_choice{};
     // Passing the controller (input/pass_control.hpp, input_pass_ps5.cpp): the request or turn; per slot, whether its
     // client has to let go before its input goes on (who got the controller at a handover), and whether it was taken off
@@ -231,6 +250,20 @@ struct input_raw_t {
     // that found one and the removals the console refused (prospero::GiveWay); when the table was last read for it.
     std::array<prospero::GiveWay, MAX_GAMEPADS> give_way{};
     std::chrono::steady_clock::time_point give_way_checked{};
+    // Taking a profile over from a controller at the console (input/take_over.hpp): take_over_at_console as last read
+    // (poll_pad_output writes it, the input threads read it); per slot, the check after its pad took a profile over and
+    // the controllers at the console were turned off, while give_way leaves that pad alone; the devices' waits after a
+    // refusal.
+    std::atomic_bool take_over_on{false};
+    struct take_over_check_t {
+        ps_pad *pad = nullptr;  // the pad that took the profile over; null: no check runs
+        uint32_t user = 0;      // the profile
+        std::vector<uint64_t> turned_off;  // the bus ids of the controllers at the console turned off
+        bool refused = false;   // the console refused to turn one off: undone at the next look
+        std::chrono::steady_clock::time_point since{}, looked{};
+    };
+    std::array<take_over_check_t, MAX_GAMEPADS> take_over{};
+    prospero::TakeOverGate take_over_gate;
 };
 
 // A paired device by its certificate: its uuid (what device_profiles.txt goes by) and its name, for notifications.
@@ -264,6 +297,12 @@ extern input_raw_t *live_input;
 void note_credential_restore();
 std::string gamepad_owner(const feedback_queue_t &queue);
 uint32_t gamepad_picked(const feedback_queue_t &queue);
+std::shared_ptr<prospero::haptic_pcm::Waveforms> gamepad_waveforms(const feedback_queue_t &queue);
+// Whether the haptic channel goes to slot nr's client as the waveform rather than as rumble. Caller holds input.mutex.
+inline bool plays_waveform(const input_raw_t &input, int nr) {
+    return input.feedback[nr] &&
+           prospero::haptic_pcm::plays(input.haptics_native, input.waveform_controller[nr], input.waveform[nr].get());
+}
 paired_device_t paired_device(const std::string &cert);
 std::string profile_name(uint32_t user);
 std::optional<prospero::ProfileSet> profiles_of(const std::string &uuid);
@@ -275,7 +314,9 @@ prospero::Answer launched_open(input_raw_t &input, uint32_t user, bool forget = 
 void sign_out_due(input_raw_t &input);
 void keep_owners(input_raw_t &input);
 void close_welcome(input_raw_t &input);
-pad_open add_pad(input_raw_t &input, int nr, bool host);
+// take_over: a hold to take a profile over (take_over_hold): a profile that only a controller at the console keeps the pad
+// out of is joined, and that controller is turned off (input/take_over.hpp).
+pad_open add_pad(input_raw_t &input, int nr, bool host, bool take_over = false);
 uint32_t bench_pad(input_raw_t &input, int nr);
 // The profile a device's own keyboard and mouse sit in while none of its controllers does (prospero::padless_kbm); 0 for
 // none. sign_in: it isn't signed in yet (kbm_sign_in does it). shared: they go to the console's shared ones instead
@@ -294,6 +335,15 @@ prospero::Answer controller_at_console_on(const input_raw_t &input, uint32_t use
 // A controller at the console took the profile a pad of the host's plays as: that pad goes (prospero::GiveWay). From
 // poll_pad_output, which calls it often; it reads the table once a second. Caller holds input.mutex.
 void give_way(input_raw_t &input);
+// Slot nr held Up+Triangle for 2 s: whether that takes a profile over (input/take_over.hpp), which it then does or says
+// why not; false: the hold asks for another player's controller as before. From pass_tick. Caller holds input.mutex.
+bool take_over_hold(input_raw_t &input, int nr);
+// The check after a take-over: the controllers turned off went, or the stream's pad goes off again. From poll_pad_output,
+// which calls it often; it reads the table once a second while a check runs. Caller holds input.mutex.
+void take_over_tick(input_raw_t &input);
+// At the host's start: a host before it stopped while it turned a controller at the console off (take_over_attempt), and
+// taking a profile over is blocked until take_over_blocked is deleted.
+void take_over_at_start();
 
 // input_pads_ps5.cpp
 void request_motion(const input_raw_t &input, int nr);
@@ -302,6 +352,9 @@ prospero::MenuAccess pad_menu_access(input_raw_t &input, int nr);  // caller hol
 // pad_state: the state came from its client's controller (false: the keyboard's PS on top of the last one, keyboard_ps).
 void apply_gamepad(input_raw_t *input, int nr, const gamepad_state_t &client_state, bool pad_state = true);
 void forget_pad_state(input_raw_t &input, int nr);
+// A waiting slot's controller joins now (its client's press, or a hold that takes a profile over: add_pad's take_over),
+// with the role it gets. Caller holds input.mutex.
+pad_open open_waiting(input_raw_t &input, int nr, bool take_over = false);
 void close_kbm_without_pad(input_raw_t &input, const std::string &owner);
 
 // input_pass_ps5.cpp: passing the controller between devices (input/pass_control.hpp). Caller holds input.mutex.

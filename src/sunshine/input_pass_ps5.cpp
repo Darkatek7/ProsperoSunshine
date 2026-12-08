@@ -4,8 +4,9 @@
 // (motors, light bar, trigger effects, the haptic channel's rumble) to whoever drives it, the notices, and the web page's
 // answers. Nothing on the console's bus changes: no device comes or goes, nothing is bound, nobody is signed in. A
 // controller at the console holding the game (the console's controller table shows one on the profile in front and no pad
-// of the host's sits in it) can't pass yet: the host can't read its buttons, and it never binds, unbinds or disconnects
-// a device it didn't add.
+// of the host's sits in it) can't pass yet: the host can't read its buttons, and passing never binds, unbinds or
+// disconnects a device it didn't add. Taking a profile over (input/take_over.hpp, take_over_hold) is the one place the
+// host turns off a controller at the console, for a device that may play as that profile, with the same hold.
 #include "input/gamepad_map.hpp"
 #include "input/pass_control.hpp"
 #include "platform/ps5/pad.h"
@@ -168,7 +169,9 @@ std::string_view pass_word(prospero::PassNotice notice) {
 
 // The holder's controller goes to neutral. The write can fail while the pad stays (its ioctl's error, pad.c): said in the
 // log, as nothing sends it again.
-void neutral(ps_pad *pad, int nr, std::string_view when) {
+void neutral(input_raw_t &input, int nr, std::string_view when) {
+    input.motion[nr] = {};
+    ps_pad *pad = input.pads[nr];
     if (const int rc = pad ? ps_pad_neutral(pad) : 0; rc != 0)
         BOOST_LOG(warning) << "PS5 virtual pad "sv << nr << ": its neutral state didn't go "sv << when << " ("sv << rc
                            << "); what was held stays down until its driver's next state"sv;
@@ -202,7 +205,7 @@ void apply_pass(input_raw_t &input, const prospero::PassStep &step) {
     // The holder's controller from neutral; its feedback as if nothing had been sent, so that the next read of what the
     // console wants goes out to whoever drives it now.
     const auto restart_holder = [&] {
-        neutral(input.pads[h], h, "at the handover"sv);
+        neutral(input, h, "at the handover"sv);
         input.touch[h].hold_out();
         input.back[h] = input.ps_held[h] = false;
         input.combo[h] = {};
@@ -261,11 +264,11 @@ void apply_pass(input_raw_t &input, const prospero::PassStep &step) {
 
 // No game in front while the guest drives: the holder's controller lets go of what the guest held, at once (not only at
 // its next state), and the guest's input waits. Caller holds input.mutex.
-void wait_for_game(input_raw_t &input, int g, ps_pad *pad) {
+void wait_for_game(input_raw_t &input, int g) {
     if (input.pass_waits) return;
     input.pass_waits = true;
     input.touch[g].hold_out();
-    neutral(pad, input.pass.holder(), "as no game is in front"sv);
+    neutral(input, input.pass.holder(), "as no game is in front"sv);
     BOOST_LOG(info) << "PS5 virtual pad "sv << g << ": no game in front, its input for another player's controller waits"sv;
 }
 
@@ -281,7 +284,7 @@ void drive(input_raw_t &input, int g, const gamepad_state_t &state, bool real) {
     // The holder's controller is in use, by the guest: SEATS' idle (the Players tab's "no input" alert) goes by it.
     if (used) input.last_used[h] = now;
     if (!input.game_in_front) {
-        wait_for_game(input, g, pad);
+        wait_for_game(input, g);
         if (used && now - input.pass_waits_told >= prospero::switch_cooldown) {
             input.pass_waits_told = now;
             ps_notify(prospero::pass_waits_text(device_name(input.pass.guest_device())).c_str());
@@ -344,6 +347,9 @@ void pass_tick(input_raw_t &input) {
     // nothing: PassControl::ask would drop it, so the console isn't asked about it either.
     for (const int nr : input.pass.asking(now)) {
         if (input.pass.guest_device_is(input.owner[nr])) continue;
+        // A slot that only watches as a controller at the console has a profile its device may play as takes that profile
+        // over with the same hold, where take_over_at_console is on (input/take_over.hpp); its notice said so.
+        if (take_over_hold(input, nr)) continue;
         uint32_t front = 0;
         const auto step = input.pass.ask(pass_ask(input, nr, now, front), now);
         if (step.notice == prospero::PassNotice::asked) input.pass_as = front;
@@ -358,7 +364,7 @@ void pass_tick(input_raw_t &input) {
     // is back, the guest's touch and motion go through again, as its buttons do with its next state.
     if (input.pass.current() == prospero::PassState::guest && input.pads[h]) {
         if (!input.game_in_front) {
-            wait_for_game(input, input.pass.guest(), input.pads[h]);
+            wait_for_game(input, input.pass.guest());
         } else if (std::exchange(input.pass_waits, false)) {
             BOOST_LOG(info) << "PS5 virtual pad "sv << input.pass.guest()
                             << ": a game is in front, its input for another player's controller goes through again"sv;

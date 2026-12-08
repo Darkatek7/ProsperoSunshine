@@ -34,7 +34,10 @@ auf Firmware 10.20“, „HDR“, „Quantisierer auf 10.x folgt der Bitrate“)
 **Eingabe:** ein virtuelles DualSense je Moonlight-Controller, mit Touch und Bewegung (nur am Testclient gemessen),
 klassischem Rumble, Lichtleiste und adaptiven Triggern (Moonlight am PC). Die Haptik von PS5-Spielen gibt der Host mit
 `haptic_mode = rumble` als Rumble an das Pad des Hosts, mit dem Testclient und mit Moonlight für Linux an einem virtuellen
-Pad gemessen („Haptik als Rumble und Trigger-Knock“, „Verlust ohne Keyframe, Text im Hintergrund und echtes Moonlight“).
+Pad gemessen („Haptik als Rumble und Trigger-Knock“, „Verlust ohne Keyframe, Text im Hintergrund und echtes Moonlight“),
+mit `haptic_mode = native` als DualSense-Wellenform an einen Client mit Vibepollos Erweiterung, auf 13.00 nur am
+Testclient gemessen („Haptik als DualSense-Wellenform“). Die Ausrichtung des Pads schätzt der Host aus Moonlights
+Bewegungsdaten; ein Titel liest sie so, wie der Host sie schreibt („Ausrichtung des Pads aus Moonlights Bewegung“).
 Tastatur und Maus gehen auf eine virtuelle Tastatur und Maus der Konsole. Ein Gerät ohne Controller spielt mit Tastatur und
 Maus als eigenes Pad, mit Profilen je Spiel: auf 10.20 vom Besitzer in GTA III gespielt, auf 13.00 nur am Testclient, ohne
 Spiel und Profile („Tastatur-Pad nach dem Review von PR 20“, „Release 0.3.3 auf der Konsole“; Archiv, „Tastatur und Maus“,
@@ -133,6 +136,78 @@ In `host_diag.log` stand die Zeile zum Ruhemodus in allen 10 Durchläufen mit de
 status=0x4000404`, `state=500 status=0x4000004` und `state=500 status=0x4000000`. Mit Stream fehlte `host stopped` in 3 von 5
 Durchläufen; die letzte Zeile war `capture unregister rc=0`, vermutlich hielt die Konsole den Prozess davor an. Nicht
 geprüft: Ruhemodus über die PS-Taste oder die Zeitschaltung, offenes Spiel, andere Firmwares, Ausschalten.
+
+### Release 0.8.2, CI-Dateien auf der Konsole (2026-12-07, 13.00)
+
+Konsolenrunde p97 mit den CI-Dateien des Tags `v0.8.2` (`941096a5`), für dauernd installiert: App `v01.000.038`
+hochgeladen und neu registriert, einmal gestartet (`installed the bundled host`, Autoload-Slot nachgezogen), über
+`app.quit` geschlossen, Host mit `host_restart.elf` neu gestartet. Host-Datei, Kopie im Autoload-Slot und ELF der App
+bytegleich mit dem aus dem Archiv; `0.8.2 commit=941096a5`, `controller_table=ready`.
+
+- **Streams, Startbildschirm, 30 s:** H.264 1080p60 1793 Bilder, HEVC 1080p60 1790, HEVC 4K60 1775; je 0 fehlend, jedes
+  Bild dekodiert, bei HEVC hatte jedes Bild seine Referenz (`rfi_verify`).
+- **Debug-Datei aus dem Speicher:** `0.8.2-debug commit=941096a5`, Selbsttest `problems=0`, H.264 1794 und HEVC 1790
+  Bilder, 0 fehlend.
+- **Stopps:** 3, jeder mit `exit_value=0`, ohne Coredump. Beim Start der App meldete `ps5_launch` `0x80940011`, die App lief
+  trotzdem; beim Schließen wieder `Exit spawn failed`, ohne Absturz, wie bei 0.8.0 und 0.8.1.
+- **Danach:** Zustandsdateien und `autoload.txt` bytegleich mit vorher, Verlauf ohne die Teststreams, kein Controller der
+  Testwerkzeuge.
+
+### Profil von einem Controller an der Konsole übernehmen (2026-12-07, 13.00, Issue 77, Debug-Build `610d7dfc` aus dem Speicher)
+
+Konsolenrunden p93 und p96, der DualSense des Besitzers auf User1, Super Mario 64 in einem Level, Testclient 1 mit einem
+Controller (`--appid 1`, als Nutzer der Konsole).
+
+- **Der Aufruf (p93, Probe-Build `1c953179`):** Das Pad des Streams wurde neben dem DualSense an User1 gebunden, 20 s später
+  rief der Host selbst `sceMbusDisconnectDevice(0x60300)`: Ergebnis 0, im klog `DEVICE_REMOVED [DeviceId:0x60300][REASON:1]`,
+  der DualSense ging aus, das Spiel las ab dem nächsten Druck das Pad des Streams. Die eigene Abfrage der Konsole („Switch
+  Controller“ auf User1) macht dasselbe: `sceMbusDisconnectDevice(<DualSense>)`, dann Bind des neuen Geräts.
+- **T1, Schalter aus:** Das Pad des Streams kam nicht dazu (`not added: a controller at the console is on its profile`),
+  Up+Triangle 2 s fragte wie in 0.8.1 (`asked, but a controller at the console holds the game`), kein Gerät entfernt.
+- **T2, `take_over_at_console = 1`** (2 s nach dem Hochladen der Datei übernommen): Up+Triangle 2 s, Pad gebunden (2,0 ms
+  hinzugefügt, 0,4 ms später gebunden), `turning the controller at the console 0x120300 off`, klog
+  `DEVICE_REMOVED [DeviceId:0x120300][REASON:1]`, 2,0 s später `the controllers at the console it turned off are off its
+  profile`. Der Besitzer: der DualSense ging aus, die Meldung kam, Options des Streams pausierte das Spiel und setzte es
+  fort. 8988 Bilder, 0 fehlend.
+- **T3, der Controller der Testwerkzeuge auf User1** (DualSense aus, ohne Frage zugewiesen): Aufruf auf `0x15030d`
+  ergab 0, das virtuelle Pad blieb auf dem Profil; nach 5,0 s nahm der Host sein Pad wieder ab (`left the profile it took
+  over again: a controller it turned off is still on the profile`), der Slot schaute zu. Ein Halten 10 s danach blieb in
+  der Wartezeit (`within the wait after a refusal`), eins 34 s danach versuchte es neu und wurde wieder nach 5,0 s
+  zurückgenommen. 5092 Bilder, 0 fehlend.
+- **Nicht gemessen:** Das Zurückholen am DualSense nach einer Übernahme (T4: der DualSense wurde nicht eingeschaltet; der
+  Stream spielte durchgehend als User1). Nach der Bestätigung bleibt kein Zustand der Übernahme, das Zurückholen geht über
+  give_way wie am 2026-12-05 gemessen. Auch nicht: ein Gerät, das nicht als das Profil spielen darf, und andere Firmware.
+- Kein App Crash, kein Coredump, kein `haptic_blocked`; danach Schalter, Verlauf und Dateiliste wie vorher, 0.8.1
+  `deb53269` wieder gestartet.
+
+### Haptik als DualSense-Wellenform (2026-12-07, 13.00, PR 79 mit unseren Korrekturen, Debug-Build `a51765f5` aus dem Speicher)
+
+Konsolenrunde p95, Teardown im Fahrzeug (R2 = Gas), Testclient mit Vibepollos Wellenform (`--haptics-waveform`, Format nach
+Nonarys `ControllerHaptics.h`). Der DualSense des Besitzers wurde vorher über die Frage der Konsole an den Controller der
+Testwerkzeuge abgegeben und dieser abgemeldet.
+
+- **`haptic_mode = native`, Client spielt die Wellenform:** `its client plays DualSense haptics`, `the waveform goes to pad
+  0's client`. 4758 Nachrichten zu je 240 Frames, 0 ungültig, 0 fehlende Folgenummern, 0 vertauscht; 183,5 Blöcke/s,
+  Median-Abstand 5 ms, p99 10 ms (Lücken über 30 ms nur um Stille). 2094 Bilder, 0 fehlend.
+- **Native, Client ohne die Option:** 0 ungefragte Wellenform-Nachrichten, der Kanal ging als Rumble (405 Zeilen).
+- **`haptic_mode = rumble`** (während des Laufs umgestellt, `vibration rumble at 100%`), Client mit der Option: 0
+  Wellenform-Nachrichten, 475 Rumble-Zeilen.
+- Ohne Schalten des DualSense (erster Versuch) kam das Pad des Streams nicht dazu, also auch keine Wellenform: die Regel für
+  einen Controller an der Konsole greift.
+- **Nicht gemessen:** ein echter Client (Nightjar, Delos, Nonarys Moonlight) mit DualSense, Verlust auf dem Steuerkanal.
+- Kein App Crash, kein Coredump, kein `haptic_blocked`; `sunshine.conf`, Verlauf und Dateiliste danach wie vorher.
+
+### Ausrichtung des Pads aus Moonlights Bewegung (2026-12-07, 13.00, Issue 72, Debug-Build `6feaf911` aus dem Speicher)
+
+Konsolenrunde p94: die Einstellungs-App vorne mit ihrem Pad-Protokoll (`scePadReadState` des Pads des ersten Nutzers alle
+100 ms), Testclient 1 mit `--touch-motion` (Schwerkraft 0,1,0 g, Gyro 10,20,30 °/s für 3 s), der DualSense aus.
+
+- Host nach 2 s: Beschleunigung und Gyro je 49,8 Hz, `q=(0.057,0.346,0.099,0.931)`, der Wert der Nachrechnung.
+- Die App las die Ausrichtung von (0,0,0,1) stetig steigend, (0.057,0.349,0.099,0.930) nach etwa 2 s,
+  (0.065,0.504,0.076,0.858) am Ende (Nachrechnung 0.065,0.507,0.075,0.856), nach dem Stream wieder (0,0,0,1). Ein Titel
+  liest das Quaternion also so, wie der Host es schreibt; das System rechnet nichts dazu.
+- **Nicht gemessen:** in welche Richtung ein Spiel mit Neigungssteuerung die Werte erwartet, `scePadResetOrientation`.
+- 896 Bilder, 0 fehlend; kein App Crash, kein Coredump.
 
 ### Release 0.8.1, CI-Dateien auf der Konsole (2026-12-06, 13.00)
 

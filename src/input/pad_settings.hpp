@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The pads' settings in sunshine.conf that Sunshine doesn't know: trigger_knock_strength, haptic_mode and haptic_strength.
+// The pads' settings in sunshine.conf that Sunshine doesn't know: trigger_knock_strength, haptic_mode, haptic_strength and
+// take_over_at_console (input/take_over.hpp).
 // Portable, so that the parsing is tested on the build host (tests/pad_settings_test.cpp).
 #pragma once
 #include <string>
@@ -35,12 +36,15 @@ constexpr Percent parse_percent(std::string_view text, int max) {
 
 struct PadSettings {
     int knock = 100;            // trigger_knock_strength
-    bool rumble = false;        // haptic_mode = rumble
+    bool rumble = false;        // haptic_mode = rumble or native
+    bool native = false;        // haptic_mode = native: the waveform to a client that plays it, rumble to the others
     int haptic_strength = 100;  // haptic_strength
+    bool take_over = false;     // take_over_at_console = 1
     std::vector<std::string> notes;  // what was set but couldn't be used, for the log
 
     bool operator==(const PadSettings &other) const {
-        return knock == other.knock && rumble == other.rumble && haptic_strength == other.haptic_strength;
+        return knock == other.knock && rumble == other.rumble && native == other.native &&
+               haptic_strength == other.haptic_strength && take_over == other.take_over;
     }
 };
 
@@ -58,8 +62,15 @@ template <class Map> PadSettings read_pad_settings(const Map &settings) {
     percent("trigger_knock_strength", knock_strength_max, read.knock);
     percent("haptic_strength", haptic_strength_max, read.haptic_strength);
     if (const auto mode = settings.find(std::string("haptic_mode")); mode != settings.end()) {
-        read.rumble = mode->second == "rumble";
-        if (!read.rumble && mode->second != "off") read.notes.push_back("haptic_mode is neither rumble nor off, using off");
+        read.native = mode->second == "native";
+        read.rumble = read.native || mode->second == "rumble";
+        if (!read.rumble && mode->second != "off") read.notes.push_back("haptic_mode is neither rumble, native nor off, using off");
+    }
+    // The app and the web page write 0 or 1. Anything else is off: taking a profile over turns a controller in the room
+    // off, which only a clear yes may do.
+    if (const auto take = settings.find(std::string("take_over_at_console")); take != settings.end()) {
+        read.take_over = take->second == "1";
+        if (take->second != "1" && take->second != "0") read.notes.push_back("take_over_at_console is neither 0 nor 1, using 0");
     }
     return read;
 }

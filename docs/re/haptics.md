@@ -5,6 +5,62 @@ Spiele für die PS5 steuern den DualSense über einen Audio-ähnlichen Haptik-Ka
 `sunshine.conf` während eines Streams `sceAvcap2ReadHaptic` und gibt den Pegel als Rumble weiter
 (`poll_haptics` in `src/sunshine/input_ps5.cpp`, `src/platform/ps5/haptic_envelope.hpp`).
 
+## Wellenform zum Client (`haptic_mode = native`, von uns nicht auf der Konsole geprüft)
+
+Der Beitragende, der es gebaut hat, nutzt es nach eigener Angabe täglich mit Delos und Nightjar; ein Lauf auf unserer Konsole
+mit Paketmitschnitt steht aus.
+
+Vibepollo (ein Sunshine-Fork für Windows und Linux) hat eine Erweiterung, die die Haptik selbst zum Client bringt, festgelegt in
+`src/ControllerHaptics.h` von Nonary/moonlight-common-c: Steuermeldung `0x5601`, verschlüsselt wie die anderen, aber
+unzuverlässig auf ENet-Kanal 8. Inhalt nach dem Kopf: Version 1, Format 1 (48 kHz, 16 Bit, Stereo), Controller, Folgenummer,
+Zahl der Frames (240, also 5 ms), reserviert 0, dann die Samples links und rechts, alles Little Endian. Der Client verlangt sie
+mit Bit `0x04` in `x-ml-general.featureFlags` und je Controller mit Fähigkeit `0x8000` in der Ankunftsmeldung. Das gepinnte Sunshine
+liest beides schon, nutzt es aber nicht.
+
+Der Kanal der Konsole hat 3 kHz, die Rate, die ein DualSense über Bluetooth bekommt; auf der Leitung stehen 48 kHz. Mit
+`native` macht der Host aus jedem Paket 16 Bit (mit `haptic_strength`), aus jedem Sample 16, linear zum nächsten verbunden, und
+daraus Blöcke zu 240 Frames (`src/input/haptic_pcm.hpp`). Ein Paket ergibt 1024 Frames, gut vier Blöcke. Gesendet wird einer
+je 5 ms aus der Steuerschleife (Sunshine-Patch 0054), denn Nightjar hält höchstens 960 Frames (20 ms) vor und leert seine
+Schlange, wenn mehr kommt oder ein Block älter als 20 ms ist (`DualSenseHapticsQueue.java`, `controller_audio.rs`); ein ganzes
+Paket auf einmal wäre jedes Mal verworfen worden. Nach einer Stockung gehen höchstens zwei Blöcke zusammen, mehr als drei Pakete
+Rückstand fallen weg. Stille nach den letzten vier Blöcken geht nicht hinaus. Wann ein Client danach wieder Rumble spielt,
+entscheidet sein Renderer: Nonarys moonlight-qt (`dualsensehaptics.cpp` bei 93c43e7) 60 ms nach dem letzten Ton, über USB wie
+über Bluetooth (gelesen im Review von PR 79).
+
+**Transport.** Ein Block ist verschlüsselt 1000 Byte groß, mehr als ENets MTU von 900 Byte, und geht daher in zwei Fragmenten.
+Der Host schickt ihn mit `ENET_PACKET_FLAG_UNRELIABLE_FRAGMENT` als unzuverlässige Fragmente: zuverlässige hielten nach einem
+verlorenen Fragment die neueren Blöcke auf Kanal 8 zurück und ließen sie nach der Wiederholung gesammelt los. ENet schickt nach
+65535 unzuverlässigen Paketen auf einem Kanal eines zuverlässig und zählt dann neu (`enet/peer.c`), bei Dauerton etwa alle
+5,5 Minuten ein Block.
+
+**Eigener Puffer.** Die Wellenform geht nicht durch Sunshines Rückmeldeschlange (32 Einträge, die bei Überlauf ganz geleert
+wird und damit auch Rumble, Trigger, Lichtleiste und Bewegungsanfragen verlöre). Jede Sitzung, die das Bit `0x04` setzt, hat
+eigene `Waveforms`: je Controller-Nummer einen Taktgeber, in den der Haptik-Thread jedes Paket mit seiner Lesezeit legt und aus
+dem die Steuerschleife die fälligen Blöcke nimmt. Begrenzt ist er auf 64 ms; älter als 100 ms ab dem Lesen geht kein Sample
+hinaus (ein gesunder Strom liegt bei einem Paket, 21 ms, plus höchstens den 64 ms, die der Taktgeber hält, wenn die Uhr der
+Konsole vorgeht). Was eine Stockung länger aufhielt, fällt weg, statt später als frisch zu kommen.
+
+**Schnitte.** Was für einen Empfänger wartet, geht nicht mehr hinaus, sobald sich ändert, wohin oder wie die Wellenform geht:
+bei Weitergabe und Rücknahme des Controllers, wenn ein Pad geht, wenn ein gehaltener Pad an einen neuen Stream gebunden wird,
+wenn sich `haptic_mode` oder `haptic_strength` im laufenden Betrieb ändert, und wenn der Kanal länger als 50 ms kein Paket
+brachte (sonst kämen der Rest des Pakets davor und der Übergang von dessen letztem Sample nach der Pause). Die Folgenummer je
+Controller steigt dabei weiter und überspringt eine Nummer: Nonarys Renderer verwirft laut Review von PR 79 einen Block, der
+nicht neuer ist als der letzte, und beginnt nach einer Lücke seine Vorgeschichte neu (von uns nicht nachgelesen; für jeden
+Client sieht die übersprungene Nummer aus wie ein verlorener Block, den ein unzuverlässiger Kanal ohnehin verkraften muss).
+
+**Wer sie bekommt.** Wie beim Rumble nur der Client, der gerade das Host-Pad fährt (sein eigener oder ein Gast, an den es
+weitergegeben ist), und nur, wenn alles zutrifft: `haptic_mode = native`; der Controller nannte Fähigkeit `0x8000` in der
+Ankunftsmeldung des Streams, an den der Platz jetzt gebunden ist (ein gehaltener Pad verliert sie mit dem Wechsel und bekommt
+sie erst mit der neuen Ankunft wieder); die Sitzung setzte `0x04`; ihr Steuerstrom ist mit Control v2 verschlüsselt (Protokoll
+13 mit `SS_ENC_CONTROL_V2`; ohne ginge die Meldung in der älteren Rahmung, oder die ältere Verschlüsselung mit 8-Bit-Zähler im
+IV wiederholte sich bei 200 Meldungen je Sekunde binnen etwa einer Sekunde) und der ENet-Peer hat Kanal 8. Fehlt eines der
+letzten beiden, sagt das Log es einmal je Sitzung, und der Client bekommt den Kanal als Rumble. Wer die Wellenform bekommt,
+bekommt den Kanal nicht zusätzlich als Rumble; das klassische Rumble eines Spiels bleibt. Ein zweiter Spieler mit eigenem Pad
+bekommt weder das eine noch das andere, der Kanal gehört der ganzen Konsole. Das Log nennt, welcher Pad die Wellenform bekommt.
+
+Clients (Stand Dezember 2026, aus den Quellen): Nightjar (Android und macOS nur mit DualSense am USB-Kabel, ab Werk aus),
+Delos (Android, USB) und Nonarys moonlight-qt (Windows und Linux, USB und Bluetooth; auf macOS ohne Haptik).
+
 ## Gemessen auf 13.00
 
 Vom Maintainer mit `haptic_mode = rumble` (Review von PR 35): `OpenHaptic 0 2 2 <RA-Id> flag=0 rc=0`, `haptic Start rc=0`, etwa 0,3 s nach

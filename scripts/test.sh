@@ -41,6 +41,7 @@ run_test shared_capture_test "$root/out/shared_capture_fake.o" "$root/src/platfo
 run_test gamepad_map_test
 run_test pad_roles_test
 run_test pad_touch_test
+run_test orientation_test
 run_test keyboard_map_test
 run_test text_typist_test
 run_test hevc_refs_test
@@ -66,6 +67,7 @@ run_test session_end_test
 run_test session_run_test -pthread
 run_test pad_release_test
 run_test pass_control_test
+run_test take_over_test
 run_test input_transport_test
 run_test stream_history_test
 run_test capture_mode_test
@@ -88,6 +90,7 @@ run_test http_guard_test
 run_test file_bridge_test "$root/src/control/file_bridge.cpp"
 run_test haptic_envelope_test
 run_test pad_settings_test
+run_test haptic_pcm_test
 run_test quit_policy_test
 run_test launch_refusal_test
 run_test running_view_test
