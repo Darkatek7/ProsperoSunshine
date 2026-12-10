@@ -118,9 +118,42 @@ Issue 36“) und ein Debug-Build in jedem Release („Debug-Build (PR 29) zusamm
 
 ## Neuere Nachweise
 
-### Host beendet sich vor dem Ruhemodus (7. Dezember 2026)
+### Ruhemodus beendet die Streams, der Host bleibt (PR 78, gemergter Stand; 11.40, Bericht des Mitwirkenden, 7. Dezember 2026)
 
-Eine PS5 mit Firmware 11.40, Build auf Basis von 0.7.0 mit dieser Änderung (nicht der Stand dieses Branches), Moonlight auf
+Der Mitwirkende von PR 78 prüfte `2e9a8def`, die Fassung, die den Host weiterlaufen lässt, auf derselben PS5 mit 11.40 wie im
+Abschnitt darunter. Moonlight 6.2.0 lief auf einem Mac, in seinem Fork, der das Wecken über Remote Play ergänzt; der
+Streaming-Code ist unverändert. Die weiteren Payloads waren dieselben, kein Spiel war offen. Den Ruhemodus löste
+`sceSystemStateMgrEnterStandby` aus einem Payload aus, die Konsole schlief rund 100 s und wurde mit der Weck-Nachricht von
+Remote Play geweckt. Gelaufen sind sechs Zyklen in einem Host-Prozess (dieselbe PID durchgehend).
+
+| # | Beim Einschlafen | Aufgewacht (Payload Manager da) nach | Dieselbe PID, `serverinfo` | Neuer Stream HEVC 4K, 30 s |
+| --- | --- | --- | --- | --- |
+| 1 | ohne Stream | 7,6 s | ja, `SUNSHINE_SERVER_FREE` | ja |
+| 2 | HEVC 4K läuft | 7,6 s | ja | ja |
+| 3 | ohne Stream | 7,6 s | ja | ja |
+| 4 | ohne Stream | 7,6 s | ja | ja |
+| 5 | HEVC 4K läuft | 7,7 s | ja | ja |
+| 6 | ohne Stream | 7,6 s | ja | ja |
+
+- **Ein laufender Stream endete vor dem Schlaf.** Moonlight meldete `Connection terminated: -1` gleich nach der
+  Standby-Anfrage, als die Konsole noch im Netz war. Laut `host_diag.log` waren die Streams nach 84 ms (Zyklus 2) bzw.
+  80 ms (Zyklus 5) beendet. Die Aufnahme war nach 88 ms bis `capture unregister rc=0` freigegeben. Ohne Stream dauerte das
+  6 bis 9 ms bzw. 11 bis 13 ms. Die Zeilen zum Ruhemodus standen in allen sechs Zyklen: Die Überwachung greift nach dem
+  Aufwachen wieder.
+- **Die Dienste starteten nicht neu.** `host_diag.log` hat ein einziges `host ready` und keine Neustart-Zeile. Die Ports
+  blieben auf dieser Konsole also nutzbar, und der Weg über `wait_or_ports_lost` lief nicht. Auf 13.00 hatte der Ruhemodus
+  die Ports genommen (`docs/status-archive.md`, „Ruhemodus mit 0.1.3“).
+- **`sunshine.log` dieses Prozesses hatte danach 0 Byte**, `host_diag.log` war vollständig. Der PR ändert am Logging nichts.
+  `host_diag.log` wird nach jeder Zeile mit `fsync` geschrieben, `sunshine.log` nicht. Ein neuer Start desselben Builds
+  schreibt es normal. Die Ursache ist offen; Fragen an den Mitwirkenden auf PR 78.
+- **Nicht geprüft:** Ruhemodus über die PS-Taste oder die Zeitschaltung, ein offenes Spiel, längerer Schlaf, andere
+  Firmwares. Auf der Konsole hier gibt es vorerst keine Ruhemodus-Tests (Entscheidung des Besitzers, 7. Dezember 2026:
+  mit kstuff nicht stabil).
+
+### Host beendet sich vor dem Ruhemodus, erste Fassung von PR 78 (7. Dezember 2026)
+
+Eine PS5 mit Firmware 11.40, Build auf Basis von 0.7.0 mit der ersten Fassung von PR 78, in der sich der Host beendete
+(nicht der gemergte Stand), Moonlight auf
 einem Mac. Weitere geladene Payloads: kstuff-ng, ShadowMountPlus, nanoDNS, websrv, elfldr, ein Test-Build von LPZ Framegen
 und VI-Patch; kein Spiel offen. Ruhemodus über `sceSystemStateMgrEnterStandby` aus einem Payload, nach rund 100 s geweckt
 mit der Weck-Nachricht von Remote Play, je Zeile 5 Durchläufe vorgesehen.

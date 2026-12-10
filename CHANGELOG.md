@@ -6,9 +6,11 @@
 
 - **Streams end before the console goes to rest mode, and the host stays.** The host watches the system's power state
   flags, as the contributor of PR 78 found them, and ends every stream while the console still runs it: their
-  controllers leave the console and the capture session closes. After waking it starts its services again, as before. A
-  stream running into rest mode had left the host unreachable after waking, and froze a console on 11.40 in one of three
-  tries by that contributor. `end_streams_on_rest = 0` in `sunshine.conf` lets streams run into rest mode as before.
+  controllers leave the console and the capture session closes. After waking it goes on, and where rest mode took its
+  ports it starts its services again, as before. A stream running into rest mode had left the host unreachable after
+  waking, and froze a console on 11.40 in one of three tries by that contributor, who also measured the change there: six
+  sleeps in one host process, two with a 4K stream running, and a new stream after each wake. `end_streams_on_rest = 0`
+  in `sunshine.conf` lets streams run into rest mode as before.
 
 ## 0.8.2 (2026-12-07)
 

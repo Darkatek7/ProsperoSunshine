@@ -762,10 +762,12 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
   depends on the Moonlight client.
 - **Rest mode:** when the console goes to rest mode, the host ends its streams first, while the console still runs it:
   Moonlight shows the stream as ended, the stream's controllers leave the console and the capture session closes. The
-  host itself stays, and after waking it starts its services again, so Moonlight can connect as before. Without that, a
-  stream running into rest mode left the host unreachable after waking in one test, and froze a console on 11.40 in one
-  of three tries by a contributor. `end_streams_on_rest = 0` in `sunshine.conf` lets streams run into rest mode as
-  before. If the host doesn't answer after waking, restart it from the app or restart the console.
+  host itself stays and goes on after waking. Where rest mode took its ports, it starts its services again, so Moonlight
+  can connect as before. A contributor measured this on 11.40: six sleeps in one host process, two of them with a 4K
+  stream running, and a new stream after each wake. Other firmwares aren't tested. Without it, a stream running into
+  rest mode left the host unreachable after waking in one test, and froze a console on 11.40 in one of three tries by
+  that contributor. `end_streams_on_rest = 0` in `sunshine.conf` lets streams run into rest mode as before. If the host
+  doesn't answer after waking, restart it from the app or restart the console.
 - Adaptive triggers work with Moonlight on a PC and a DualSense; the other official clients ignore them. A user reports them
   working with R3VALATiON's Artemis fork on Android and a DualSense over Bluetooth. Only Teardown has been tested. If a stream
   ends during an effect, the trigger stays stiff until you connect again, because Moonlight doesn't reset it.
