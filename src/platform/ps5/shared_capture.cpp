@@ -51,6 +51,12 @@ std::shared_ptr<SharedCapture> SharedCapture::attach(int slot) {
     return lock ? current[slot].lock() : nullptr;
 }
 
+bool SharedCapture::held(int slot) {
+    if (!valid(slot)) return false;
+    std::unique_lock lock(registry[slot], std::try_to_lock);
+    return !lock || !current[slot].expired();
+}
+
 int SharedCapture::reopen() {
     ps_capture_close(session_);  // also closes an audio channel on it
     session_ = nullptr;

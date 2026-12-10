@@ -5,6 +5,7 @@
 #include "apps/titles.hpp"
 #include "control/control_server.hpp"
 #include "control/listener_watch.hpp"
+#include "control/power_state.hpp"
 #include "control/stream_list.hpp"
 #include "diag/thread_load.hpp"
 #include "input/title_profile.hpp"
@@ -14,6 +15,7 @@
 #include "sunshine/self_check.hpp"
 #include "sunshine/video_ps5.hpp"
 #include "platform/ps5/mdns_responder.hpp"
+#include "platform/ps5/shared_capture.hpp"
 #include "platform/ps5/thread_counters.hpp"
 #include "web/web_server.hpp"
 #include "platform/ps5/capture.h"
@@ -50,6 +52,7 @@ extern "C" {
 #include <ps5/kernel.h>
 #include <ps5/klog.h>
 #include "platform/ps5/diag.h"
+#include "platform/ps5/power_state.h"
 #include "platform/ps5/ra_nids.h"
 int sceKernelSetProcessName(const char *name);
 }
@@ -146,6 +149,42 @@ bool wait_or_ports_lost(const std::shared_ptr<safe::event_t<bool>> &shutdown_eve
         if (const auto down = prospero::ports_where(services, prospero::port_refused); !down.empty())
             ps_diag_log("ProsperoSunshine: host stopping within 5 s of the start, not listening: %s\n", down.c_str());
     return false;
+}
+
+// Rest mode with a stream running left the host unreachable after waking in one test on 13.00, and froze a console on
+// 11.40 in one of three rounds by a contributor's count (README, "Known limits"). So when the console leaves its working
+// state, the host ends every stream while the console still runs it: their controllers leave the console with them (the
+// RTSP server's end_sessions), and the capture session closes once its last user lets go of it (the streams' video and
+// audio, and the haptic channel's reader once the pads are gone). The process stays; after waking, wait_or_ports_lost
+// starts the services anew as before. Each step goes into host_diag.log with the time since the console left its working
+// state, so a process the console freezes on the way shows where it stopped.
+void end_streams_for_rest(uint16_t state, uint64_t status) {
+    const auto left = std::chrono::steady_clock::now();
+    const auto ms = [left] {
+        return static_cast<long long>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - left).count());
+    };
+    const auto capture_held = [] {
+        for (int slot = 0; slot < PS_CAPTURE_SLOTS; ++slot)
+            if (prospero::SharedCapture::held(slot)) return true;
+        return false;
+    };
+    const int streams = rtsp_stream::session_count();
+    ps_diag_log("ProsperoSunshine: rest mode: the console leaves the working state (state=%u status=%#llx), %d stream(s) "
+                "end\n",
+                static_cast<unsigned>(state), static_cast<unsigned long long>(status), streams);
+    BOOST_LOG(warning) << "The console leaves the working state (rest mode or power off): "sv << streams
+                       << " stream(s) end, the host stays"sv;
+    // Also with none counted: a launch on its way holds a slot that isn't a session yet.
+    rtsp_stream::terminate_sessions();
+    ps_diag_log("ProsperoSunshine: rest mode: streams ended after %lld ms\n", ms());
+    while (capture_held() && ms() < 3000) std::this_thread::sleep_for(50ms);
+    if (capture_held()) {
+        ps_diag_log("ProsperoSunshine: rest mode: the capture session is still held after %lld ms\n", ms());
+        BOOST_LOG(warning) << "Rest mode: the capture session is still held 3 s after the streams ended"sv;
+    } else {
+        ps_diag_log("ProsperoSunshine: rest mode: the capture session let go after %lld ms\n", ms());
+    }
 }
 
 // Every second: the running streams, for the history of those that ended (ControlServer::note_streams).
@@ -366,6 +405,34 @@ int main(int argc, char *argv[]) {
                     taken.c_str());
     prospero::ControlServer control(shutdown_event);
     prospero::web::WebServer web(control, shutdown_event);
+    // When the console goes to rest mode, the host ends its streams first and stays (end_streams_for_rest).
+    // end_streams_on_rest = 0 in sunshine.conf leaves them running into rest mode, as before.
+    std::jthread power_thread;
+    if (setting("end_streams_on_rest") != "0") {
+        power_thread = std::jthread([](std::stop_token stop) {
+            prospero::PowerWatch watch;
+            for (bool readable = false; !stop.stop_requested(); std::this_thread::sleep_for(100ms)) {
+                uint16_t state = 0;
+                uint64_t status = 0;
+                if (ps_power_read(&state, &status) != 0) {
+                    if (!readable) {
+                        BOOST_LOG(warning) << "Rest mode can't be noticed: the system's power state flags can't be read"sv;
+                        ps_diag_log("ProsperoSunshine: rest mode watch off, the power state flags can't be read\n");
+                        return;
+                    }
+                    continue;
+                }
+                readable = true;
+                const auto step = watch.feed(prospero::PowerState{state, status});
+                if (step == prospero::PowerWatch::Step::same) continue;
+                BOOST_LOG(debug) << "Power state "sv << state << ", status 0x"sv << std::hex << status << std::dec;
+                if (step == prospero::PowerWatch::Step::leaving) end_streams_for_rest(state, status);
+            }
+        });
+    } else {
+        BOOST_LOG(info) << "Streams run on into rest mode (end_streams_on_rest = 0)"sv;
+        ps_diag_log("ProsperoSunshine: host end_streams_on_rest=0\n");
+    }
     for (bool again = true; again;) {
         ps_diag_trace("start the services: HTTP(S), RTSP, control socket, report, mDNS\n");
         std::jthread http_thread{nvhttp::start};

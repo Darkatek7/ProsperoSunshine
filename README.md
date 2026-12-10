@@ -760,12 +760,12 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
   controller, unless **Vibration** in the app's Settings turns those haptics into a rough two-motor rumble, or with Native
   sends them as they are to a client with Vibepollo's waveform extension (see below). Whether your device vibrates also
   depends on the Moonlight client.
-- **Rest mode is not supported.** Turn the console off instead, or leave it on. The host does start its services again after
-  waking, which worked in two tests on the home screen, with no game open and no stream running. With a game open and a
-  stream running, the console and the game came back in one test, but the host stayed unreachable until it was restarted.
-  In an earlier test, before the host did that, the console hung after waking and had to be switched off at the power
-  button; the cause is unknown. No more is planned here, so if the host doesn't answer after rest mode, restart it from
-  the app or restart the console.
+- **Rest mode:** when the console goes to rest mode, the host ends its streams first, while the console still runs it:
+  Moonlight shows the stream as ended, the stream's controllers leave the console and the capture session closes. The
+  host itself stays, and after waking it starts its services again, so Moonlight can connect as before. Without that, a
+  stream running into rest mode left the host unreachable after waking in one test, and froze a console on 11.40 in one
+  of three tries by a contributor. `end_streams_on_rest = 0` in `sunshine.conf` lets streams run into rest mode as
+  before. If the host doesn't answer after waking, restart it from the app or restart the console.
 - Adaptive triggers work with Moonlight on a PC and a DualSense; the other official clients ignore them. A user reports them
   working with R3VALATiON's Artemis fork on Android and a DualSense over Bluetooth. Only Teardown has been tested. If a stream
   ends during an effect, the trigger stays stiff until you connect again, because Moonlight doesn't reset it.

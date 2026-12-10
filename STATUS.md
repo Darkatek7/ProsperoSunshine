@@ -118,6 +118,25 @@ Issue 36“) und ein Debug-Build in jedem Release („Debug-Build (PR 29) zusamm
 
 ## Neuere Nachweise
 
+### Host beendet sich vor dem Ruhemodus (7. Dezember 2026)
+
+Eine PS5 mit Firmware 11.40, Build auf Basis von 0.7.0 mit dieser Änderung (nicht der Stand dieses Branches), Moonlight auf
+einem Mac. Weitere geladene Payloads: kstuff-ng, ShadowMountPlus, nanoDNS, websrv, elfldr, ein Test-Build von LPZ Framegen
+und VI-Patch; kein Spiel offen. Ruhemodus über `sceSystemStateMgrEnterStandby` aus einem Payload, nach rund 100 s geweckt
+mit der Weck-Nachricht von Remote Play, je Zeile 5 Durchläufe vorgesehen.
+
+| Host | Beim Einschlafen | Ergebnis |
+| --- | --- | --- |
+| 0.7.0 unverändert | ohne Stream | 5/5 aufgewacht, Host lief weiter |
+| 0.7.0 unverändert | HEVC 3840x2160 läuft | 2 aufgewacht, beim 3. reagierte die Konsole etwa 40 s nach dem Einschlafen nicht mehr |
+| mit der Änderung | ohne Stream | 5/5 aufgewacht, `host stopped` jedes Mal |
+| mit der Änderung | HEVC 3840x2160 läuft | 5/5 aufgewacht, Aufnahme jedes Mal bis `unregister rc=0` freigegeben |
+
+In `host_diag.log` stand die Zeile zum Ruhemodus in allen 10 Durchläufen mit der Änderung; gesehen wurden `state=1000
+status=0x4000404`, `state=500 status=0x4000004` und `state=500 status=0x4000000`. Mit Stream fehlte `host stopped` in 3 von 5
+Durchläufen; die letzte Zeile war `capture unregister rc=0`, vermutlich hielt die Konsole den Prozess davor an. Nicht
+geprüft: Ruhemodus über die PS-Taste oder die Zeitschaltung, offenes Spiel, andere Firmwares, Ausschalten.
+
 ### Release 0.8.2, CI-Dateien auf der Konsole (2026-12-07, 13.00)
 
 Konsolenrunde p97 mit den CI-Dateien des Tags `v0.8.2` (`941096a5`), für dauernd installiert: App `v01.000.038`
