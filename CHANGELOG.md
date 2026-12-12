@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.4 (unreleased)
+
+- Pace a delayed batch of small video packets over the remaining frame budget where possible.
+- Discard stale bitrate readings on reconnect and preserve the sample window across frequent dashboard polls.
+- Warn when outgoing video stays at zero. A new [timing tool](tools/moonlight/README.md#frame-arrival-checks) measures client frame intervals and gaps.
+
 ## 0.9.3 (unreleased)
 
 - First-device setup now has a host address shortcut and a direct link to PIN entry.

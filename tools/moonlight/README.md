@@ -136,3 +136,14 @@ Manual steps: `pair.py launch` prints JSON (`sessionUrl0`, `rikey`, `rikeyid`, `
 session started or found in front.
 `stream_test` scripted input: controller arrival, A press/release, stick moves, D-pad and R2, `LiRequestIdrFrame()` at
 half time.
+
+### Frame arrival checks
+
+Run a paired client with `STREAM_ARGS="--no-script --timing-log out/timing.csv"` and
+`bash tools/moonlight/run_smoke.sh <host> 60`. Analyze the capture with
+`python3 tools/moonlight/stream_timing.py out/timing.csv`. Use a separate timing file per run.
+
+The report measures callbacks on the client clock, including the first frame after the timing header,
+elapsed-time bitrate of received video payload (excluding the initial frame), arrival intervals and missing
+frame numbers. p95 and p99 use nearest rank. A pause of 100 ms or more counts even if all frame numbers
+arrive. These intervals include client scheduling and buffering. They do not measure display latency.

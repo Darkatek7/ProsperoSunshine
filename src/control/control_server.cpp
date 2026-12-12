@@ -317,15 +317,12 @@ std::string ControlServer::handle_locked(const std::string &line, Caller caller)
                               session.video_format, session.dynamic_range > 0, seconds_since(session.started, now),
                               session.gamepads};
             // The rate since the last STREAMS, or on the first since the session started.
-            const auto last = baseline.find(session.client_cert);
-            if (last != baseline.end() && last->second.bytes <= session.video_bytes)
-                facts.sent_kbps = sent_rate_kbps(session.video_bytes - last->second.bytes,
-                                                 std::chrono::duration<double>(now - last->second.at).count());
-            else
-                facts.sent_kbps = sent_rate_kbps(session.video_bytes, std::chrono::duration<double>(now - session.started).count());
+            SentSample sample;
+            if (const auto last = baseline.find(session.client_cert); last != baseline.end()) sample = last->second;
+            facts.sent_kbps = sample.observe(session.started, now, session.video_bytes);
             facts.rtt_ms = session.rtt_ms > 0 ? static_cast<int>(session.rtt_ms) : -1;
             facts.recoveries = static_cast<int>(session.recoveries);
-            if (!session.client_cert.empty()) sent[session.client_cert] = {session.video_bytes, now};
+            if (!session.client_cert.empty()) sent[session.client_cert] = sample;
             const auto device = devices.find(session.client_cert);
             const bool known = device != devices.end();
             out += stream_line(facts, captures, known ? device->second.first : std::string(),

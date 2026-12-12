@@ -143,10 +143,6 @@ private:
     bool profiles_migrated_ = false;
     std::mutex mutex_;
     // Each session's video bytes at the caller's last STREAMS, by client certificate: the rate is the difference.
-    struct SentSample {
-        unsigned long long bytes;
-        std::chrono::steady_clock::time_point at;
-    };
     std::map<std::string, SentSample> sent_[2];
     StreamHistory history_;
     // Each running stream's path over the last minutes, fed by note_streams, and by client certificate where its samples

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// When the web page says a stream is in trouble. Two signs, both read from what STREAMS already gives (stream_list.hpp), judged
+// When the web page says a stream is in trouble. Signs read from what STREAMS already gives (stream_list.hpp), judged
 // over a window of the last readings the page's polls left, not over one poll. Portable (tests/stream_health_test.cpp); the
 // thresholds and where they come from:
 //
@@ -65,11 +65,21 @@ public:
         // A counter that went back or an age that did: a new stream under the same key.
         if (!readings.empty() && (in.recoveries < readings.back().recoveries || in.secs < readings.back().secs)) readings.clear();
         if (readings.empty() || in.now_s - readings.back().at >= kMinGap || in.now_s < readings.back().at)
-            readings.push_back({in.now_s, in.secs, in.sent_kbps, in.recoveries});
+            readings.push_back({in.now_s, in.secs, in.starting ? -1 : in.sent_kbps, in.recoveries});
         while (readings.size() > 1 && in.now_s - readings.front().at > kWindow) readings.pop_front();
 
         Health health;
         if (in.secs < kMinAge) return health;
+        // No outgoing video for several polls is different from a client reporting lost pictures.
+        // Unknown rates, starting sessions and large gaps between polls cannot confirm a stall.
+        if (!in.starting && in.sent_kbps == 0 && readings.size() >= 3) {
+            const auto &a = readings[readings.size() - 3], &b = readings[readings.size() - 2], &c = readings.back();
+            if (a.sent == 0 && b.sent == 0 && c.sent == 0 && c.at - a.at <= 10) {
+                health.line = "Video sending has stopped. Check the TV and the running game before reconnecting.";
+                health.details = "The host measured 0 kbit/s on three consecutive checks.";
+                return health;
+            }
+        }
         std::string lossy_details, over_details;
 
         // Lost frames: how often the count rose, and by how much, over the window.

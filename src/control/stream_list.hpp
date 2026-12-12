@@ -4,6 +4,7 @@
 // joined a channel gets the mode, codec and bit rate of the stream that holds it (video_ps5.cpp).
 #pragma once
 #include <algorithm>
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -33,6 +34,25 @@ inline int sent_rate_kbps(unsigned long long bytes, double seconds) {
     const double rate = static_cast<double>(bytes) * 8.0 / 1000.0 / seconds + 0.5;
     return rate >= 2147483647.0 ? 2147483647 : static_cast<int>(rate);
 }
+
+// Separate baselines per session and caller. A fast reconnect can reuse a certificate and
+// overtake the previous byte count between polls. Very short polls must not starve the next one.
+struct SentSample {
+    using Time = std::chrono::steady_clock::time_point;
+    Time started{}, at{};
+    unsigned long long bytes = 0;
+
+    int observe(Time start, Time now, unsigned long long total) {
+        if (start == Time{} || start > now) return -1;
+        if (started != start || bytes > total || at > now) *this = {start, start, 0};
+        const int rate = sent_rate_kbps(total - bytes, std::chrono::duration<double>(now - at).count());
+        if (rate >= 0) {
+            at = now;
+            bytes = total;
+        }
+        return rate;
+    }
+};
 
 // A PS5 capture channel while a stream holds it.
 struct CaptureFacts {

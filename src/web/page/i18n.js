@@ -122,6 +122,11 @@
     ['no UPnP router answered: forward the ports by hand or turn UPnP on in the router', 'kein UPnP-Router hat geantwortet: Leite die Ports selbst weiter oder schalte UPnP im Router ein', '没有 UPnP 路由器响应：请手动转发端口，或在路由器中开启 UPnP'],
 
     // Health lines the host words (src/web/stream_health.hpp).
+    ['Video sending has stopped. Check the TV and the running game before reconnecting.',
+      'Der Videoversand steht still. Prüfe Fernseher und Spiel vor dem erneuten Verbinden.',
+      '视频发送已停止。请在重新连接前检查电视和正在运行的游戏。'],
+    ['The host measured 0 kbit/s on three consecutive checks.',
+      'Der Host hat dreimal in Folge 0 kbit/s gemessen.', '主机连续三次测得 0 kbit/s。'],
     ['Many lost frames: the device keeps asking for a new picture, so the host keeps sending keyframes. A lower resolution or bitrate helps.',
       'Viele verlorene Frames: Das Gerät fordert immer wieder ein neues Bild an, deshalb sendet der Host laufend Keyframes. Eine niedrigere Auflösung oder Bitrate hilft.',
       '丢帧较多：设备不断请求新画面，主机端因此持续发送关键帧。降低分辨率或码率会有帮助。'],
@@ -581,7 +586,7 @@
   pattern(/^The host sent (\d+) kbit\/s on average over the last (\d+) s; the stream asked for (\d+) kbit\/s\.$/,
     'Der Host hat in den letzten {2} s im Mittel {1} kbit/s gesendet; der Stream hat {3} kbit/s angefordert.', '过去 {2} 秒内主机端平均发送 {1} kbit/s；串流请求的是 {3} kbit/s。');
   // "<name>: <health line>", as announced.
-  pattern(/^(.+?): (Many lost frames: [\s\S]+|The host sends far more video [\s\S]+)$/, '{1}: {~2}', '{1}：{~2}');
+  pattern(/^(.+?): (Video sending has stopped[\s\S]+|Many lost frames: [\s\S]+|The host sends far more video [\s\S]+)$/, '{1}: {~2}', '{1}：{~2}');
 
   // Players.
   pattern(/^(.+)'s controller$/, 'Controller von {@1}', '{@1} 的控制器');

@@ -130,7 +130,7 @@ public:
     // `start`: no earlier than its arrival, and after the stream's previous frame went out.
     void begin(time_point start, time_point arrival, std::size_t bytes, bool keyframe) {
         bytes_ = static_cast<double>(bytes);
-        start_ = start;
+        start_ = schedule_from_ = start;
         if (!paces()) {
             // All at once, as before.
             burst_ = bytes_;
@@ -139,7 +139,7 @@ public:
             if (!keyframe) measured_frame_ += (bytes_ - measured_frame_) / 16;
             return;
         }
-        const double depth = burst_bytes();
+        const double depth = burst_limit_ = burst_bytes();
         const double r = rate();
         if (!started_) {
             credit_ = depth;
@@ -171,21 +171,34 @@ public:
     // When the frame's byte at `offset` (from 0) may leave. A packet goes when its first byte is due.
     time_point due(std::size_t offset) const {
         const double o = static_cast<double>(offset);
-        if (o <= burst_ || std::isinf(frame_rate_)) return start_;
-        return start_ + pacing_detail::duration_of((o - burst_) / frame_rate_);
+        if (o <= burst_ || std::isinf(frame_rate_)) return schedule_from_;
+        return schedule_from_ + pacing_detail::duration_of((o - burst_) / frame_rate_);
     }
 
     // How many packets of `packet_bytes`, from byte `sent` on, are due at `now`: at least 1 once the next one is due.
-    std::size_t packets_due(time_point now, std::size_t sent, std::size_t packet_bytes) const {
-        if (packet_bytes == 0) return 0;
+    std::size_t packets_due(time_point now, std::size_t sent, std::size_t packet_bytes) {
+        if (packet_bytes == 0 || now < schedule_from_) return 0;
         const double s = static_cast<double>(sent);
         if (s >= bytes_) return 0;
         const double left = bytes_ - s;
         const auto all = static_cast<std::size_t>((left + packet_bytes - 1) / packet_bytes);
         if (std::isinf(frame_rate_)) return all;
         // Half a byte of slack for rounding: a packet is due at the time due() gives for it.
-        const double allowed = burst_ + std::max(0.0, pacing_detail::seconds(now - start_)) * frame_rate_ + 0.5;
+        double allowed = burst_ + pacing_detail::seconds(now - schedule_from_) * frame_rate_ + 0.5;
         if (s > allowed) return 0;
+        // A late wake after the first batch can make an entire keyframe due at once. Keep one burst
+        // now and spread the rest over the time still available, preserving the original finish time.
+        // Leave the wire limiter in charge if catching up would need more than the link can send.
+        if (sent && allowed - s > burst_limit_ && left > burst_limit_ && now < end_) {
+            const double catchup = (left - burst_limit_) / pacing_detail::seconds(end_ - now);
+            if (catchup <= wire_bytes_per_second) {
+                schedule_from_ = now;
+                burst_ = s + burst_limit_;
+                frame_rate_ = catchup;
+                allowed = burst_ + 0.5;
+            }
+        }
+        if (allowed >= bytes_) return all;
         return std::min(all, static_cast<std::size_t>((allowed - s) / packet_bytes) + 1);
     }
 
@@ -206,6 +219,8 @@ private:
     double credit_ = 0;
     time_point idle_from_{};
     time_point start_{};
+    time_point schedule_from_{};
+    double burst_limit_ = 0;
     time_point end_{};
     double bytes_ = 0;
     double burst_ = 0;

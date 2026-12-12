@@ -26,6 +26,24 @@ Health run(HealthTracker &tracker, const std::string &key, int seconds, long lon
 }  // namespace
 
 int main() {
+    {
+        HealthTracker tracker;
+        HealthInput in;
+        in.secs = 20;
+        in.sent_kbps = 0;
+        for (int i = 0; i < 7; ++i) {
+            in.now_s = i * 2;
+            in.starting = i == 0;
+            in.sent_kbps = i == 3 ? -1 : 0;
+            const auto health = tracker.update("a", in);
+            assert(health.line.starts_with("Video sending has stopped") == (i == 6));
+            assert(!health.lossy && !health.over);
+        }
+        in.now_s += 20;
+        assert(tracker.update("a", in).line.empty());
+        in.sent_kbps = 100;
+        assert(tracker.update("a", in).line.empty());
+    }
     // A healthy stream: the two requests of its start (measured: recoveries 1 at 3 s and 2 at 7 s), a busy picture a bit under
     // what was asked.
     {

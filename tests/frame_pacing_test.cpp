@@ -189,6 +189,35 @@ int main() {
         assert(pacer.packets_due(t0 + 1s, 100'000, packet) == 0);
     }
 
+    // A delayed sender used to release about 50 kB at once on waking. Keep the 16 KiB
+    // burst budget, without extending the original deadline or leaving the last packet behind.
+    {
+        FramePacer pacer;
+        pacer.configure(10000, 60, true);
+        pacer.begin(t0, t0, 156000, true);
+        assert(!pacer.packets_due(t0 - 1ms, 0, 1040));
+        const auto finish = t0 + pacer.spread();
+        const auto first = pacer.packets_due(t0, 0, 1040) * 1040;
+        const auto late = t0 + 20ms;
+        const auto batch = pacer.packets_due(late, first, 1040);
+        assert(batch > 0 && batch * 1040 <= pacer.burst_bytes() + 1040);
+        auto sent = first + batch * 1040;
+        assert(pacer.due(sent) > late);
+        while (sent < 156000) {
+            const auto due = pacer.due(sent);
+            assert(due <= finish);
+            const auto count = pacer.packets_due(due, sent, 1040);
+            assert(count > 0);
+            sent += count * 1040;
+        }
+        assert(pacer.spread() == finish - t0);
+        pacer.begin(finish, finish, 156000, true);
+        assert(pacer.packets_due(finish + 101ms, 1040, 1040) == 149);
+        pacer.configure(10000, 60, false);
+        pacer.begin(finish, finish, 156000, true);
+        assert(pacer.packets_due(finish, 1040, 1040) == 149);
+    }
+
     // idle_spread: the spread keyframe_policy.hpp expects for a keyframe. Over the internet the pacer's, on the LAN what the
     // wire limit takes beyond its 100 kB.
     assert(idle_spread(3400, 60, true, 8000) == 0s);

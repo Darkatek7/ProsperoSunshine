@@ -6,6 +6,16 @@
 using namespace prospero;
 
 int main() {
+    using namespace std::chrono_literals;
+    SentSample sample;
+    const auto start = SentSample::Time{} + 1h;
+    assert(sample.observe({}, start, 1000) == -1);
+    assert(sample.observe(start, start + 1s, 100000) == 800);
+    assert(sample.observe(start, start + 1100ms, 110000) == -1);
+    assert(sample.observe(start, start + 1500ms, 150000) == 800);
+    assert(sample.observe(start + 2s, start + 3s, 500000) == 4000);
+    assert(sample.observe(start + 2s, start + 4s, 500000) == 0);
+
     assert(codec_name(0) == "H.264");
     assert(codec_name(1) == "HEVC");
     assert(codec_name(2) == "AV1");
