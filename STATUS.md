@@ -1,12 +1,52 @@
 # Arbeitsstand
 
-Stand: 12. Dezember 2026. Release 0.9.0, lokale Tests für 0.9.1. Die folgenden Messungen
+Stand: 12. Dezember 2026. Release 0.9.1, lokale Tests bis 0.9.4. Die folgenden Messungen
 gelten jeweils nur für die genannte Kombination. Ausgelieferte Änderungen stehen in
 `CHANGELOG.md`. Plan und Reihenfolge: `ROADMAP.md`. Architektur: `docs/adr/001-sunshine-port.md`.
 
 Die älteren Einträge (bis 4. November 2026) und die ersten Nachweise nach Roadmap stehen unverändert und mit denselben
 Überschriften in [`docs/status-archive.md`](docs/status-archive.md). Verweise auf `STATUS.md` mit einer Überschrift, die
 hier fehlt (etwa in Code-Kommentaren), meinen diese Datei. „Archiv“ unten heißt ebenfalls diese Datei.
+
+## 0.9.2 bis 0.9.4 lokal auf 13.00
+
+12. Dezember 2026, PS5-Startbildschirm, HDMI abgesteckt, Linux-Testclient im LAN. Die lokalen Hosts
+liefen aus dem Speicher. Jeweils 30 s 1080p60, H.264 und HEVC, FFmpeg mit `-xerror` ohne Fehler und
+keine fehlenden Bildnummern. 0.9.2 (b6c87698) lieferte 1794 und 1793 Bilder, 0.9.3 (fd2f5c51)
+1795 und 1793 Bilder.
+
+Eine Variante von 0.9.4 (e43e3c1a) mit getrennten Dateien für die Webanmeldung erhielt zwei gleichzeitige
+Moonlight-Kopplungsanfragen mit temporären Identitäten. Die API lehnte eine fünfstellige PIN mit HTTP 400 ab.
+Mit einer vierstelligen PIN mit führender Null und der zweiten Anfrage-ID koppelte nur das zweite Gerät.
+Die erste Anfrage blieb offen. Nach Abbruch der ersten Anfrage und Entfernung des zweiten Geräts waren
+Kopplungsdatei, Geräteprofile, Konfiguration, Tastaturprofile und Webzugang bytegleich mit der Sicherung.
+
+0.9.4, normaler Host, 1080p60. Der Testclient forderte beim ersten Lauf 1024-Byte-Pakete und 6 Mbit/s an.
+H.264 lieferte 1797 Bilder in 30 s. Zehn erneute Verbindungen mit je sechs Sekunden, H.264 und HEVC im
+Wechsel und 1024 oder 1392 Byte bei 10 Mbit/s lieferten zusammen 3561 Bilder. Keine fehlenden Bildnummern,
+längster Abstand der Video-Callbacks bei den zehn Verbindungen 43,113 ms. Anschließend 150 s HEVC mit
+1024 Byte und 10 Mbit/s, 8987 Bilder, 59,94 fps, keine fehlenden Bildnummern. Mit
+`tools/moonlight/stream_timing.py` aus dem Timing-Log gemessen lagen 99 % der Abstände bei höchstens
+23,641 ms, der längste bei 71,718 ms. Diese Abstände am Client sagen nichts über die Eingabeverzögerung
+bis zum Display aus. Der LAN-Test mit kleinen Paketen bildet keinen Tailnet-Weg nach.
+
+0.9.4-debug, je 30 s bei 1080p60 und 1024 Byte. H.264 lieferte 1795 Bilder und HEVC 1790 Bilder,
+jeweils ohne fehlende Nummer, FFmpeg mit `-xerror` ohne Fehler. App-ZIPs und Archive enthalten jeweils
+dieselbe Host-Datei wie im Test. Der Versuch mit echtem DualSense in Astro Bot, die Übergabe mit lokalem
+Controller und eine Ersteinrichtung ohne Hilfe bleiben offen.
+
+## 0.9.1 aus der CI auf 13.00
+
+12. Dezember 2026, `fd015bea`, Upgrade von 0.9.0 auf App 01.000.040 mit erneuter Registrierung.
+App, installierter Host und Autoload-Datei im Payload Manager waren bytegleich mit dem normalen CI-Host.
+Konfiguration, Kopplungen, Geräteprofile, Tastaturprofile und Webzugang waren vor und nach dem Upgrade
+bytegleich. Die Webseite entsprach dem Tag, die geprüften API-Routen antworteten ohne Login mit 401.
+
+Linux-Testclient im LAN, HDMI abgesteckt, je 30 s 1080p60 auf dem Systembildschirm. H.264 und HEVC
+lieferten im normalen Build 1792 und 1791 Bilder, im Debug-Build 1794 und 1789 Bilder. Keine fehlenden
+Bildnummern, FFmpeg mit `-xerror` ohne Fehler, alle HEVC-Referenzen vorhanden. Danach lief wieder der
+normale Host. Die öffentliche ZIP, der Katalog und die verlinkte ELF stimmten mit den CI-Dateien
+überein. Das Einlesen der neuen Quelle im Payload Manager steht aus.
 
 ## 0.9.1 lokal, Stream-Bericht auf 13.00
 

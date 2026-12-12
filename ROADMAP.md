@@ -31,6 +31,14 @@ Für 1.0 bleibt der Ruhemodus außerhalb der Zusage. 120 fps, Lautsprecher am Co
 sind eigene Untersuchungen. Native Haptik und Neigungssteuerung bleiben bis zum Test im Spiel je Client ausgewiesen.
 Ein fehlender Test auf einer weiteren Firmware schränkt die Zusage ein.
 
+## Stand nach den lokalen Tests bis 0.9.4
+
+0.9.1 ist veröffentlicht. 0.9.2 bis 0.9.4 sind lokale Entwicklungsstände. Die Triggerwerte sind portabel geprüft.
+Die [Tests auf 13.00](STATUS.md) decken zwei gleichzeitige Kopplungsanfragen auf der PS5, zehn erneute
+Verbindungen und einen 150-Sekunden-Lauf ab. Die nächsten Praxistests sind der Vergleich am betroffenen
+Fernseher und im Tailnet, die Trigger in Astro Bot sowie Einrichtung und Übergabe mit echten Geräten.
+Die zwei langen Spielsitzungen für den Release Candidate bleiben offen.
+
 ## Themenkatalog
 
 1. **Menüs je Profil (PR #38):** nach 0.5.0 auf `main`, mit dem Testclient und mit echtem Moonlight (6.2.0, Linux) auf 13.00
