@@ -14,9 +14,9 @@ fixture = """
 <script>
 const overview = {host:{name:'Test',version:'0.9.0',firmware:'13.00',port:47989},status:{},streams:[],devices:[],pairings:[]};
 const fetchBlob = window.fetch.bind(window);
-let samples = 0;
+let samples = 0, pull = 255;
 window.fetch = async path => {
-  const pad = {nr:0,lt:255,rt:0,lx:128,ly:128,rx:123,ry:45,buttons:256,age_ms:18};
+  const pad = {nr:0,lt:pull,rt:0,lx:128,ly:128,rx:123,ry:45,buttons:256,age_ms:18};
   if (path === '/api/padtest') samples++;
   const result = path === '/api/overview' ? overview : path === '/api/padtest' ? {pads:[pad]} : {};
   return new Response(JSON.stringify(result), {headers:{'Content-Type':'application/json'}});
@@ -77,6 +77,10 @@ window.addEventListener('load', async () => {
     await new Promise(resolve => setTimeout(resolve, 50));
     check(samples && document.querySelector('progress').value === 255, 'trigger');
     check(document.querySelector('.pad-keys .pressed').textContent.includes('L2'), 'buttons');
+    pull = 96;
+    $('reset-peaks').click();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    check($('pad-readings').textContent.includes('Peak 96'), 'peak reset');
     check(document.documentElement.scrollWidth <= innerWidth, 'overflow ' + innerWidth);
     selectTab('players');
     check($('tester').hidden && !$('pad-readings').children.length, 'cleanup');

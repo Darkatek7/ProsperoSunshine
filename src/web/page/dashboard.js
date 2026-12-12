@@ -27,6 +27,7 @@ const monitorStrings = {
     '请短暂按住每个按键。此处显示发送到虚拟控制器的最近输入，游戏仍会收到操作。'],
   empty: ['Start a stream and use a controller in Moonlight.', 'Starte einen Stream und nutze einen Controller in Moonlight.', '请开始串流并在 Moonlight 中使用控制器。'],
   failed: ['Controller data unavailable', 'Controllerdaten nicht verfügbar', '无法获取控制器数据'],
+  pad: ['Pad', 'Controller', '手柄'],
   peak: ['Peak', 'Maximum', '峰值'],
   last: ['Last input', 'Letzte Eingabe', '上次输入'],
 };
@@ -90,7 +91,7 @@ function padReading(pad) {
       svgEl('circle', { cx: x + 12, cy: y + 12, r: 12, fill: 'currentColor' })),
     el('span', { text: label + '  ' + x + ' / ' + y }));
   return el('article', { class: 'pad-reading' },
-    el('strong', { text: 'Pad ' + (pad.nr + 1) + '  ·  ' + monitorText('last') + ' ' + Math.floor(pad.age_ms / 1000) + ' s' }),
+    el('strong', { text: monitorText('pad') + ' ' + (pad.nr + 1) + '  ·  ' + monitorText('last') + ' ' + Math.floor(pad.age_ms / 1000) + ' s' }),
     trigger('L2', pad.lt, 0), trigger('R2', pad.rt, 1),
     el('div', { class: 'row' }, stick('L', pad.lx, pad.ly), stick('R', pad.rx, pad.ry)),
     el('div', { class: 'pad-keys' }, ...padButtons.map(([mask, name]) =>
@@ -126,6 +127,11 @@ document.getElementById('test-open').addEventListener('click', () => {
   $('tester-help').textContent = monitorText('help');
   $('tester-heading').focus();
   samplePads(testerGeneration);
+});
+document.getElementById('reset-peaks').addEventListener('click', () => {
+  triggerPeaks.clear();
+  clearTimeout(testerTimer);
+  samplePads(++testerGeneration);
 });
 document.getElementById('test-close').addEventListener('click', () => { stopTester(); $('test-open').focus(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopTester(); });

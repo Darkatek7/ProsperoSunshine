@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.2 (unreleased)
+
+- Per-game trigger calibration, optional resistance suppression and adaptive effects that follow L2/R2 swaps. [Setup](docs/controller-remap.md).
+- Trigger knock changes now update a running effect. Reset peaks in the controller test without closing it.
+
 ## 0.9.1 (2026-12-12)
 
 - **Recent streams** now shows capture interruptions and peak sampled ping per stream. Download a text report

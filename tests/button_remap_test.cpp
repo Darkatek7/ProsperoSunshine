@@ -155,7 +155,36 @@ static void parse_odd_input() {
     assert(table.titles.empty() && table.notes.size() == 2);
 }
 
+static void trigger_layout() {
+    const auto layout = parse_remap("PPSA01234 l2=r2 r2_max=180 l2_max=220").of("PPSA01234");
+    assert(layout.describe() == "l2=r2 l2_max=220 r2_max=180");
+    auto pad = state(ds::r2, 5, 180);
+    apply_swaps(layout, pad);
+    assert(pad.buttons == ds::l2 && pad.l2 == 255 && pad.r2 == 5);
+    for (int limit = 32; limit <= 255; ++limit) {
+        for (int i = 0; i <= 255; ++i) {
+            const int pull = calibrated_pull(i, limit);
+            assert((pull >= trigger_threshold) == (i >= trigger_threshold));
+            assert((pull == 255) == (i >= limit));
+            assert(!i || pull >= calibrated_pull(i - 1, limit));
+            assert(calibrated_pull(i, 0) == i && calibrated_pull(i, 255) == i);
+        }
+    }
+    TriggerBlock effect{1, 0x26, 7};
+    effect[11] = 8;
+    effect[23] = 9;
+    const auto moved = physical_effects(layout, effect);
+    assert(moved[0] == 2 && moved[12] == 0x26 && moved[13] == 7 && moved[22] == 8 && moved[23] == 9);
+    assert(physical_effects(layout, moved) == effect);
+    const auto off = parse_remap("PPSA01234 effects=off").of("PPSA01234");
+    assert(!off.empty() && physical_effects(off, effect) == triggers_off);
+    assert(physical_effects({}, effect) == effect);
+    for (auto bad : {"r2_max=256", "l2_max=31", "l2_max=", "l2_max=32 l2_max=70", "r2_max=8x", "effects=off effects=off"})
+        assert(parse_remap(std::string("PPSA01234 cross=circle ") + bad).titles.empty());
+}
+
 int main() {
+    trigger_layout();
     swaps_basic();
     privileged_pass();
     triggers_move_with_bits();

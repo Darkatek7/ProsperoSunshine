@@ -51,6 +51,7 @@
     ['Device name', 'Gerätename', '设备名称'],
     ['Pair', 'Koppeln', '配对'],
     ['Streams', 'Streams', '串流'],
+    ['Reset trigger peaks', 'Trigger-Maxima zurücksetzen', '重置扳机峰值'],
     ['Recent streams', 'Letzte Streams', '最近的串流'],
     ['The host measures what it sends. Check Moonlight for dropped frames. Picture requests can also occur at startup.',
       'Der Host misst den Versand. Verlorene Bilder siehst du in Moonlight. Auch beim Start werden Bilder angefordert.',

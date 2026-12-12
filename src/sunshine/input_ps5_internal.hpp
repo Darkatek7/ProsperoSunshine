@@ -139,6 +139,7 @@ struct input_raw_t {
     std::array<std::array<uint8_t, 2>, MAX_GAMEPADS> motors{};
     std::array<std::array<uint8_t, 3>, MAX_GAMEPADS> colors{};
     std::array<prospero::TriggerBlock, MAX_GAMEPADS> triggers{};
+    std::array<int, MAX_GAMEPADS> trigger_strength{};
     std::array<uint32_t, MAX_GAMEPADS> vibration_mode{};  // output field 6 as last logged (docs/re/pad-output.md)
     std::array<prospero::PadTouch, MAX_GAMEPADS> touch{};
     // Follows the virtual pad, including when a guest drives it. Reset with the pad's motion block.

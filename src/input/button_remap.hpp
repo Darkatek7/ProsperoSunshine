@@ -64,7 +64,10 @@ class ButtonSwaps {
 public:
     static constexpr std::size_t max = remap_buttons.size() / 2;
 
-    constexpr bool empty() const { return count_ == 0; }
+    constexpr bool empty() const { return count_ == 0 && !left_max && !right_max && !effects_off; }
+    // Physical input travel, before swapping. Zero means no calibration.
+    uint8_t left_max = 0, right_max = 0;
+    bool effects_off = false;
     constexpr std::size_t size() const { return count_; }
     constexpr std::pair<uint32_t, uint32_t> operator[](std::size_t i) const { return pairs_[i]; }
     // The buttons the swaps move.
@@ -80,7 +83,8 @@ public:
         return true;
     }
     constexpr bool operator==(const ButtonSwaps &other) const {
-        if (count_ != other.count_) return false;
+        if (count_ != other.count_ || left_max != other.left_max || right_max != other.right_max ||
+            effects_off != other.effects_off) return false;
         for (std::size_t i = 0; i < count_; ++i)
             if (pairs_[i] != other.pairs_[i]) return false;
         return true;
@@ -95,7 +99,10 @@ public:
             text += '=';
             text += remap_button_name(pairs_[i].second);
         }
-        return text;
+        if (left_max) text += " l2_max=" + std::to_string(left_max);
+        if (right_max) text += " r2_max=" + std::to_string(right_max);
+        if (effects_off) text += " effects=off";
+        return text.substr(text.front() == ' ' ? 1 : 0);
     }
 
 private:
@@ -104,10 +111,31 @@ private:
     uint32_t mask_ = 0;
 };
 
+// Preserve the digital threshold, even for an idle trigger with a little noise.
+constexpr uint8_t calibrated_pull(uint8_t pull, uint8_t limit) {
+    if (!limit || pull <= trigger_threshold) return pull;
+    if (pull >= limit) return 255;
+    const int range = limit - trigger_threshold;
+    return trigger_threshold + ((pull - trigger_threshold) * (255 - trigger_threshold) + range / 2) / range;
+}
+
+// Return resistance to the finger that made the pull. Compare the transformed block with the last one
+// sent, so a change of layout also moves an effect the game left running.
+constexpr TriggerBlock physical_effects(const ButtonSwaps &swaps, TriggerBlock block) {
+    if (swaps.effects_off) return triggers_off;
+    if (swaps.mask() & remap_triggers) {
+        for (int i = 1; i <= 11; ++i) std::swap(block[i], block[i + 11]);
+        block[0] = (block[0] & ~3) | ((block[0] & 1) << 1) | ((block[0] & 2) >> 1);
+    }
+    return block;
+}
+
 // Swaps the buttons of a state with buttons, l2 and r2 (ps_pad_state, PadState) in place. Every bit outside the swaps
 // passes as it is; a trigger swap moves the analog value with the bit.
 template <class State> constexpr void apply_swaps(const ButtonSwaps &swaps, State &state) {
     if (swaps.empty()) return;
+    state.l2 = calibrated_pull(state.l2, swaps.left_max);
+    state.r2 = calibrated_pull(state.r2, swaps.right_max);
     const uint32_t in = state.buttons;
     uint32_t out = in & ~swaps.mask();
     for (std::size_t i = 0; i < swaps.size(); ++i) {
@@ -198,6 +226,21 @@ inline RemapTable parse_remap(std::string_view text) {
                 break;
             }
             const std::string a = word.substr(0, equals), b = word.substr(equals + 1);
+            if (a == "l2_max" || a == "r2_max") {
+                auto &limit = a == "l2_max" ? swaps.left_max : swaps.right_max;
+                int value = 0;
+                if (b.size() <= 3 && b.find_first_not_of("0123456789") == std::string::npos)
+                    for (char c : b) value = value * 10 + (c - '0');
+                if (limit || value < 32 || value > 255)
+                    error = a + " needs one value from 32 to 255";
+                else
+                    limit = static_cast<uint8_t>(value);
+                continue;
+            }
+            if (word == "effects=off" && !swaps.effects_off) {
+                swaps.effects_off = true;
+                continue;
+            }
             const auto bit_a = remap_button(a), bit_b = remap_button(b);
             if (!bit_a || !bit_b) {
                 error = "\"" + (bit_a ? b : a) + "\" isn't a button that can swap (cross circle square triangle l1 r1 l2 r2 l3 r3 "

@@ -79,8 +79,13 @@ void feedback_off(input_raw_t &input, int nr) {
 }
 
 void set_triggers(input_raw_t &input, int nr, const prospero::TriggerBlock &block) {
-    if (input.triggers[nr] == block) return;
-    const auto effects = prospero::map_trigger_effects(block, input.triggers[nr], input.knock_percent);
+    const int strength = input.knock_percent.load();
+    if (input.triggers[nr] == block && input.trigger_strength[nr] == strength) return;
+    auto effects = prospero::map_trigger_effects(block, input.triggers[nr], strength);
+    if (std::exchange(input.trigger_strength[nr], strength) != strength) {
+        if (effects.type_left == prospero::trigger_effect_knock) effects.flags |= prospero::trigger_flag_left;
+        if (effects.type_right == prospero::trigger_effect_knock) effects.flags |= prospero::trigger_flag_right;
+    }
     input.triggers[nr] = block;
     static constexpr char digits[] = "0123456789abcdef";
     std::string hex;
@@ -124,7 +129,7 @@ static bool game_in_front() {
 }
 
 // Sunshine doesn't know these keys (input/pad_settings.hpp). Read at the start and again whenever the file changes, so a
-// change takes effect within seconds, in a running stream too: the knock from the next effect the game sends, the vibration
+// change takes effect within seconds, in a running stream too: the knock and vibration
 // at once, taking a profile over at the next hold. Logs what changed.
 static void load_pad_settings(input_raw_t &input, bool first) {
     auto read = prospero::read_pad_settings(config::parse_config(file_handler::read_file(config::sunshine.config_file.c_str())));
@@ -309,7 +314,7 @@ static void poll_pad_output(std::stop_token stop, input_raw_t *input) {
                 set_color(*input, nr, output.color[0], output.color[1], output.color[2]);
                 prospero::TriggerBlock triggers;
                 std::memcpy(triggers.data(), output.triggers, sizeof output.triggers);
-                set_triggers(*input, nr, triggers);
+                set_triggers(*input, nr, prospero::physical_effects(input->button_swaps, triggers));
                 // Field 6, the mode the game set with scePadSetVibrationMode: whether it drives the haptics or the classic motors.
                 if (input->vibration_mode[nr] != output.values[0]) {
                     input->vibration_mode[nr] = output.values[0];

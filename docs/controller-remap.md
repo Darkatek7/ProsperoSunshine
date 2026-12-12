@@ -67,3 +67,21 @@ The file's format and the swap itself are portable and tested on the build host:
 `tests/button_remap_test.cpp`. The host reads the file and picks the swaps in `poll_pad_output`
 (`src/sunshine/input_ps5.cpp`) and applies them right before each state goes to the console (`apply_gamepad` in
 `src/sunshine/input_pads_ps5.cpp`, `drive` in `src/sunshine/input_pass_ps5.cpp`).
+
+## Trigger travel and resistance (0.9.2)
+
+Open **Test controller** before applying any swaps. Reset the peaks, pull each trigger fully and note its peak.
+If R2 consistently stops at 180, for example, try this line with your game's title ID.
+
+```text
+PPSA01234 r2_max=180
+```
+
+`l2_max` and `r2_max` accept 32 through 255. Values up to the digital threshold (8) stay unchanged. From there,
+the host scales the pull up to 255 at the chosen maximum. Lower values shorten the usable travel. Remove the
+option to restore normal travel. Calibration applies to the physical side before an optional `l2=r2` swap.
+The controller test shows the resulting input, including swaps.
+
+Adaptive resistance follows a trigger swap back to the corresponding finger. To test a game without resistance,
+add `effects=off` to its line or use that option alone. This leaves vibration enabled at its configured level.
+The layout applies to all players of the game, including a guest driving a passed controller.
