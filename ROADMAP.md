@@ -1,6 +1,6 @@
 # ProsperoSunshine Roadmap
 
-Stand: 12. Dezember 2026, Release 0.9.1. Dieses Dokument sagt, was als Nächstes kommt. Was ausgeliefert ist, steht in
+Stand: 12. Dezember 2026, Release 0.9.4. Dieses Dokument sagt, was als Nächstes kommt. Was ausgeliefert ist, steht in
 `CHANGELOG.md`, was live geprüft ist, in `STATUS.md` (Kurzfassung und „Offen und bekannte Grenzen“). Ziel und Regeln für das
 PS5-Backend: `PLAN.md`. Bei Widersprüchen gilt für Fakten `STATUS.md`, für Reihenfolge und Abnahme dieses Dokument.
 
@@ -33,7 +33,7 @@ Ein fehlender Test auf einer weiteren Firmware schränkt die Zusage ein.
 
 ## Stand nach den lokalen Tests bis 0.9.4
 
-0.9.1 ist veröffentlicht. 0.9.2 bis 0.9.4 sind lokale Entwicklungsstände. Die Triggerwerte sind portabel geprüft.
+0.9.4 bündelt die Entwicklungsstände 0.9.2 und 0.9.3. Die Triggerwerte sind portabel geprüft.
 Die [Tests auf 13.00](STATUS.md) decken zwei gleichzeitige Kopplungsanfragen auf der PS5, zehn erneute
 Verbindungen und einen 150-Sekunden-Lauf ab. Die nächsten Praxistests sind der Vergleich am betroffenen
 Fernseher und im Tailnet, die Trigger in Astro Bot sowie Einrichtung und Übergabe mit echten Geräten.

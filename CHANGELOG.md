@@ -1,18 +1,22 @@
 # Changelog
 
-## 0.9.4 (unreleased)
+## 0.9.4 (2026-12-12)
+
+This release includes the 0.9.2 and 0.9.3 development milestones.
+
+### Streaming
 
 - Pace a delayed batch of small video packets over the remaining frame budget where possible.
 - Discard stale bitrate readings on reconnect and preserve the sample window across frequent dashboard polls.
 - Warn when outgoing video stays at zero. A new [timing tool](tools/moonlight/README.md#frame-arrival-checks) measures client frame intervals and gaps.
 
-## 0.9.3 (unreleased)
+### Pairing and setup
 
 - First-device setup now has a host address shortcut and a direct link to PIN entry.
 - Select a waiting device by name and address. The four-digit PIN stays with that request when the list changes.
 - Localized pairing errors and dates in the language selected on the web page.
 
-## 0.9.2 (unreleased)
+### Controllers
 
 - Per-game trigger calibration, optional resistance suppression and adaptive effects that follow L2/R2 swaps. [Setup](docs/controller-remap.md).
 - Trigger knock changes now update a running effect. Reset peaks in the controller test without closing it.
