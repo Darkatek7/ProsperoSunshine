@@ -9,6 +9,13 @@
   the source). Tried on 4.03 with Moonlight for Windows (issue 75). HEVC, HDR, 1440p and 4K are not tried there, and
   neither are the other 4.x versions.
 
+### Fixed
+
+- **The virtual controller did nothing on 4.03.** The pad was added and the console read its output, but the call that
+  hands it the buttons (`0x8018482C`, a 0x18-byte request) was refused. 4.03's libScePad calls `0x8010482C` with a 16-byte
+  request, and the state block is laid out as before. The host tries the long form first and keeps the one that works, so
+  13.00 and 10.20 send what they always did. Tried on 4.03 with Moonlight for Windows and a controller (issue 75).
+
 ## 0.9.0 (2026-12-12)
 
 ### Added
