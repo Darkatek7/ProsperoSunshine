@@ -20,8 +20,8 @@ struct facts {
     int hevc, large, bitrate, small;  // verified: offered without a switch
 };
 
+// 4.x is not in this table: its record is another one (platform/ps5/legacy4_record.h), pinned by tests/legacy4_record_test.c.
 static const struct facts rows[] = {
-    {0x04000042u, "4.00", "guess: 9.60's record; 4.00 answers it with 0x81950009 (issue 40)", 0x2c0, 0xc0, -0x20, 0, 0xac, {0}, 0, 0, 0, 0},
     {0x08400005u, "8.40", "guess: 9.60's record; untested on 8.40 (issue 23)", 0x2c0, 0xc0, -0x20, 0, 0xac, {0}, 0, 0, 0, 0},
     {0x09600004u, "9.60", "firmware probe by a contributor (issue 30)", 0x2c0, 0xc0, -0x20, 0, 0xac, {0x80, 0x168, 0x1d8, 0x2a8}, 0, 0, 0, 0},
     {0x10200006u, "10.20", "verified", 0x2c8, 0xc8, -0x18, 0, 0xc4, {0x80, 0x188, 0x1fc, 0x2b0}, 1, 0, 0, 1},

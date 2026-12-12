@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Firmware 4.x: H.264 1080p60 and game audio.** 4.00 to 4.51 take a 0x230-byte capture record of their own, not a
+  shifted copy of 9.60's (the offsets and constants come from PBS-Payload's 4.03 profile, GPL-3.0; `legacy4_record.h` names
+  the source). Tried on 4.03 with Moonlight for Windows (issue 75). HEVC, HDR, 1440p and 4K are not tried there, and
+  neither are the other 4.x versions.
+
 ## 0.9.0 (2026-12-12)
 
 ### Added

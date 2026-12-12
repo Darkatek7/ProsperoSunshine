@@ -27,6 +27,7 @@ run_capture_test capture_records_test "-DGOLDEN=\"$root/tests/capture_records.go
 run_capture_test capture_open_test
 run_capture_test capture_slots_test
 run_capture_test probe_record_test
+run_capture_test legacy4_record_test
 run_capture_test capture_firmware_test
 run_capture_test start_phase_test
 run_capture_test diag_test
