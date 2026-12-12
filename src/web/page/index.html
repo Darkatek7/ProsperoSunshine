@@ -115,7 +115,7 @@
       </div>
       <div class="card">
         <h2>Recent streams</h2>
-        <p class="muted">The streams that ended lately. A device asks for a new picture when it lost part of one, so the count says how often the picture broke; Moonlight's own statistics on the device count the frames.</p>
+        <p class="muted">The host measures what it sends. Check Moonlight for dropped frames. Picture requests can also occur at startup.</p>
         <ul id="history" class="list"></ul>
         <div class="row"><button id="history-more" type="button" class="ghost" hidden></button></div>
       </div>
@@ -206,6 +206,31 @@
     </section>
     </main>
   </div>
+
+  <dialog id="trial" class="dialog wide" aria-labelledby="trial-title">
+    <form method="dialog" id="trial-form">
+      <h2 id="trial-title">Stream report</h2>
+      <p class="muted">Repeat with the same client, codec and bitrate. Change one setting at a time. Leave unknown values blank.</p>
+      <label>Network path<select id="trial-path">
+        <option value="">—</option><option value="LAN">LAN</option><option value="tailnet">Direct Tailnet address</option>
+        <option value="subnet">Subnet router</option><option value="other">Other</option>
+      </select></label>
+      <label>TV state<select id="trial-tv">
+        <option value="">—</option><option value="on">TV on</option><option value="standby">TV in standby</option>
+        <option value="unplugged">HDMI unplugged</option>
+      </select></label>
+      <label>PS5 output<select id="trial-output">
+        <option value="">—</option><option value="auto">Auto</option><option>720p</option><option>1080i</option>
+        <option>1080p</option><option>1440p</option><option>2160p</option>
+      </select></label>
+      <label>Frames dropped in Moonlight<input id="trial-drops" type="number" min="0" max="999999999" step="1"></label>
+      <pre id="trial-report"></pre>
+      <div class="dialog-buttons">
+        <button type="button" class="ghost" id="trial-close">Close</button>
+        <button type="submit" class="primary">Download report</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="profiles-dialog" class="dialog wide" aria-labelledby="profiles-title" aria-describedby="profiles-text">
     <form method="dialog" id="profiles-form">

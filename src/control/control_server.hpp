@@ -15,7 +15,7 @@
 //                                  "-" for an unknown value; sent_kbps since the last STREAMS, or since the start)
 //   HISTORY                     -> per stream that ended lately, newest first, "OK ended=<unix s> secs=<n> codec=... hdr=<0|1>
 //                                  mode=<WxH@fps|-> kbps=<n> sent_kbps=<n|-> rtt_ms=<n|-> recoveries=<n> missing_frames=<n>
-//                                  internet=<0|1> uuid=<uuid|-> name=<name>", then "END" (stream_history.hpp; the last 20,
+//                                  internet=<0|1> [peak_rtt_ms=<n>] [capture_losses=<n>] uuid=<uuid|-> name=<name>", then "END" (stream_history.hpp; the last 20,
 //                                  kept in <appdata>/stream_history.txt)
 //   LINKS                       -> per running stream "OK uuid=<uuid|-> internet=<0|1> step=<seconds> rtt=<n|->,...
 //                                  lost=<n>,...", then "END": the round-trip time and the requests for a new picture over

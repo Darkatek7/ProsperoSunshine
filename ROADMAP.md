@@ -1,6 +1,6 @@
 # ProsperoSunshine Roadmap
 
-Stand: 12. Dezember 2026, Release 0.9.0. Dieses Dokument sagt, was als Nächstes kommt. Was ausgeliefert ist, steht in
+Stand: 12. Dezember 2026, Release 0.9.1. Dieses Dokument sagt, was als Nächstes kommt. Was ausgeliefert ist, steht in
 `CHANGELOG.md`, was live geprüft ist, in `STATUS.md` (Kurzfassung und „Offen und bekannte Grenzen“). Ziel und Regeln für das
 PS5-Backend: `PLAN.md`. Bei Widersprüchen gilt für Fakten `STATUS.md`, für Reihenfolge und Abnahme dieses Dokument.
 
@@ -20,9 +20,10 @@ in 0.9.0 ein.
 | Etappe | Ziel | Nachweis vor Abschluss |
 | --- | --- | --- |
 | 0.9.0 | Überblick, Controller-Test, Tasten je Spiel, Sprachauswahl und Warnung bei Aufnahmeabbrüchen | Beide Builds und Apps, Tests einschließlich Weboberfläche, H.264 und HEVC auf der Konsole, Prüfung der gepackten CI-Dateien vor Veröffentlichung |
-| 0.9.1 | TV-Standby und Fernzugriff (#73, #81, #80) | Vergleich TV an/aus mit HDMI am betroffenen Gerät, Firmware und Ausgabemodus festhalten. LAN, direkte Tailnet-Adresse und Subnet-Router mit gleichem Client und Codec vergleichen. Diagnose muss die Fälle auseinanderhalten. |
+| 0.9.1 | TV-Standby, Fernzugriff und Payload Manager (#73, #81, #80, #84) | Vergleich TV an/aus mit HDMI am betroffenen Gerät, Firmware und Ausgabemodus festhalten. LAN, direkte Tailnet-Adresse und Subnet-Router mit gleichem Client und Codec vergleichen. [Messprotokoll](docs/stream-report.md) je Lauf auswerten. Katalog nach Veröffentlichung in Payload Manager laden und Prüfsumme abgleichen. |
 | 0.9.2 | Eingabe (#72, #74, #77) | Astro Bot auf der Weltkarte mit echtem DualSense prüfen, L2/R2 und Boost vergleichen. Layoutwechsel während des Spiels und Zurückholen am lokalen Pad testen. Ein gesperrtes Profil bleibt gesperrt. |
 | 0.9.3 | Einrichtung und Sprachen (#76) | Erstinstallation aus dem Store bis zum ersten Stream ohne Hilfe. Deutsche und chinesische Texte auf Mobilgerät prüfen lassen. Fehlende Texte und Konsolenhinweise ergänzen. |
+| 0.9.4 | Stabilität und Leistung | Bildabstände und Aussetzer mit H.264 und HEVC messen, erneute Verbindungen prüfen, längere Sitzung mit Log auswerten. |
 | 1.0 RC | Unterstützte Kombinationen festlegen | Zwei Spiele jeweils mindestens zwei Stunden mit Log, zehn Wiederverbindungen, ein zweiter Client, Upgrade mit erhaltenen Kopplungen und Rückkehr zur vorherigen Version. Ergebnis je Firmware und Client in der Matrix. |
 | 1.0 | Freigabe | Keine offenen Abstürze, Datenverluste oder reproduzierbaren Blockaden in zugesagten Kombinationen. Release-Dateien aus der CI erneut auf der Konsole prüfen. Bekannte Grenzen in README und Release-Hinweisen benennen. |
 

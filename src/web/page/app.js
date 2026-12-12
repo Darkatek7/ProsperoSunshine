@@ -78,6 +78,7 @@ function failed(error) {
 
 // Login.
 function showLogin() {
+  $('trial').close();
   stopTester();
   stopPolling();
   $('app').hidden = true;
@@ -185,7 +186,7 @@ async function refreshNow() {
     renderPairings(data.pairings);
     renderStreams(data.streams);
     lastDevices = data.devices;
-    renderHistory(data.history || []);
+    renderHistory(data.history || [], data.host);
     lastMenus = data.menus ?? null;
     const trusted = data.trusted || [];
     renderRisk(data.devices, trusted, data.risk_ack || []);
@@ -446,10 +447,10 @@ function endedAt(unix) {
 // invalidation), so a count of lost frames comes only from a client that reports them; it shows when there is one.
 function lossLine(h) {
   const missing = Number(h.missing_frames) || 0, asks = Number(h.recoveries) || 0, secs = Number(h.secs) || 0;
-  // A stream asks for a picture once or twice as it starts; that is no loss.
-  if (!missing && asks <= 2) return el('div', { class: 'sub', text: 'No losses reported.' });
+  // Include startup requests in the count. They alone do not indicate a loss.
+  if (!missing && !asks) return el('div', { class: 'sub', text: 'No picture requests recorded.' });
   // A stream of 30 s is recorded with 29, so the rate counts from 20 s on.
-  const perMinute = secs >= 20 ? asks / (secs / 60) : 0;
+  const perMinute = secs >= 20 && asks > 2 ? asks / (secs / 60) : 0;
   // As the running stream's health line: a loss about every 7 s or oftener is trouble, from five requests on (a short
   // stream's two at its start and one loss are no trouble).
   const rating = perMinute >= 8 && asks >= 5 ? 'poor' : perMinute >= 1 ? 'fair' : 'plain';
@@ -459,9 +460,39 @@ function lossLine(h) {
   return el('div', { class: 'sub' }, el('span', { class: `rate ${rating}`, text: rating === 'poor' ? `${text} (often)` : text }));
 }
 
-function renderHistory(history) {
+// Only fixed labels, constrained selections and measurements leave the page. History names,
+// addresses, timestamps and device identifiers are intentionally absent even in the preview.
+function openTrial(h, host) {
+  const form = $('trial-form');
+  form.reset();
+  const safe = (value, pattern = /^\d{1,12}$/) => pattern.test(String(value)) ? String(value) : '?';
+  const lines = [
+    'Current host ProsperoSunshine ' + safe(host?.version, /^\d+\.\d+\.\d+(-debug)?$/) + ' / FW ' + safe(host?.firmware, /^\d+\.\d+$/),
+    [safe(h.codec, /^(H\.264|HEVC|AV1)$/), safe(h.mode, /^\d+x\d+@\d+$/), 'HDR=' + safe(h.hdr)].join(' '),
+    ...['secs', 'kbps', 'sent_kbps', 'rtt_ms', 'peak_rtt_ms', 'capture_losses', 'recoveries', 'missing_frames']
+      .map(key => key + '=' + safe(h[key]))
+  ];
+  function update() {
+    const choices = ['path', 'tv', 'output'].map(key => key + '=' + ($('trial-' + key).value || '?'));
+    $('trial-report').textContent = [...lines, ...choices, 'client_drops=' + safe($('trial-drops').value)].join('\n');
+  }
+  form.oninput = update;
+  update();
+  $('trial').showModal();
+}
+$('trial-close').onclick = () => $('trial').close();
+$('trial-form').onsubmit = () => {
+  const link = el('a', {download: 'stream-report.txt'});
+  link.href = URL.createObjectURL(new Blob([$('trial-report').textContent + '\n'], {type: 'text/plain'}));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+
+let historyHost;
+function renderHistory(history, host = historyHost) {
+  historyHost = host;
   lastHistory = history;
-  const drawn = JSON.stringify([history, historyAll, lastDevices.map((d) => d.uuid), new Date().toDateString()]);
+  const drawn = JSON.stringify([history, host?.version, host?.firmware, historyAll, lastDevices.map((d) => d.uuid), new Date().toDateString()]);
   if (drawn === historyDrawn) return;
   historyDrawn = drawn;
   const list = $('history'), more = $('history-more');
@@ -482,13 +513,18 @@ function renderHistory(history) {
       : el('div', { class: 'title', text: who });
     const sent = h.sent_kbps && h.sent_kbps !== '-' ? `${h.sent_kbps} kbps sent on average` : null;
     const rtt = h.rtt_ms && h.rtt_ms !== '-' ? `round trip ${h.rtt_ms} ms` : null;
+    const peak = num(h.peak_rtt_ms), losses = num(h.capture_losses);
     const parts = [duration(h.secs), h.codec, h.hdr === '1' ? 'HDR' : null, h.mode !== '-' ? h.mode : null,
-      Number(h.kbps) > 0 ? `${h.kbps} kbps asked` : null, sent, rtt, h.internet === '1' ? 'over the internet' : null].filter(Boolean);
+      Number(h.kbps) > 0 ? `${h.kbps} kbps asked` : null, sent, rtt,
+      peak == null ? null : `peak ping ${peak} ms`, losses == null ? null : `capture interruptions ${losses}`,
+      h.internet === '1' ? 'Small packets' : null].filter(Boolean);
     return el('li', {},
       el('div', { class: 'grow' },
         title,
         el('div', { class: 'sub' }, ...endedAt(h.ended), ...parts.flatMap((part) => [' · ', part])),
-        lossLine(h)));
+        lossLine(h),
+        losses > 0 ? el('div', {class: 'sub', text: 'Capture stopped. Check for a game switch or retry with the TV on.'}) : null),
+      el('button', {type: 'button', class: 'ghost', text: 'Stream report', onclick: () => openTrial(h, host)}));
   }));
 }
 
@@ -768,9 +804,8 @@ function pingBadge(rtt) {
 
 function netBadge(s) {
   if (!s || !s.link) return null;
-  return s.link.internet
-    ? el('span', { class: 'badge net internet', title: 'This device streams over the internet. Estimated from the packet size the device asked for.' }, icon('internet'), 'Internet')
-    : el('span', { class: 'badge net', title: 'This device streams in your home network. Estimated from the packet size the device asked for.' }, icon('home'), 'Home network');
+  return el('span', { class: 'badge net', title: 'Moonlight chooses the packet size. The network path is unknown.',
+    text: s.link.internet ? 'Small packets' : 'Standard packets' });
 }
 
 function modeText(mode) {
@@ -998,7 +1033,7 @@ function watchingCard(data, watchers) {
     watchers.length
       ? el('ul', { class: 'list watch' }, ...watchers.map((s) => {
         const since = new Date(Date.now() - (Number(s.secs) || 0) * 1000);
-        const where = s.link ? (s.link.internet ? 'Internet' : 'Home network') : null;
+        const where = s.link ? (s.link.internet ? 'Small packets' : 'Standard packets') : null;
         return el('li', { 'data-key': `watch:${streamKey(s)}` },
           icon('eye'),
           el('span', { class: 'title', text: s.name || s.address }),

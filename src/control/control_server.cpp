@@ -98,11 +98,13 @@ long long seconds_since(std::chrono::steady_clock::time_point start, std::chrono
 }
 
 // The capture channels that run, as stream_list.hpp reads them.
-std::vector<CaptureFacts> capture_facts() {
+std::vector<CaptureFacts> capture_facts(std::map<std::string, int> *interruptions = nullptr) {
     std::vector<CaptureFacts> captures;
-    for (const auto &running : video::running_captures())
+    for (auto &running : video::running_captures()) {
+        if (interruptions) interruptions->merge(running.interruptions);
         captures.push_back(CaptureFacts{running.channel, running.cert, running.joined, running.width, running.height, running.fps,
                                         static_cast<int>(running.average / 1000), running.video_format, running.hdr});
+    }
     return captures;
 }
 
@@ -150,7 +152,8 @@ void ControlServer::note_streams(bool stopping) {
     }
     if (!sessions.empty()) {
         const auto devices = devices_by_cert();
-        const auto captures = capture_facts();
+        std::map<std::string, int> interruptions;
+        const auto captures = capture_facts(&interruptions);
         const auto now = std::chrono::steady_clock::now();
         for (const auto &session : sessions) {
             // Without a start it isn't told from the device's next stream yet; it has one within the second.
@@ -167,6 +170,8 @@ void ControlServer::note_streams(bool stopping) {
                 record.uuid = device->second.first;
                 record.name = device->second.second;
             }
+            if (const auto it = interruptions.find(session.client_cert); it != interruptions.end())
+                record.capture_losses = it->second;
             record.mode = show.mode;
             record.video_format = show.video_format;
             record.hdr = show.hdr;

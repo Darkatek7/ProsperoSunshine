@@ -370,3 +370,6 @@ button.inline-link {
   .stick svg { width: 50px; }
   .stick { gap: .35rem; font-size: .85rem; }
 }
+
+#trial label { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: .75rem; margin-block: .5rem; }
+#trial-report { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; }

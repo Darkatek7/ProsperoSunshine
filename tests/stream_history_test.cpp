@@ -76,6 +76,23 @@ int main() {
     const auto wide = parse_history_line("ended=1 secs=2 kbps=99999999999 recoveries=99999999999 name=");
     assert(wide && wide->kbps == 2147483647 && wide->recoveries == 2147483647 && wide->name.empty() && wide->video_format == 0);
 
+    // A shared channel can lose its picture before another client joins. Counts belong to each stream.
+    assert(back->peak_rtt_ms == -1 && back->capture_losses == -1);
+    StreamHistory shared;
+    auto holder = live("holder", 20), guest = live("guest", 1);
+    holder.now.capture_losses = 3;
+    holder.now.rtt_ms = 157;
+    guest.now.capture_losses = 0;
+    shared.observe({holder, guest}, 100);
+    holder.now.rtt_ms = 7;
+    holder.now.capture_losses = -1;
+    shared.observe({holder, guest}, 101);
+    const auto both = shared.observe({}, 102);
+    assert(both.size() == 2 && both[0].rtt_ms == 7 && both[0].peak_rtt_ms == 157 && both[0].capture_losses == 3);
+    const auto saved = parse_history_line(history_line(both[1]));
+    assert(saved && saved->capture_losses == 0 && saved->peak_rtt_ms == 3);
+    assert(ended_line(both[0]).find(" peak_rtt_ms=157 capture_losses=3") != std::string::npos);
+
     // A stream that is gone becomes a record with what it last showed.
     StreamHistory history;
     assert(history.observe({live("a", 1)}, 100).empty());

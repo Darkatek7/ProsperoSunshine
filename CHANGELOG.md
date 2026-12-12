@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.1 (2026-12-12)
+
+- **Recent streams** now shows capture interruptions and peak sampled ping per stream. Download a text report
+  with optional TV, PS5 output, network path and Moonlight readings. Older records keep unknown values blank.
+- **Players** labels Moonlight's packet size. It cannot tell whether a stream used LAN, Tailscale or a subnet router.
+- **PS5 Payload Manager** custom source for stable releases, with a versioned standalone host and SHA-256 (issue 84).
+
 ## 0.9.0 (2026-12-12)
 
 ### Added

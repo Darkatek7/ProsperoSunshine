@@ -34,6 +34,8 @@ struct StreamRecord {
     int kbps = 0;  // asked for
     int sent_kbps = -1;  // video sent, the mean over the stream; -1 unknown
     int rtt_ms = -1;  // the control connection's round trip, the last known; -1 unknown
+    int peak_rtt_ms = -1;  // highest once-a-second sample
+    int capture_losses = -1;  // capture interruptions while attached, unknown until the first observation
     int recoveries = 0;
     int missing_frames = 0;
     bool internet = false;  // the device asked for Moonlight's small packets
@@ -60,12 +62,14 @@ inline std::string facts(const StreamRecord &r) {
            " sent_kbps=" + (r.sent_kbps < 0 ? std::string("-") : std::to_string(r.sent_kbps)) +
            " rtt_ms=" + (r.rtt_ms < 0 ? std::string("-") : std::to_string(r.rtt_ms)) +
            " recoveries=" + std::to_string(std::max(0, r.recoveries)) +
-           " missing_frames=" + std::to_string(std::max(0, r.missing_frames)) + " internet=" + (r.internet ? "1" : "0");
+           " missing_frames=" + std::to_string(std::max(0, r.missing_frames)) + " internet=" + (r.internet ? "1" : "0") +
+           (r.peak_rtt_ms < 0 ? "" : " peak_rtt_ms=" + std::to_string(r.peak_rtt_ms)) +
+           (r.capture_losses < 0 ? "" : " capture_losses=" + std::to_string(r.capture_losses));
 }
 }  // namespace history_detail
 
 // "ended=<unix s> secs=<n> codec=<H.264|HEVC|AV1> hdr=<0|1> mode=<WxH@fps|-> kbps=<n> sent_kbps=<n|-> rtt_ms=<n|->
-//  recoveries=<n> missing_frames=<n> internet=<0|1> uuid=<uuid|-> name=<name>": the file's line and, after "OK ", the
+//  recoveries=<n> missing_frames=<n> internet=<0|1> [peak_rtt_ms=<n>] [capture_losses=<n>] uuid=<uuid|-> name=<name>": the file's line and, after "OK ", the
 // control socket's HISTORY line. The name comes last because it may hold spaces.
 inline std::string history_line(const StreamRecord &r) {
     std::string name = r.name;
@@ -120,6 +124,8 @@ inline std::optional<StreamRecord> parse_history_line(std::string_view line) {
     r.rtt_ms = clamped(number(word("rtt_ms")).value_or(-1));
     r.recoveries = clamped(number(word("recoveries")).value_or(0));
     r.missing_frames = clamped(number(word("missing_frames")).value_or(0));
+    r.peak_rtt_ms = clamped(number(word("peak_rtt_ms")).value_or(-1));
+    r.capture_losses = clamped(number(word("capture_losses")).value_or(-1));
     r.internet = word("internet") == "1";
     r.uuid = word("uuid") == "-" || word("uuid").size() > 64 ? std::string() : std::string(word("uuid"));
     r.name = std::string(word("name").substr(0, 256));
@@ -143,6 +149,7 @@ public:
         for (const Live &stream : live) {
             if (stream.key.empty()) continue;
             StreamRecord record = stream.now;
+            record.peak_rtt_ms = record.rtt_ms;
             // What a later look no longer knows stays as it was known: the mode once the capture is gone, the round trip
             // and the device once it is unpaired while streaming.
             if (const auto before = live_.find(stream.key); before != live_.end()) {
@@ -153,6 +160,8 @@ public:
                     record.hdr = old.hdr;
                     record.kbps = old.kbps;
                 }
+                record.peak_rtt_ms = std::max(record.peak_rtt_ms, old.peak_rtt_ms);
+                record.capture_losses = std::max(record.capture_losses, old.capture_losses);
                 if (record.rtt_ms < 0) record.rtt_ms = old.rtt_ms;
                 if (record.sent_kbps < 0) record.sent_kbps = old.sent_kbps;
                 if (record.uuid.empty()) {

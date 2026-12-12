@@ -13,6 +13,7 @@ if not chrome:
 fixture = """
 <script>
 const overview = {host:{name:'Test',version:'0.9.0',firmware:'13.00',port:47989},status:{},streams:[],devices:[],pairings:[]};
+const fetchBlob = window.fetch.bind(window);
 let samples = 0;
 window.fetch = async path => {
   const pad = {nr:0,lt:255,rt:0,lx:128,ly:128,rx:123,ry:45,buttons:256,age_ms:18};
@@ -31,6 +32,34 @@ window.addEventListener('load', async () => {
     }
     check(!$('app').hidden && !$('monitor-title').textContent.includes('…'), 'overview');
     check(!samples && $('stream-card').hidden, 'idle');
+    overview.history = [{name:'PrivateName',uuid:'PrivateID',mode:'1920x1080@60',codec:'HEVC',hdr:'0',
+      ended:'12345',secs:'60',capture_losses:'3',peak_rtt_ms:'157',rtt_ms:'9',missing_frames:'0',recoveries:'2'},
+      {name:'Older host',mode:'-',secs:'30',codec:'H.264',ended:'12344'}];
+    await refresh();
+    const [current, old] = $('history').children;
+    check(current.textContent.includes('peak ping 157 ms') && current.textContent.includes('Capture stopped'), 'diagnosis');
+    check(!old.textContent.includes('capture interruptions'), 'legacy data');
+    current.querySelector('button.ghost').click();
+    const report = () => $('trial-report').textContent;
+    check($('trial').open && !report().includes('Private') && !report().includes('12345'), 'report privacy');
+    check(report().includes('client_drops=?') && report().includes('capture_losses=3'), 'unknown drops');
+    $('trial-path').value = 'tailnet';
+    $('trial-tv').value = 'standby';
+    $('trial-drops').value = '0';
+    $('trial-drops').dispatchEvent(new Event('input',{bubbles:true}));
+    check(report().includes('path=tailnet') && report().includes('tv=standby') && report().includes('client_drops=0'), 'trial');
+    check($('trial').scrollWidth <= $('trial').clientWidth, 'report width');
+    const originalClick = HTMLAnchorElement.prototype.click;
+    let download;
+    HTMLAnchorElement.prototype.click = function() { download = {name:this.download, url:this.href}; };
+    $('trial-form').requestSubmit();
+    HTMLAnchorElement.prototype.click = originalClick;
+    check(download.name === 'stream-report.txt' && !document.getElementById('trial').open, 'report submit');
+    const contents = await (await fetchBlob(download.url)).text();
+    check(contents.trim() === report() && !contents.includes('Private'), 'report download');
+    old.querySelector('button.ghost').click();
+    check(report().includes('path=?') && report().includes('capture_losses=?') && report().includes('client_drops=?'), 'reset');
+    $('trial-close').click();
     overview.status.capture_unstable = true;
     overview.foreground = {state:'title',name:'<b>Game</b>'};
     overview.streams.push({uuid:'-', name:'Phone',mode:'1920x1080@60',codec:'HEVC',pads:'1',secs:'15',

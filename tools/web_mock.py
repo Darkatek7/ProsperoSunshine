@@ -62,7 +62,9 @@ def fields(line, last):
 def history_line(ago, secs, codec, hdr, mode, kbps, sent, rtt, asks, lost, internet, uuid, name):
     ended = NOW - ago if ago is not None else 0
     return (f"ended={ended} secs={secs} codec={codec} hdr={hdr} mode={mode} kbps={kbps} sent_kbps={sent} rtt_ms={rtt} "
-            f"recoveries={asks} missing_frames={lost} internet={internet} uuid={uuid} name={name}")
+            f"recoveries={asks} missing_frames={lost} internet={internet} "
+            f"{'peak_rtt_ms=157 capture_losses=0 ' if internet else 'peak_rtt_ms=5 capture_losses=3 ' if ago == 120 else ''}"
+            f"uuid={uuid} name={name}")
 
 
 HISTORY = [  # newest first, as HISTORY gives them

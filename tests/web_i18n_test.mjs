@@ -133,7 +133,7 @@ test('every entry is English the page or the host says, once, in all three langu
 
 test('all of index.html has a translation', () => {
   const keys = new Set(api.strings.map(([en]) => en));
-  const same = /^(ProsperoSunshine|English|Deutsch|简体中文|sunshine\.log|host_diag\.log|…)$/;
+  const same = /^(ProsperoSunshine|English|Deutsch|简体中文|sunshine\.log|host_diag\.log|…|—|LAN|720p|1080i|1080p|1440p|2160p)$/;
   const html = read('src/web/page/index.html').replace(/<!--[\s\S]*?-->/g, '');
   const found = [...html.matchAll(/(?:aria-label|title|placeholder)="([^"]*)"/g)].map((m) => m[1]);
   found.push(...html.split(/<[^>]*>/));
@@ -163,7 +163,7 @@ const sentences = [
   'Default: Off', 'Default (network name)', 'Default: 20 %', 'Log level:', 'Ping timeout (ms) must be between 500 and 60000',
   'ProsperoSunshine 0.9.0 · firmware 13.00', `running to ${NAME}`, `${NAME} is waiting for a PIN.`, `Deny: ${NAME}`,
   `End stream: ${NAME}`, '2 pads', 'sending 900 kbps (low)', '40 % of the 20000 kbps asked for. A still picture needs less, so a low share there is no fault.',
-  '· 95 ms (high)', 'Show all 20', '18000 kbps sent on average', 'round trip 12 ms', '20000 kbps asked',
+  '· 95 ms (high)', 'Show all 20', '18000 kbps sent on average', 'round trip 12 ms', 'peak ping 157 ms', 'capture interruptions 0', '20000 kbps asked',
   'Asked for a new picture 12 times, about 4.0 a minute; 3 frames reported lost (often)', 'Asked for a new picture 1 time',
   '2 of 3 ports forwarded by 192.0.2.1 (internet side 100.64.0.1); UDP 47998, 47999 and 48000 go to 192.0.2.9, another device: turn UPnP off there or change Base port. 100.64.0.1 is private: a router or your provider in front must forward the ports to 192.0.2.1',
   'The device asked for a new picture 9 times in the last 30 s (in 5 of 14 checks). The host sent 50000 kbit/s on average over the last 30 s; the stream asked for 20000 kbit/s.',
@@ -176,7 +176,7 @@ const sentences = [
   'Signed in by the host · signs out soon', '2 controllers at the console', 'Not signed in (3):', `asks for ${NAME}'s controller.`,
   '40 s left to answer.', `plays for ${NAME}.`, '2 playing · 1 input held back · 1 watching',
   `2 streams · 1 playing · 1 watching`, `· ${NAME} in front on the console`, '1 problem with controllers', '1920×1080 at 60 fps',
-  `Home network · since 14:00 (5 min)`, 'ping 95 ms · high', 'min 1 · avg 2 · max 3 ms', '· last 5 min',
+  `Standard packets · since 14:00 (5 min)`, 'ping 95 ms · high', 'min 1 · avg 2 · max 3 ms', '· last 5 min',
   'Ping over the last 5 min: min 1 · avg 2 · max 3 ms; asked for a new picture 2 times (in 2 of 150 readings).',
   `Take ${NAME}'s controller off the console? Its stream goes on, and the controller comes back at its next button press.`,
   `${NAME}'s controller is off the console. It comes back at its next button press.`, `${NAME} has the controller now.`,

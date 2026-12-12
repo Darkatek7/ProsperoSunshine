@@ -5,7 +5,7 @@
 A native, Sunshine-compatible game-stream host for the PlayStation 5. Add your console to Moonlight and stream
 the PS5 screen, game audio and controller input over your LAN.
 
-> **Status: 0.9.0 ([changelog](CHANGELOG.md)).** Pairing, H.264, HEVC and HDR from 360p up to 4K at 30 or 60 fps, game audio, controller, keyboard and mouse input work end to end
+> **Status: 0.9.1 ([changelog](CHANGELOG.md)).** Pairing, H.264, HEVC and HDR from 360p up to 4K at 30 or 60 fps, game audio, controller, keyboard and mouse input work end to end
 > with Moonlight on PC, in the browser (Moonlight Web) and on iPhone. Sessions of 30 minutes and ten reconnects
 > were tested without errors on firmware 13.00. Firmware 10.20 was tested by a contributor at 1080p. Users report streams on
 > 8.60, 9.60, 10.40, 11.20, 11.40, 12.20, 12.40, 12.70, 13.40 and 13.60, not measured here ([what is verified](#what-is-verified)). A second device can join a running stream as another player, in its own codec, dynamic range or resolution up to 1080p. Not every client or game has
@@ -98,6 +98,17 @@ autoload through the Payload Manager, settings and PIN entry. Install it from Pr
 ELF loader. The host keeps its state (identity, paired clients, `sunshine.conf`) in `/data/prosperosunshine/`.
 To replace a running host, stop it first (app: "Stop host"); a second ELF cannot bind the ports and exits, and the
 old host keeps running.
+
+**PS5 Payload Manager source (from 0.9.1).** Once the first stable release with `payloads.json` is published,
+add this custom repository in [Payload Manager](https://github.com/itsPLK/ps5-payload-manager/blob/main/CUSTOM_REPOSITORIES.md).
+
+```text
+https://github.com/Darkatek7/ProsperoSunshine/releases/latest/download/payloads.json
+```
+
+This installs the standalone host. The catalog pins its download and SHA-256 to a specific release.
+Keep only one autoload entry. If you already use the app to manage the host, update through the app to keep its
+bundled copy in sync.
 
 ## Pairing
 
@@ -258,9 +269,9 @@ It is off until you set a login, and nothing listens on its port before that.
   `/data/prosperosunshine/web_login`.
 - **Players** shows who plays as which console profile right now. Each profile says whether it is signed in and in front,
   and which stream's controller plays as it, with how long that controller has gone without input. Each stream says
-  whether it comes over the internet or from home, its mode, whether it plays or only watches and why, and its round trip
+  which packet size the client requested, its mode, whether it plays or only watches and why, and its round trip
   with a small graph of the last five minutes, where the requests for a new picture are marked. Spectators are listed
-  together with their resolution. Whether a stream comes over the internet is a guess from what the device asked for.
+  together with their resolution. Packet size alone cannot identify the network path.
   Where it was measured, an app took input from only one of two controllers of the same profile: while a stream's
   controller plays as your profile, also on a stream you forgot on another device, a game may ignore your own controller
   at the console. **Release controller** takes that controller off the console while the stream goes on, and it comes
@@ -268,11 +279,16 @@ It is off until you set a login, and nothing listens on its port before that.
   without a stream's controller shows as signed in at the console, whether or not a controller is on there.
 - **Recent streams** on the page's first tab lists the last 20 streams that ended: the device, when it ended and how long
   it ran, the codec and mode, the bitrate asked for and the video sent on average (error correction included), the round
-  trip, whether the device came over the internet, and how often it asked for a new picture, which it does when it lost
-  part of one. Moonlight doesn't tell the host which frames it lost, so its own statistics on the device stay the place
-  for a count of frames. The list is kept in
+  trip (last sample and highest sample), capture interruptions and requests for a new picture. The host samples
+  once a second, so it may miss a final interruption at disconnect. Game switches can interrupt capture.
+  Moonlight can request a new picture when starting up. Only the client knows how many frames it dropped.
+  The list is kept in
   `/data/prosperosunshine/stream_history.txt` and outlasts a host restart, and `sunshine.log` gets a `Stream ended:` line
   with the same numbers, without the device.
+- **Stream report** under Recent streams downloads a text file from your browser. Select the network path,
+  TV state and console output you used. If Moonlight gives a dropped frame count, enter it here. A question mark
+  means unknown. The file omits names, addresses, device IDs and dates. The version and firmware describe the
+  current host, so collect the report before upgrading. [Comparing two runs](docs/stream-report.md).
 - Settings changed on the page apply when the host starts again, except **Take over** and the vibration
   and trigger settings under Controller, which apply within seconds. After **Save** the page offers to restart it, and until
   then a banner says the saved settings aren't applied yet. The Experimental switches stay in the app, where they are

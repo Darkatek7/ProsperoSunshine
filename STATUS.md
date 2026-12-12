@@ -1,12 +1,36 @@
 # Arbeitsstand
 
-Stand: 12. Dezember 2026. Release-Kandidat 0.9.0. Die folgenden Messungen an lokalen 0.9.0-Builds
+Stand: 12. Dezember 2026. Release 0.9.0, lokale Tests für 0.9.1. Die folgenden Messungen
 gelten jeweils nur für die genannte Kombination. Ausgelieferte Änderungen stehen in
 `CHANGELOG.md`. Plan und Reihenfolge: `ROADMAP.md`. Architektur: `docs/adr/001-sunshine-port.md`.
 
 Die älteren Einträge (bis 4. November 2026) und die ersten Nachweise nach Roadmap stehen unverändert und mit denselben
 Überschriften in [`docs/status-archive.md`](docs/status-archive.md). Verweise auf `STATUS.md` mit einer Überschrift, die
 hier fehlt (etwa in Code-Kommentaren), meinen diese Datei. „Archiv“ unten heißt ebenfalls diese Datei.
+
+## 0.9.1 lokal, Stream-Bericht auf 13.00
+
+12. Dezember 2026, HDMI abgesteckt, Linux-Testclient im LAN, je 30 s ohne Eingabeskript.
+Beide Hosts liefen aus dem Speicher (5e3c5cc mit lokalen Änderungen). Die ELFs in App-ZIP und tar.gz
+stimmen je Variante bytegenau mit dem getesteten Host überein.
+
+| Build | Codec | Bilder | Fehlende Bildnummern | Audiopakete | FFmpeg mit -xerror |
+| --- | --- | ---: | ---: | ---: | --- |
+| normal | H.264 | 1794 | 0 | 5809 | OK |
+| normal | HEVC | 1790 | 0 | 5800 | OK |
+| debug | H.264 | 1794 | 0 | 5805 | OK |
+| debug | HEVC | 1789 | 0 | 5800 | OK |
+
+Ein weiterer Host mit separatem Testzugang lieferte nach 30 s H.264 über das angemeldete
+`/api/overview` im Verlauf `rtt_ms=1`, `peak_rtt_ms=8`, `capture_losses=0` und `recoveries=2`.
+Der Client dekodierte 1794 Bilder ohne fehlende Bildnummer. Die beiden Bildanforderungen allein
+belegen also keinen Bildverlust.
+
+Eine separate Testversion ersetzte nach etwa 4, 7 und 10 s jeweils ein erfolgreiches Lesen durch
+`CaptureStatus::revoked`. Nach 30 s H.264 zeigte der Verlauf genau `capture_losses=3`, die Status-API
+`capture_unstable=true`. Der Client dekodierte 1790 Bilder ohne Lücke in der Nummerierung. Die Simulation
+prüft die Wiederaufnahme und die Zähler. TV-Standby mit angeschlossenem HDMI und die beiden Tailnet-Wege
+wurden dabei nicht geprüft. Der installierte Host 0.9.0 lief anschließend wieder.
 
 ## 0.9.0 vor Veröffentlichung, Controller-Test auf 13.00
 

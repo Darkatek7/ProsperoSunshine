@@ -28,6 +28,7 @@ jobs:
         run: |
           node --test tests/web_i18n_test.mjs
           python3 tests/web_dashboard_test.py
+          python3 tests/payload_catalog_test.py
 
       - name: Shell scripts (shellcheck)
         # Warnings and errors only; the image is pinned by digest like the actions.
@@ -86,11 +87,17 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="${GITHUB_REF_NAME#v}"; else version="${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::8}"; fi
           bash scripts/package.sh "$version"
           PROSPERO_DEBUG=1 bash scripts/package.sh "$version"
+          if [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            python3 scripts/payload_catalog.py "$version" "$GITHUB_REPOSITORY"
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: prosperosunshine-${{ github.sha }}
-          path: dist/*.tar.gz
+          path: |
+            dist/*.tar.gz
+            dist/payloads.json
+            dist/prospero_sunshine.elf
 
       - name: Keep the debug host's line info
         # Not in the user's zip: with these, `llvm-addr2line -f -e prospero_sunshine.debug.elf <address>` turns a crash
@@ -216,6 +223,9 @@ jobs:
           cd assets
           version="${GITHUB_REF_NAME#v}"
           files=(PPSA47989.zip "prosperosunshine-$version.tar.gz" PPSA47989-debug.zip "prosperosunshine-$version-debug.tar.gz")
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            files+=(prospero_sunshine.elf payloads.json)
+          fi
           sha256sum "${files[@]}" > SHA256SUMS
           {
             echo "Built by CI from ${GITHUB_SHA} (both flavors from this commit)."
@@ -235,6 +245,10 @@ jobs:
             # A release made by hand (gh release create, CLAUDE.md) was tested on the console, and the store's catalog has
             # its zip's sha256: its files stay. Only the ones it doesn't have yet (the debug flavor) are added.
             have=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')
+            # A hand-published host may differ from CI. Never pair an existing ELF with a new checksum or vice versa.
+            if grep -qxF prospero_sunshine.elf <<< "$have" || grep -qxF payloads.json <<< "$have"; then
+              grep -qxF prospero_sunshine.elf <<< "$have" && grep -qxF payloads.json <<< "$have" || exit 1
+            fi
             missing=()
             for f in "${files[@]}"; do grep -qxF "$f" <<< "$have" || missing+=("$f"); done
             if [ ${#missing[@]} -gt 0 ]; then

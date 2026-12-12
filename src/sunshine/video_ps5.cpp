@@ -141,6 +141,7 @@ struct joined_stream {
     safe::mail_raw_t::event_t<std::pair<int64_t, int64_t>> lost;
     const config_t *config;  // for keyframe_client
     int64_t next_index;
+    int interruptions = 0;
     bool keyframe_seen = false;  // its frames start at an IDR
 };
 
@@ -168,6 +169,7 @@ struct channel_t {
     std::optional<prospero::hevc::Layout> layout;
     prospero::LossRecovery recovery;
     prospero::CaptureLossTracker capture_losses;
+    int interruptions = 0;  // current holder only
     struct {
         int went_on = 0, keyframes = 0, held = 0;
     } losses;  // since the last log line
@@ -323,7 +325,11 @@ std::vector<running_capture_t> running_captures() {
         running_capture_t capture;
         capture.channel = slot;
         capture.cert = ch.cert;
-        for (const auto *j : ch.joined) capture.joined.push_back(j->cert);
+        capture.interruptions[ch.cert] = ch.interruptions;
+        for (const auto *j : ch.joined) {
+            capture.joined.push_back(j->cert);
+            capture.interruptions[j->cert] = j->interruptions;
+        }
         capture.video_format = ch.video_format;
         capture.hdr = ch.hdr;
         capture.width = ch.delivered.width;
@@ -456,6 +462,7 @@ void capture(safe::mail_t mail, config_t config, stream::session_t *channel_data
             return;
         }
     }
+    int interruptions = 0;
     bool second_usable = true;  // false once the second channel failed to open for this stream
     for (;;) {
         if (!lock.owns_lock()) lock.lock();
@@ -474,7 +481,7 @@ void capture(safe::mail_t mail, config_t config, stream::session_t *channel_data
         channel_t &ch = captures.channels[slot];
         bool took_over = false;
         if (pick.kind == prospero::ChannelPick::join) {
-            joined_stream me{channel_data, cert, shutdown_event, idr_events, lost_events, &config, next_index};
+            joined_stream me{channel_data, cert, shutdown_event, idr_events, lost_events, &config, next_index, interruptions};
             ch.joined.push_back(&me);
             ch.keyframes.force();
             // The joined stream's frames start at that keyframe, and the client shows it: frames are numbered from 1 (in
@@ -504,6 +511,7 @@ void capture(safe::mail_t mail, config_t config, stream::session_t *channel_data
             std::erase(ch.joined, &me);
             ch.keyframes.forget(reinterpret_cast<std::uintptr_t>(channel_data));
             ch.recovery.forget(reinterpret_cast<std::uintptr_t>(channel_data));
+            interruptions = me.interruptions;
             next_index = me.next_index;
             held = !me.keyframe_seen;
             captures.changed.notify_all();
@@ -556,6 +564,7 @@ void capture(safe::mail_t mail, config_t config, stream::session_t *channel_data
         ch.average = average;
         ch.streaming = true;
         ch.cert = cert;
+        ch.interruptions = interruptions;
         ch.shutdown = shutdown_event;
         ch.video_format = config.videoFormat;
         ch.hdr = hdr;
@@ -993,6 +1002,8 @@ void capture(safe::mail_t mail, config_t config, stream::session_t *channel_data
                 {
                     std::lock_guard lock(captures.mutex);
                     warn = ch.capture_losses.record(status, since);
+                    ++ch.interruptions;
+                    for (auto *joined : ch.joined) ++joined->interruptions;
                 }
                 if (warn)
                     BOOST_LOG(warning) << "PS5 capture: repeated losses on channel "sv << slot
