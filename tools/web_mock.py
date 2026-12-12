@@ -279,7 +279,7 @@ def overview():
     record = {
         "host": {"version": "0.0.0", "commit": "mock", "firmware": "13.00", "name": "PS5", "port": 47989,
                  "settings_pending": False, "follow_size_default": False},
-        "status": {"running": "1" if streams else "0", "app": "PS5 Screen" if streams else "",
+        "status": {"capture_unstable": False, "running": "1" if streams else "0", "app": "PS5 Screen" if streams else "",
                    "pending": "1" if BUSY else "0", "lan": "0", "address": "192.0.2.10" if streams else "",
                    "client": "Living room PC" if streams else ""},
         "pairings": [{"id": "1", "name": "roth", "address": "192.0.2.44"}] if BUSY else [],
@@ -385,6 +385,9 @@ def set_keyboard(body):
 ANSWERS = {
     "/api/session": lambda: {"user": "owner", "settings_pending": False},
     "/api/overview": overview,
+    "/api/status": lambda: overview()["status"],
+    "/api/padtest": lambda: {"pads": [{"nr": 0, "lt": 255, "rt": 64, "lx": 100, "ly": 210, "rx": 128,
+                                      "ry": 128, "buttons": 768, "age_ms": 35}] if live_streams() else []},
     "/api/users": lambda: {"users": USERS},
     "/api/apps": lambda: {"apps": [{"id": "PPSA00001", "state": "shown", "name": "A game"},
                                    {"id": "PPSA00002", "state": "hidden", "name": "Another game"}]},
@@ -416,7 +419,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply(LOG, "text/plain; charset=utf-8")
         if path.startswith("/api/"):
             return self.reply(json.dumps({"error": "not in the mock"}), code=404)
-        name = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css", "/icon.png": "icon.png"}.get(path)
+        name = {"/": "index.html", "/app.js": "app.js", "/i18n.js": "i18n.js",
+                "/dashboard.js": "dashboard.js", "/style.css": "style.css", "/icon.png": "icon.png"}.get(path)
         if not name:
             return self.reply("", "text/plain", 404)
         kind = name.rsplit(".", 1)[1]

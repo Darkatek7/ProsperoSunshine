@@ -5,7 +5,7 @@
 A native, Sunshine-compatible game-stream host for the PlayStation 5. Add your console to Moonlight and stream
 the PS5 screen, game audio and controller input over your LAN.
 
-> **Status: 0.8.2 ([changelog](CHANGELOG.md)).** Pairing, H.264, HEVC and HDR from 360p up to 4K at 30 or 60 fps, game audio, controller, keyboard and mouse input work end to end
+> **Status: 0.9.0 ([changelog](CHANGELOG.md)).** Pairing, H.264, HEVC and HDR from 360p up to 4K at 30 or 60 fps, game audio, controller, keyboard and mouse input work end to end
 > with Moonlight on PC, in the browser (Moonlight Web) and on iPhone. Sessions of 30 minutes and ten reconnects
 > were tested without errors on firmware 13.00. Firmware 10.20 was tested by a contributor at 1080p. Users report streams on
 > 8.60, 9.60, 10.40, 11.20, 11.40, 12.20, 12.40, 12.70, 13.40 and 13.60, not measured here ([what is verified](#what-is-verified)). A second device can join a running stream as another player, in its own codec, dynamic range or resolution up to 1080p. Not every client or game has
@@ -277,6 +277,26 @@ It is off until you set a login, and nothing listens on its port before that.
   and trigger settings under Controller, which apply within seconds. After **Save** the page offers to restart it, and until
   then a banner says the saved settings aren't applied yet. The Experimental switches stay in the app, where they are
   checked against the firmware.
+
+### Find a streaming problem
+
+The web page follows the browser language. Choose English, Deutsch or 简体中文 in the header to override it
+on this browser. Auto returns to the browser preference. Some messages still appear in English.
+The console app and its notifications have separate language support.
+
+**Overview** shows each stream's negotiated video mode, send rate, round trip and recent connection history.
+A still scene can use very little bandwidth. Check Moonlight's own statistics for decoded frames and packet loss.
+The **Diagnostic report** button downloads the masked report. Review the file before posting it.
+
+Open **Test controller** while playing and hold L2 and R2 one at a time. Each bar shows the last value sent to
+the virtual controller (0 to 255) and the highest sample seen since opening the tester. Check whether the matching
+button also lights up. The stick coordinates run from 0 to 255 with centre near 128. Brief taps can fall between
+samples. **The game still receives every input.** Closing the tester, switching tabs or hiding the page stops
+sampling. Anyone signed in to the host page can see these readings for all active virtual controllers.
+
+To swap gameplay buttons in one game, see [Button swaps per game](docs/controller-remap.md).
+For example, `PPSA01234 cross=circle` in `/data/prosperosunshine/button_remap.txt` swaps Cross and Circle
+for that title. Replace the example ID with the game's own. The PS button and Create stay under the profile rules.
 
 ## Profiles per device
 
@@ -649,6 +669,11 @@ tested here. Without a payload on the
 console, a PC or router at home acting as a Tailscale subnet router works too; the friend then adds the console's LAN
 address.
 
+If audio and video freeze together, compare the same device and settings at home using the LAN address and
+then the tailnet address. In [issue 80](https://github.com/Darkatek7/ProsperoSunshine/issues/80) the direct
+tailnet path sometimes failed even at home. Using a separate subnet router worked for that tester for 11 minutes.
+The host can keep handing data to its socket during a gap. Its send rate alone cannot confirm delivery.
+
 ### Over IPv6 (experimental)
 
 Where the provider gives no public IPv4 address, IPv6 may be a way in without a relay. Add `address_family = both` to
@@ -801,6 +826,12 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
 - After a hard network drop, held controller input is released after about 2 seconds.
 
 ## Troubleshooting
+
+- **Picture freezes or stutters when the TV turns off.** Turn the TV back on as a check. If that helps, try
+  disabling HDMI-CEC on the **TV** or setting the **PS5 output** to 1080p. These helped users in
+  [issue 73](https://github.com/Darkatek7/ProsperoSunshine/issues/73). Changing Moonlight's resolution alone
+  leaves the HDMI output as it was. Overview warns after three capture losses on one channel within ten seconds.
+  Other causes can produce the same warning. Include the TV model, firmware and diagnostic report if it persists.
 
 - **Moonlight cannot find the console:** Moonlight normally lists it on its own (mDNS, confirmed on iPhone). If not, for
   example because the network blocks multicast, add it by IP.

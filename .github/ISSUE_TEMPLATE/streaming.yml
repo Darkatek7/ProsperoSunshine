@@ -1,0 +1,34 @@
+name: Streaming problem
+description: Report a startup failure, stutter, disconnect, or controller problem.
+body:
+  - type: input
+    id: versions
+    attributes:
+      label: PS5 model, firmware and ProsperoSunshine version
+      placeholder: PS5 Slim, 12.40, host 0.9.0
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Moonlight client, device and controller
+      description: Include the client version, operating system and controller connection if known.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce this?
+      description: Include what you expected, what happened and whether the problem repeats. For games, name the scene and controls.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Stream and display setup
+      description: Include codec, resolution, FPS, bitrate, LAN or remote path, PS5 output resolution, TV model and standby state if relevant.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Diagnostic report and Moonlight statistics
+      description: Use Diagnostics in the app or Diagnostic report on the web overview. Review before sharing. Leave out passwords, PINs, raw logs, addresses and device IDs.

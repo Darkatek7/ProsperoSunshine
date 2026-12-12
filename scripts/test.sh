@@ -34,11 +34,14 @@ run_capture_test diag_test -DPROSPERO_DEBUG=1
 run_test experimental_test
 run_test video_test
 run_test capture_session_test "$root/src/capture/capture_session.cpp"
+run_test capture_loss_test
 # SharedCapture and the PS5 backend (C++) over capture.c: the fakes are C, so tests/shared_capture_fake.c is built alone.
 capture_cc -c "$root/tests/shared_capture_fake.c" -o "$root/out/shared_capture_fake.o"
 run_test shared_capture_test "$root/out/shared_capture_fake.o" "$root/src/platform/ps5/shared_capture.cpp" \
     "$root/src/platform/ps5/capture_backend.cpp" "$root/src/capture/capture_session.cpp" -pthread
 run_test gamepad_map_test
+run_test button_remap_test
+run_test pad_test_test -pthread
 run_test pad_roles_test
 run_test pad_touch_test
 run_test orientation_test

@@ -4,8 +4,10 @@
 #include "apps/titles.hpp"
 #include "control/uuid_lines.hpp"
 #include "input/keyboard_pad.hpp"
+#include "input/pad_test.hpp"
 #include "net/upnp_client.hpp"
 #include "platform/ps5/title_launch.h"
+#include "sunshine/capture_status_ps5.hpp"
 #include "web/web_auth.hpp"
 #include "web/web_cert.hpp"
 #include "web/stream_health.hpp"
@@ -700,10 +702,19 @@ void routes(Server &server, State &state, ControlServer &control, const std::sha
         send_json(response, json{{"user", web_login::user()}, {"settings_pending", settings_pending()}});
     });
 
+    const auto host_status = [&control] {
+        const auto lines = ok_lines(control.handle("STATUS", ControlServer::Caller::web));
+        auto result = lines.empty() ? json::object() : json(status(lines.front()));
+        result["capture_unstable"] = video::capture_unstable();
+        return result;
+    };
+    get("^/api/status$", [host_status](const Response &response, const Request &) {
+        send_json(response, host_status());
+    });
+
     // What the host is doing: its status, pending pairings, paired devices and running streams.
-    get("^/api/overview$", [&control, &state](const Response &response, const Request &) {
+    get("^/api/overview$", [&control, &state, host_status](const Response &response, const Request &) {
         using Caller = ControlServer::Caller;
-        const auto status_lines = ok_lines(control.handle("STATUS", Caller::web));
         json host{{"version", PROJECT_VERSION},
                   {"commit", PROJECT_VERSION_COMMIT},
                   {"firmware", firmware_text()},
@@ -745,7 +756,7 @@ void routes(Server &server, State &state, ControlServer &control, const std::sha
                 if (id != "none" && word(id, 8)) menus.push_back(id);
         }
         send_json(response, json{{"host", host},
-                                 {"status", status_lines.empty() ? json::object() : json(status(status_lines.front()))},
+                                 {"status", host_status()},
                                  {"foreground", foreground_json(state)},
                                  {"pairings", records(ok_lines(control.handle("PAIRINGS", Caller::web)), pairing)},
                                  {"devices", devices},
@@ -757,6 +768,21 @@ void routes(Server &server, State &state, ControlServer &control, const std::sha
                                  {"seats", seats_json(ok_lines(control.handle("SEATS", Caller::web)))},
                                  {"history", records(ok_lines(control.handle("HISTORY", Caller::web)), stream_record)},
                                  {"upnp", upnp_json()}});
+    });
+    // The live controller tester (issue 72): the last DualSense state the host sent to each virtual pad, from memory only.
+    get("^/api/padtest$", [](const Response &response, const Request &) {
+        json pads = json::array();
+        for (const auto &pad : prospero::pad_test::board().snapshot())
+            pads.push_back({{"nr", pad.nr},
+                            {"lt", pad.lt},
+                            {"rt", pad.rt},
+                            {"lx", pad.lx},
+                            {"ly", pad.ly},
+                            {"rx", pad.rx},
+                            {"ry", pad.ry},
+                            {"buttons", pad.buttons},
+                            {"age_ms", pad.age_ms}});
+        send_json(response, json{{"pads", pads}}, StatusCode::success_ok, {{"Cache-Control", "no-store"}});
     });
     // The console's profiles, for choosing which ones a device may play as. Names are shown only here, signed in.
     get("^/api/users$", [&control](const Response &response, const Request &) {

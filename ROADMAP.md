@@ -1,6 +1,6 @@
 # ProsperoSunshine Roadmap
 
-Stand: 29. November 2026, nach Release 0.6.10. Dieses Dokument sagt, was als Nächstes kommt. Was ausgeliefert ist, steht in
+Stand: 12. Dezember 2026, Release 0.9.0. Dieses Dokument sagt, was als Nächstes kommt. Was ausgeliefert ist, steht in
 `CHANGELOG.md`, was live geprüft ist, in `STATUS.md` (Kurzfassung und „Offen und bekannte Grenzen“). Ziel und Regeln für das
 PS5-Backend: `PLAN.md`. Bei Widersprüchen gilt für Fakten `STATUS.md`, für Reihenfolge und Abnahme dieses Dokument.
 
@@ -11,7 +11,26 @@ Meilensteine, der Plan für Tastatur und Maus als Controller, die Übersicht je 
 Eine Aufgabe ist erst erledigt, wenn ihr Nachweis in `STATUS.md` steht; auf der PS5 heißt das ein Live-Lauf mit Log, nicht
 nur ein erfolgreicher Build.
 
-## Nächste konkrete Schritte
+## Von 0.9 bis 1.0
+
+Die folgende Reihenfolge gilt für Releases. Der nummerierte Themenkatalog darunter bleibt als Referenz für
+Messwege, Firmware-Unterschiede und ältere Verweise erhalten. Die Stabilitätsarbeiten nach 0.8.2 fließen direkt
+in 0.9.0 ein.
+
+| Etappe | Ziel | Nachweis vor Abschluss |
+| --- | --- | --- |
+| 0.9.0 | Überblick, Controller-Test, Tasten je Spiel, Sprachauswahl und Warnung bei Aufnahmeabbrüchen | Beide Builds und Apps, Tests einschließlich Weboberfläche, H.264 und HEVC auf der Konsole, Prüfung der gepackten CI-Dateien vor Veröffentlichung |
+| 0.9.1 | TV-Standby und Fernzugriff (#73, #81, #80) | Vergleich TV an/aus mit HDMI am betroffenen Gerät, Firmware und Ausgabemodus festhalten. LAN, direkte Tailnet-Adresse und Subnet-Router mit gleichem Client und Codec vergleichen. Diagnose muss die Fälle auseinanderhalten. |
+| 0.9.2 | Eingabe (#72, #74, #77) | Astro Bot auf der Weltkarte mit echtem DualSense prüfen, L2/R2 und Boost vergleichen. Layoutwechsel während des Spiels und Zurückholen am lokalen Pad testen. Ein gesperrtes Profil bleibt gesperrt. |
+| 0.9.3 | Einrichtung und Sprachen (#76) | Erstinstallation aus dem Store bis zum ersten Stream ohne Hilfe. Deutsche und chinesische Texte auf Mobilgerät prüfen lassen. Fehlende Texte und Konsolenhinweise ergänzen. |
+| 1.0 RC | Unterstützte Kombinationen festlegen | Zwei Spiele jeweils mindestens zwei Stunden mit Log, zehn Wiederverbindungen, ein zweiter Client, Upgrade mit erhaltenen Kopplungen und Rückkehr zur vorherigen Version. Ergebnis je Firmware und Client in der Matrix. |
+| 1.0 | Freigabe | Keine offenen Abstürze, Datenverluste oder reproduzierbaren Blockaden in zugesagten Kombinationen. Release-Dateien aus der CI erneut auf der Konsole prüfen. Bekannte Grenzen in README und Release-Hinweisen benennen. |
+
+Für 1.0 bleibt der Ruhemodus außerhalb der Zusage. 120 fps, Lautsprecher am Controller und weitere Firmware-Ports
+sind eigene Untersuchungen. Native Haptik und Neigungssteuerung bleiben bis zum Test im Spiel je Client ausgewiesen.
+Ein fehlender Test auf einer weiteren Firmware schränkt die Zusage ein.
+
+## Themenkatalog
 
 1. **Menüs je Profil (PR #38):** nach 0.5.0 auf `main`, mit dem Testclient und mit echtem Moonlight (6.2.0, Linux) auf 13.00
    geprüft (`STATUS.md`, „Konsolenmenüs, PR 38“ und „… mit echtem Moonlight“). Offen: Tastatur und Moonlight auf Windows,
@@ -231,13 +250,13 @@ nur ein erfolgreicher Build.
     Vorzeichen der Achsen), und `scePadResetOrientation`. Braucht ein solches Spiel oder einen Test eines Meldenden.
 27. **Chinesisch, vereinfacht** (Issue 76, mehrere Nutzer, überall gewünscht): für eine der nächsten Versionen
     (Besitzer, 10. Dezember 2026). Reihenfolge:
-    - die Webseite, die der Sprache des Browsers folgt;
+    - die Webseite, die der Sprache des Browsers folgt (in 0.9.0 umgesetzt, Gegenlesen offen);
     - die Hinweise der Konsole im Stream (Systemschrift);
     - zuletzt die App, die eine chinesische Schrift im Paket braucht (Größe prüfen).
 
-    Maschinell übersetzt; die Melder lesen gegen.
+    Die Webtexte sind vorübersetzt. Die Rückmeldung der Melder steht noch aus.
 
-## Bis 1.0
+## Bisherige Kriterien für 1.0
 
 Aus den Meilensteinen (`docs/roadmap-archive.md`, „Meilensteine“) gilt weiter das Ziel für 1.0: eine klare Zusage, was
 unterstützt ist. Fertig, wenn es eine Liste geprüfter Firmwares und Clients gibt, eine mehrstündige Sitzung in mindestens zwei

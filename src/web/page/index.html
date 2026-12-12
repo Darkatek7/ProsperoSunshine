@@ -8,6 +8,8 @@
   <title>ProsperoSunshine</title>
   <link rel="icon" type="image/png" href="/icon.png">
   <link rel="stylesheet" href="/style.css">
+  <script src="/i18n.js" defer></script>
+  <script src="/dashboard.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -41,6 +43,10 @@
         <button role="tab" id="tabbutton-logs" data-tab="logs" aria-controls="tab-logs" aria-selected="false" tabindex="-1">Logs</button>
       </div>
       <div class="actions">
+        <select id="language" aria-label="Language">
+          <option value="auto">Auto</option><option value="en">English</option>
+          <option value="de">Deutsch</option><option value="zh-CN">简体中文</option>
+        </select>
         <button id="restart" class="ghost">Restart host</button>
         <button id="logout" class="ghost" title="Also signs out every device that is remembered">Sign out</button>
       </div>
@@ -68,7 +74,32 @@
 
     <main id="main">
     <section id="tab-overview" class="tab" role="tabpanel" aria-labelledby="tabbutton-overview">
-      <div class="card">
+      <section class="monitor" aria-labelledby="monitor-title">
+        <div class="monitor-head">
+          <div><p class="signal" id="monitor-state">ProsperoSunshine</p>
+            <h2 id="monitor-title">…</h2></div>
+          <div class="row">
+            <button type="button" id="test-open">Test controller</button>
+            <a class="button" href="/api/diagnostics" download="diagnostics.txt">Diagnostic report</a>
+          </div>
+        </div>
+        <div id="monitor-metrics"></div>
+        <p id="capture-alert" role="alert" hidden></p>
+      </section>
+      <section class="card" id="tester" hidden aria-labelledby="tester-heading">
+        <div class="monitor-head">
+          <h2 id="tester-heading" tabindex="-1">Controller test</h2>
+          <button type="button" id="test-close">Close</button>
+        </div>
+        <p class="muted" id="tester-help"></p>
+        <div id="pad-readings"></div>
+      </section>
+      <div class="card" id="stream-card">
+        <h2>Streams</h2>
+        <p id="players-line" class="players-line" hidden></p>
+        <ul id="streams" class="list"></ul>
+      </div>
+      <div class="card" id="host-card">
         <h2>Status</h2>
         <dl id="status" class="facts"></dl>
       </div>
@@ -81,11 +112,6 @@
           <input id="pin-name" placeholder="Device name (optional)" aria-label="Device name" maxlength="64">
           <button type="submit" class="primary">Pair</button>
         </form>
-      </div>
-      <div class="card">
-        <h2>Streams</h2>
-        <p id="players-line" class="players-line" hidden></p>
-        <ul id="streams" class="list"></ul>
       </div>
       <div class="card">
         <h2>Recent streams</h2>

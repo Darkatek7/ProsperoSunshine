@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Replaces Sunshine's video.cpp. Avcap2 already delivers H.264 or HEVC, so there is no encoder, display or
 // colour conversion: frames from CaptureSession go straight into the stream's packet queue.
+#include "sunshine/capture_status_ps5.hpp"
 #include "sunshine/video_ps5.hpp"
 #include "capture/capture_session.hpp"
 #include "capture/output_mode.h"
 #include "control/device_follow_size.hpp"
 #include "platform/ps5/capture.h"
+#include "video/capture_loss.hpp"
 #include "video/capture_mode.hpp"
 #include "video/channel_choice.hpp"
 #include "video/descriptor_clock.hpp"
@@ -165,6 +167,7 @@ struct channel_t {
     // encoder's session: a stream that takes the open channel over goes on with them.
     std::optional<prospero::hevc::Layout> layout;
     prospero::LossRecovery recovery;
+    prospero::CaptureLossTracker capture_losses;
     struct {
         int went_on = 0, keyframes = 0, held = 0;
     } losses;  // since the last log line
@@ -330,6 +333,12 @@ std::vector<running_capture_t> running_captures() {
         result.push_back(std::move(capture));
     }
     return result;
+}
+
+bool capture_unstable() {
+    std::lock_guard lock(captures.mutex);
+    const auto now = std::chrono::steady_clock::now();
+    return std::ranges::any_of(captures.channels, [now](const channel_t &ch) { return ch.capture_losses.unstable(now); });
 }
 
 int probe_encoders() {
@@ -979,8 +988,18 @@ void capture(safe::mail_t mail, config_t config, stream::session_t *channel_data
             if (status != prospero::CaptureStatus::frame) {
                 // Starting or closing a game takes the capture resource away for a moment; reopen instead of ending the
                 // stream (recover, above). The reopened capture sends an IDR first (opened()).
+                const auto since = std::chrono::steady_clock::now();
+                bool warn;
+                {
+                    std::lock_guard lock(captures.mutex);
+                    warn = ch.capture_losses.record(status, since);
+                }
+                if (warn)
+                    BOOST_LOG(warning) << "PS5 capture: repeated losses on channel "sv << slot
+                                       << ". If this happens with the TV in standby, try turning it on, disabling HDMI-CEC "
+                                          "on the TV, or setting the PS5's video output to 1080p."sv;
                 BOOST_LOG(warning) << "PS5 capture lost ("sv << static_cast<int>(status) << "), reopening"sv;
-                if (!recover(std::chrono::steady_clock::now(), false)) break;
+                if (!recover(since, false)) break;
                 descriptor_clock.reset();
                 counter = 0;
                 continue;

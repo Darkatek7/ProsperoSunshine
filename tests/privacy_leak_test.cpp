@@ -111,6 +111,7 @@ std::vector<Sample> samples() {
     // ---- Games ----------------------------------------------------------------------------------------------------------------------
     out.push_back({"process_ps5.cpp: Session app (info): the report hides the game, the log keeps it", cat({"Session app [", game, "] marked running"}), {game}, {}, {}, {"marked running"}});
     out.push_back({"process_ps5.cpp: Started / Not starting a title (info)", cat({"Not starting ", title_id, ": CUSA12345 is in front and closing it could lose progress"}), {title_id, "CUSA12345"}, {}, {}, {"Not starting", "is in front"}});
+    out.push_back({"input_ps5.cpp: the button swaps for the title on the screen (info, docs/controller-remap.md)", cat({"PS5 input: button swaps cross=circle l1=r1 (", title_id, ")"}), {title_id}, {}, {}, {"button swaps cross=circle l1=r1"}});
     out.push_back({"the settings app and the system's own titles stay in the report", "Starting PPSA47989 and NPXS40000", {}, {}, {}, {"PPSA47989", "NPXS40000"}});
     // ---- Other shapes ---------------------------------------------------------------------------------------------------------------
     out.push_back({"a MAC address (the console's own is in the serverinfo for paired devices, not in a log; masked wherever it shows up)", cat({"interface mac ", mac}), {mac}, {mac}, {}, {"interface mac"}});

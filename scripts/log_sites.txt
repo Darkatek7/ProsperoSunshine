@@ -61,6 +61,7 @@ src/web/web_server.cpp|BOOST_LOG(error) << "Web page could not start: "sv << e.w
 src/web/web_server.cpp|BOOST_LOG(error) << "Web page failed on port "sv << port << ": "sv << e.what();
 src/web/web_server.cpp|BOOST_LOG(error) << "Web page: restart failed: "sv << problem;
 src/web/web_server.cpp|BOOST_LOG(warning) << "Web page: remembered sign-ins not stored: "sv << problem;
+src/sunshine/input_ps5.cpp|BOOST_LOG(info) << "PS5 input: button swaps "sv << swaps->describe() << " ("sv << (remap_title.empty() ? "the system's screen"sv : std::string_view(remap_title)) << ')';
 
 # A fault in a call into the haptic channel: the signal, the instruction and the memory address it touched, numbers of the host's own process, not anyone's network address ('a fault in the haptic channel').
 src/sunshine/input_ps5.cpp|BOOST_LOG(warning) << "PS5 haptics: "sv << call << " faulted, signal "sv << fault.signal << " at "sv << util::hex(fault.instruction).to_string_view() << ", address "sv << util::hex(fault.address).to_string_view() << "; the channel stays closed until "sv << haptic_blocked().string() << " is deleted"sv;

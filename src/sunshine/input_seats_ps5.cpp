@@ -824,6 +824,7 @@ void close_welcome(input_raw_t &input) {
         if (input.pads[nr]) {
             input.motion[nr] = {};
             ps_pad_neutral(input.pads[nr]);
+            prospero::pad_test::board().neutral(nr);
         }
         input.welcome_pressed = -1;
     }
@@ -889,7 +890,8 @@ void close_welcome(input_raw_t &input) {
             case prospero::WelcomeStep::done: welcome.done = true; continue;
             case prospero::WelcomeStep::press: {
                 const ps_pad_state down{PS_PAD_CROSS, 128, 128, 128, 128, 0, 0};
-                ps_pad_send(input.pads[nr], &down);
+                if (ps_pad_send(input.pads[nr], &down) == 0)
+                    prospero::pad_test::board().record(nr, down.buttons, down.lx, down.ly, down.rx, down.ry, down.l2, down.r2);
                 input.welcome_pressed = nr;
                 input.welcome_release = now + 200ms;
                 welcome.done = true;

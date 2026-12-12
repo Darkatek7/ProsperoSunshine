@@ -172,7 +172,9 @@ std::string_view pass_word(prospero::PassNotice notice) {
 void neutral(input_raw_t &input, int nr, std::string_view when) {
     input.motion[nr] = {};
     ps_pad *pad = input.pads[nr];
-    if (const int rc = pad ? ps_pad_neutral(pad) : 0; rc != 0)
+    const int rc = pad ? ps_pad_neutral(pad) : 0;
+    if (pad && rc == 0) prospero::pad_test::board().neutral(nr);
+    if (rc != 0)
         BOOST_LOG(warning) << "PS5 virtual pad "sv << nr << ": its neutral state didn't go "sv << when << " ("sv << rc
                            << "); what was held stays down until its driver's next state"sv;
 }
@@ -306,8 +308,10 @@ void drive(input_raw_t &input, int g, const gamepad_state_t &state, bool real) {
         BOOST_LOG(info) << "PS5 virtual pad "sv << g << ": PS or Create ignored, it plays another player's controller"sv;
     input.ps_held[g] = pressed & ~passed;
     const auto mapped = prospero::map_gamepad(passed, state.lt, state.rt, state.lsX, state.lsY, state.rsX, state.rsY);
-    const ps_pad_state out{mapped.buttons, mapped.lx, mapped.ly, mapped.rx, mapped.ry, mapped.l2, mapped.r2};
-    ps_pad_send(pad, &out);
+    ps_pad_state out{mapped.buttons, mapped.lx, mapped.ly, mapped.rx, mapped.ry, mapped.l2, mapped.r2};
+    prospero::apply_swaps(input.button_swaps, out);  // the title's button swaps, as on the holder's own input
+    if (ps_pad_send(pad, &out) == 0)
+        prospero::pad_test::board().record(h, out.buttons, out.lx, out.ly, out.rx, out.ry, out.l2, out.r2);
 }
 
 }  // namespace

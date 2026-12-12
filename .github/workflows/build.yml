@@ -24,6 +24,11 @@ jobs:
         # The repo is public; this catches a LAN address, home folder or e-mail address before the long build.
         run: bash scripts/check_private.sh
 
+      - name: Web dashboard (headless Chrome)
+        run: |
+          node --test tests/web_i18n_test.mjs
+          python3 tests/web_dashboard_test.py
+
       - name: Shell scripts (shellcheck)
         # Warnings and errors only; the image is pinned by digest like the actions.
         run: |

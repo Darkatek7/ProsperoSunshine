@@ -1,11 +1,46 @@
 # Arbeitsstand
 
-Stand: 30. November 2026, Release 0.7.0 (die Pads eines Geräts gehen mit seiner letzten Sitzung, Reiter „Players“ und „Release controller“ auf der Webseite, ein Stream, der ein Spiel startet, versucht die Aufnahme erneut; aus 0.6.10: Tastaturprofile je Spiel auf der Webseite, Stopp und Accept der Server wechseln sich ab, die App erreicht ihre Dateien auch über den Host). Hier steht nur, was live geprüft ist, mit dem Messweg. Was ausgeliefert ist:
+Stand: 12. Dezember 2026. Release-Kandidat 0.9.0. Die folgenden Messungen an lokalen 0.9.0-Builds
+gelten jeweils nur für die genannte Kombination. Ausgelieferte Änderungen stehen in
 `CHANGELOG.md`. Plan und Reihenfolge: `ROADMAP.md`. Architektur: `docs/adr/001-sunshine-port.md`.
 
 Die älteren Einträge (bis 4. November 2026) und die ersten Nachweise nach Roadmap stehen unverändert und mit denselben
 Überschriften in [`docs/status-archive.md`](docs/status-archive.md). Verweise auf `STATUS.md` mit einer Überschrift, die
 hier fehlt (etwa in Code-Kommentaren), meinen diese Datei. „Archiv“ unten heißt ebenfalls diese Datei.
+
+## 0.9.0 vor Veröffentlichung, Controller-Test auf 13.00
+
+12. Dezember 2026, HDMI abgesteckt, Linux-Testclient im Host-Netz, PS5-Startbildschirm. Der installierte Host
+0.8.2 lieferte in 15 s 893 H.264-Bilder ohne Lücke. Für den Controller-Test lief ein lokaler 0.9.0-Host aus dem
+Speicher mit separaten Dateinamen für den Testzugang der Webseite. Ohne Login gab `/api/padtest` HTTP 401.
+Nach Anmeldung war die Liste leer, `capture_unstable` war falsch. Der Testclient hielt L2 und danach R2 je 1,7 s.
+Bei Abfragen im Abstand von etwa 150 ms kamen (L2, R2, Tastenmaske) als (255, 0, 0x100), (0, 255, 0x200)
+und (0, 0, 0) an. Zwei Sekunden nach Ende war die Liste leer. H.264, 16 s, 953 Bilder ohne Lücke, FFmpeg
+dekodierte fehlerfrei. Der installierte Host 0.8.2 lief danach wieder. Wie Astro Bot diese Eingaben auswertet,
+bleibt offen.
+
+Im zweiten Lauf startete der Testclient Mario 64 aus der Moonlight-Liste. Für diesen Titel stand
+`l2=r2` in einer temporären Konfiguration. Der Client hielt nur L2 für 1,7 s. Die Web-API meldete
+(0, 255, 0x200) und neutral, keine L2-Eingabe. H.264, 20 s, 1149 Bilder, keine Lücke, fehlerfreie Dekodierung.
+Nach dem Abbruch über Moonlight meldete der Host den Systembildschirm und keine Pads. Testdateien entfernt,
+installierten Host wieder gestartet.
+
+## 0.9.0 vor Veröffentlichung, lokale Pakete auf 13.00
+
+12. Dezember 2026, HDMI abgesteckt. Lokale Hosts aus dem Speicher, Stand 880ede3 mit lokalen Änderungen.
+Je 30 s 1080p60 auf dem Systembildschirm, Linux-Testclient im Host-Netz, ohne Eingabeskript.
+Die Host-Dateien in App-ZIP und tar.gz stimmen je Variante bytegenau mit den getesteten Dateien überein.
+
+| Build | Codec | Bilder | Fehlende Bildnummern | Audiopakete | FFmpeg mit -xerror |
+| --- | --- | ---: | ---: | ---: | --- |
+| normal | H.264 | 1794 | 0 | 5805 | OK |
+| normal | HEVC | 1793 | 0 | 5805 | OK |
+| Debug | H.264 | 1794 | 0 | 5800 | OK |
+| Debug | HEVC | 1792 | 0 | 5805 | OK |
+
+Der Debug-Host lieferte alle sechs Webdateien unverändert aus. Ohne Login antworteten
+`/api/overview`, `/api/status` und `/api/padtest` mit HTTP 401. Danach lief wieder der installierte Host 0.8.2.
+Keine Installation der neuen App, kein Ruhemodus und kein HDMI-Standby-Test in dieser Runde.
 
 ## Kurzfassung
 

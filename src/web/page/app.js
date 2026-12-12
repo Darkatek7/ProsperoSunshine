@@ -78,6 +78,7 @@ function failed(error) {
 
 // Login.
 function showLogin() {
+  stopTester();
   stopPolling();
   $('app').hidden = true;
   $('login').hidden = false;
@@ -116,6 +117,7 @@ $('logout').addEventListener('click', async () => {
 
 // Tabs.
 function selectTab(name) {
+  if (name !== 'overview') stopTester();
   currentTab = name;
   for (const button of document.querySelectorAll('.tabs button')) {
     const selected = button.dataset.tab === name;
@@ -177,6 +179,7 @@ async function refreshNow() {
   try {
     const data = await api('/api/overview');
     renderHost(data.host, data.status);
+    updateMonitor(data);
     showPending(data.host.settings_pending);
     renderStatus(data.host, data.status, data.upnp);
     renderPairings(data.pairings);
@@ -199,6 +202,7 @@ async function refreshNow() {
     }
     renderPlayers(data);
   } catch (e) {
+    monitorOffline();
     failed(e);
   }
 }

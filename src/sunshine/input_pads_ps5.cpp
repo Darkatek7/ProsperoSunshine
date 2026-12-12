@@ -213,6 +213,7 @@ void forget_pad_state(input_raw_t &input, int nr) {
     input.ps_held[nr] = false;
     input.combo[nr] = {};
     input.held_back[nr] = false;
+    prospero::pad_test::board().clear(nr);  // the web page's controller tester
     input.menu_checked[nr] = {};
     input.last_state[nr] = {};
     input.keyboard_ps[nr] = input.keyboard_ps_up[nr] = false;
@@ -317,6 +318,7 @@ static void hold_back(input_raw_t &input, int nr, const gamepad_state_t &state) 
         input.touch[nr].clear();
         input.motion[nr] = {};
         ps_pad_neutral(input.pads[nr]);
+        prospero::pad_test::board().neutral(nr);
         BOOST_LOG(info) << "PS5 virtual pad "sv << nr << ": no game in front, and its profile doesn't reach the console's menus: its input waits"sv;
     }
     if (!prospero::wakes_pad(state.buttonFlags, state.lt, state.rt, state.lsX, state.lsY, state.rsX, state.rsY)) return;
@@ -363,8 +365,10 @@ void apply_gamepad(input_raw_t *input, int nr, const gamepad_state_t &client_sta
     const auto access = pad_menu_access(*input, nr);
     const auto send = [&](uint32_t flags) {
         const auto mapped = prospero::map_gamepad(flags, state.lt, state.rt, state.lsX, state.lsY, state.rsX, state.rsY);
-        const ps_pad_state out{mapped.buttons, mapped.lx, mapped.ly, mapped.rx, mapped.ry, mapped.l2, mapped.r2};
-        ps_pad_send(pad, &out);
+        ps_pad_state out{mapped.buttons, mapped.lx, mapped.ly, mapped.rx, mapped.ry, mapped.l2, mapped.r2};
+        prospero::apply_swaps(input->button_swaps, out);  // the title's button swaps, last: PS and Create never swap
+        if (ps_pad_send(pad, &out) == 0)
+            prospero::pad_test::board().record(nr, out.buttons, out.lx, out.ly, out.rx, out.ry, out.l2, out.r2);
     };
     // Sunshine turns a held Select into PS (back_button_timeout), but Select is Create here and pressing it
     // first would open the Create menu. So Create only goes out, as a tap, when Select comes up early. The

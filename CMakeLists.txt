@@ -167,6 +167,8 @@ if(EXISTS "${PROSPERO_DEPS}/include/boost" AND EXISTS "${PROSPERO_DEPS}/lib/liba
     # icon (the app's icon0.png at 96 px) rarely does, and a browser may keep it for an hour, as it does a profile's picture.
     set(WEB_PAGE_FILES
         index.html text/html no-store
+        i18n.js text/javascript no-store
+        dashboard.js text/javascript no-store
         app.js text/javascript no-store
         style.css text/css no-store
         icon.png image/png "private, max-age=3600")
@@ -244,8 +246,8 @@ extern const std::size_t prospero_web_asset_count = sizeof prospero_web_assets /
         set(PROSPERO_COMMIT "unknown")
     endif()
     target_compile_definitions(prospero_sunshine PRIVATE
-        PROJECT_NAME="ProsperoSunshine" PROJECT_VERSION="0.8.2${PROSPERO_FLAVOR_SUFFIX}" PROJECT_VERSION_MAJOR="0"
-        PROJECT_VERSION_MINOR="8" PROJECT_VERSION_PATCH="2" PROJECT_VERSION_COMMIT="${PROSPERO_COMMIT}"
+        PROJECT_NAME="ProsperoSunshine" PROJECT_VERSION="0.9.0${PROSPERO_FLAVOR_SUFFIX}" PROJECT_VERSION_MAJOR="0"
+        PROJECT_VERSION_MINOR="9" PROJECT_VERSION_PATCH="0" PROJECT_VERSION_COMMIT="${PROSPERO_COMMIT}"
         PROJECT_FQDN="dev.prosperosunshine" SUNSHINE_ASSETS_DIR="/data/prosperosunshine/assets"
         SUNSHINE_PUBLISHER_NAME="ProsperoSunshine" SUNSHINE_PUBLISHER_WEBSITE=""
         SUNSHINE_PUBLISHER_ISSUE_URL="" SUNSHINE_TRAY=0 BOOST_ALL_NO_LIB)

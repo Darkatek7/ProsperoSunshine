@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (2026-12-12)
+
+### Added
+
+- **Live overview.** The web page shows each stream's mode, outgoing bitrate, round trip and recent link readings.
+  A new host shows how to pair its first device. The diagnostic report is one click away.
+- **Test controller** shows the last input sent to each virtual pad, including stick positions, digital buttons
+  and both trigger values. Hold a trigger to see its peak. Samples are kept in memory and the game still receives input.
+- **Button swaps per game** (issue 74). Put the title ID and pairs such as `cross=circle` in
+  `button_remap.txt`. [Format and limits](docs/controller-remap.md).
+- **German and Simplified Chinese on the web page** (issue 76). The browser chooses by default. Change the
+  language in the header. Untranslated text stays in English.
+- **Repeated capture loss warning** (issues 73 and 81). Three losses on one channel within ten seconds
+  trigger a hint in the log and overview. Try the suggested HDMI checks if this occurs with the TV in standby.
 
 ### Changed
 

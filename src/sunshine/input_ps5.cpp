@@ -153,10 +153,68 @@ static void load_pad_settings(input_raw_t &input, bool first) {
                         << now.haptic_strength << '%';
 }
 
+// button_remap.txt (input/button_remap.hpp, docs/controller-remap.md), poll_pad_output's: looked at every 2 s at most, by
+// its write time and size as settings_watch_t does, and read again only when either changed; never per input. Gone, it
+// swaps nothing.
+class button_remap_file_t {
+public:
+    // Whether the table changed since the last call.
+    bool refresh() {
+        const auto now = std::chrono::steady_clock::now();
+        if (looked_ && now - checked_ < 2s) return false;
+        checked_ = now;
+        const bool first = !std::exchange(looked_, true);
+        const auto seen = stamp();
+        if (!first && seen == seen_) return false;
+        seen_ = seen;
+        if (!seen) {
+            if (!table_.titles.empty()) BOOST_LOG(info) << "PS5 input: button_remap.txt gone, no title swaps buttons"sv;
+            table_ = {};
+            return !first;
+        }
+        table_ = read();
+        // A broken file must not flood the log on the pad output thread.
+        for (size_t i = 0; i < std::min<size_t>(8, table_.notes.size()); ++i)
+            BOOST_LOG(warning) << "PS5 input: button_remap.txt "sv << table_.notes[i].substr(0, 192);
+        BOOST_LOG(info) << "PS5 input: button_remap.txt read, button swaps for "sv << table_.titles.size() << " title(s)"sv;
+        return true;
+    }
+    const prospero::RemapTable &table() const { return table_; }
+
+private:
+    using stamp_t = std::pair<std::filesystem::file_time_type, std::uintmax_t>;
+    static std::filesystem::path path() { return appdata() / "button_remap.txt"; }
+    static std::optional<stamp_t> stamp() {
+        std::error_code ec;
+        const auto written = std::filesystem::last_write_time(path(), ec);
+        if (ec) return std::nullopt;
+        const auto size = std::filesystem::file_size(path(), ec);
+        if (ec) return std::nullopt;
+        return stamp_t{written, size};
+    }
+    static prospero::RemapTable read() {
+        std::ifstream file(path(), std::ios::binary);
+        std::string text(prospero::remap_file_max + 1, '\0');
+        file.read(text.data(), static_cast<std::streamsize>(text.size()));
+        text.resize(static_cast<std::size_t>(std::max<std::streamsize>(file.gcount(), 0)));
+        const bool cut = text.size() > prospero::remap_file_max;
+        if (cut) {
+            prospero::RemapTable table;
+            table.notes.emplace_back("is longer than 64 KiB, no swaps applied");
+            return table;
+        }
+        return prospero::parse_remap(text);
+    }
+    std::optional<stamp_t> seen_;
+    bool looked_ = false;
+    std::chrono::steady_clock::time_point checked_{};
+    prospero::RemapTable table_;
+};
+
 // Reads what the system wants from each pad at the cadence of Remote Play's own reader and passes on
 // changes of the motors, the light bar and the trigger effects. Only titles using the classic two-motor rumble set the motors;
 // see docs/re/pad-output.md. Every half second, while pads are open or a slot only watches, it also looks whether a game
-// is in front.
+// is in front, and which title has the screen for its button swaps (button_remap.txt).
 // How often the host checks that the console left its seated devices in their profiles (keep_owners).
 constexpr auto owner_check = 100ms;
 
@@ -165,9 +223,27 @@ static void poll_pad_output(std::stop_token stop, input_raw_t *input) {
     auto next_owner_check = std::chrono::steady_clock::now();
     auto next_stream_check = next_owner_check;
     bool any_pad = false;
+    button_remap_file_t remap_file;
+    std::string remap_title;   // the title the swaps were last chosen for, empty for the system's screens
+    bool remap_due = true;     // the file changed (or nothing was chosen yet): choose again at the next look
     for (unsigned tick = 0; !stop.stop_requested(); ++tick) {
         std::optional<bool> front;
-        if (any_pad && tick % 50 == 0) front = game_in_front();
+        // The swaps for the title on the screen, chosen here and not per input. While the console can't say who has the
+        // screen (-1), the last ones stay.
+        std::optional<prospero::ButtonSwaps> swaps;
+        if (any_pad && tick % 50 == 0) {
+            front = game_in_front();
+            if (remap_file.refresh()) remap_due = true;
+            char title[16];
+            if (const int shown = ps_title_on_screen(title); shown >= 0) {
+                std::string now_title = shown > 0 ? std::string(title) : std::string();
+                if (remap_due || now_title != remap_title) {
+                    remap_due = false;
+                    remap_title = std::move(now_title);
+                    swaps = remap_file.table().of(remap_title);
+                }
+            }
+        }
         const auto rumble = input->haptics.tick();
         const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
         if (input->settings_watch.changed()) load_pad_settings(*input, false);
@@ -187,10 +263,19 @@ static void poll_pad_output(std::stop_token stop, input_raw_t *input) {
                 input->streaming_known = true;
             }
             if (front) input->game_in_front = *front;
+            if (swaps && !(*swaps == input->button_swaps)) {
+                input->button_swaps = *swaps;
+                BOOST_LOG(info) << "PS5 input: button swaps "sv << swaps->describe() << " ("sv
+                                << (remap_title.empty() ? "the system's screen"sv : std::string_view(remap_title)) << ')';
+            }
             // A slot that only watches counts too: its device may ask for the controller of one at the console, which needs
             // to know whether a game is in front (pass_ask) while the host has no pad on the console at all.
             any_pad = std::any_of(input->pads.begin(), input->pads.end(), [](const ps_pad *pad) { return pad != nullptr; }) ||
                       std::any_of(input->spectating.begin(), input->spectating.end(), [](bool watches) { return watches; });
+            if (!any_pad && !input->button_swaps.empty()) {
+                input->button_swaps = {};
+                remap_due = true;
+            }
             check_seat_switches(*input);
             pass_tick(*input);
             release_keyboard_ps(*input);
@@ -502,6 +587,7 @@ void freeInput(input_raw_t *input) {
         ps_pad_close(pad);
         pad = nullptr;
     }
+    prospero::pad_test::board().clear_all();
     // The profiles it signed in go with it, also those still in their grace (prospero::sign_out decides; no pad is left).
     // If the console doesn't say which one is in front, they all stay: signing out the one someone plays as is worse than
     // leaving one signed in.

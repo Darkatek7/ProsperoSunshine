@@ -5,6 +5,7 @@
 
 #include "control/device_profiles.hpp"
 #include "control/menu_access.hpp"
+#include "input/button_remap.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/haptic_pcm.hpp"
 #include "input/keyboard_map.hpp"
@@ -12,6 +13,7 @@
 #include "input/pad_release.hpp"
 #include "input/pad_roles.hpp"
 #include "input/pad_settings.hpp"
+#include "input/pad_test.hpp"
 #include "input/pad_touch.hpp"
 #include "input/pass_control.hpp"
 #include "input/profile_rules.hpp"
@@ -95,6 +97,8 @@ private:
     stamp_t seen_ = stamp().value_or(stamp_t{});
     std::chrono::steady_clock::time_point checked_ = std::chrono::steady_clock::now();
 };
+
+static_assert(MAX_GAMEPADS <= prospero::pad_test::slots, "the controller tester keeps a slot per gamepad");
 
 struct input_raw_t {
     std::mutex mutex;
@@ -217,6 +221,9 @@ struct input_raw_t {
     // The devices told how to press PS from the keyboard (hint_ps_keys), once while streams go on.
     std::set<std::string> ps_hint_told;
     bool game_in_front = true;  // refreshed every half second by poll_pad_output
+    // The swaps button_remap.txt names for the title on the screen (input/button_remap.hpp, docs/controller-remap.md), none on
+    // the system's screens: poll_pad_output sets them every half second, apply_gamepad and the passed controller apply them.
+    prospero::ButtonSwaps button_swaps;
     bool ps_all_players = false;  // ps_button_all_players: every pad may press PS and Create, not only the host's
     std::atomic_int knock_percent{100};  // trigger_knock_strength
     prospero::PadSettings pad_settings;  // as last read, by input() and then poll_pad_output only
