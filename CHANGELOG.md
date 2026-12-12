@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.3 (unreleased)
+
+- First-device setup now has a host address shortcut and a direct link to PIN entry.
+- Select a waiting device by name and address. The four-digit PIN stays with that request when the list changes.
+- Localized pairing errors and dates in the language selected on the web page.
+
 ## 0.9.2 (unreleased)
 
 - Per-game trigger calibration, optional resistance suppression and adaptive effects that follow L2/R2 swaps. [Setup](docs/controller-remap.md).

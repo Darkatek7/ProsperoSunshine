@@ -373,3 +373,7 @@ button.inline-link {
 
 #trial label { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: .75rem; margin-block: .5rem; }
 #trial-report { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; }
+
+#setup-actions { margin-top: .75rem; }
+#setup-address { overflow-wrap: anywhere; }
+#pin-target { flex: 1 1 100%; max-width: 100%; }

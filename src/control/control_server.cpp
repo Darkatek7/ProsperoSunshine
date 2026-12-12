@@ -271,6 +271,10 @@ std::string ControlServer::handle_locked(const std::string &line, Caller caller)
             id = args[0];
             pin = args[1];
             name = args.size() > 2 ? name_from(2) : "moonlight";
+            if (caller == Caller::web && args.size() == 2) {
+                for (const auto &request : pending)
+                    if (request.id == id && !request.name.empty()) name = request.name;
+            }
         } else {
             return "ERR usage: PIN <pin> [name] | PIN <id> <pin> [name]";
         }

@@ -81,6 +81,7 @@ function showLogin() {
   $('trial').close();
   stopTester();
   stopPolling();
+  resetPairing();
   $('app').hidden = true;
   $('login').hidden = false;
   $('login-user').focus();
@@ -204,6 +205,7 @@ async function refreshNow() {
     renderPlayers(data);
   } catch (e) {
     monitorOffline();
+    resetPairing();
     failed(e);
   }
 }
@@ -303,9 +305,47 @@ function renderStatus(host, status, upnp) {
 
 // A device that starts waiting for a PIN is said once, wherever the visitor is on the page.
 const announcedPairings = new Set();
+let pairingId = '', pairingOptions = '', pairingBusy = false;
+function selectPairing(id) {
+  if (pairingId !== id) {
+    $('pin').value = '';
+    $('pin-name').value = '';
+    pairingId = id;
+  }
+  $('pair-submit').disabled = pairingBusy || !id;
+}
+function resetPairing() {
+  pairingOptions = '';
+  $('pin-target').replaceChildren();
+  $('pin-target').disabled = $('pin-target').hidden = true;
+  $('pin-form').reset();
+  selectPairing('');
+}
+$('pin-target').addEventListener('change', event => selectPairing(event.target.value));
+$('setup-pair').addEventListener('click', () => {
+  const target = !$('pin-target').hidden && !pairingId ? $('pin-target') : $('pin');
+  target.focus();
+  $('pairing-card').scrollIntoView({block: 'center'});
+});
+$('setup-copy').addEventListener('click', () => {
+  const address = $('setup-address').textContent;
+  copyText(address).then(() => notice(`Copied ${address}`),
+    () => notice('Copying failed: select the address and copy it by hand', true));
+});
 
 function renderPairings(pairings) {
-  const list = $('pairings');
+  const list = $('pairings'), target = $('pin-target');
+  const signature = JSON.stringify(pairings);
+  if (pairingOptions !== signature) {
+    pairingOptions = signature;
+    const active = pairings.find(p => p.id === pairingId);
+    const id = active?.id || (pairings.length === 1 ? pairings[0].id : '');
+    target.hidden = target.disabled = pairings.length < 2;
+    target.replaceChildren(el('option', {value: '', text: 'Choose a device'}),
+      ...pairings.map(p => el('option', {value: p.id, text: [p.name || 'Moonlight', p.address].filter(Boolean).join(' · ')})));
+    target.value = id;
+    selectPairing(id);
+  }
   for (const p of pairings) {
     if (!announcedPairings.has(p.id)) {
       announcedPairings.add(p.id);
@@ -322,12 +362,7 @@ function renderPairings(pairings) {
       el('div', { class: 'sub', text: p.address || '' })),
     el('span', { class: 'badge', text: 'waiting for PIN' }),
     el('button', { class: 'danger', text: 'Deny', 'aria-label': `Deny: ${p.name || 'Moonlight'}`, onclick: () => denyPairing(p) }))));
-  // With several waiting, the PIN goes to the one picked here.
-  if (pairings.length > 1) {
-    $('pin-form').dataset.ids = JSON.stringify(pairings.map((p) => p.id));
-  } else {
-    delete $('pin-form').dataset.ids;
-  }
+
 }
 
 // Streams whose numbers are open, and which had a health line at the last poll, kept while the list refreshes.
@@ -437,8 +472,8 @@ function endedAt(unix) {
   if (!(seconds > 1e9)) return ['End time unknown'];
   const at = new Date(seconds * 1000), now = new Date();
   const sameDay = at.toDateString() === now.toDateString();
-  const text = sameDay ? `today ${at.toLocaleTimeString([], { timeStyle: 'short' })}`
-    : at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  const text = sameDay ? `today ${at.toLocaleTimeString(document.documentElement.lang, { timeStyle: 'short' })}`
+    : at.toLocaleString(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'short' });
   return ['Ended ', el('time', { datetime: at.toISOString(), text })];
 }
 
@@ -492,7 +527,7 @@ let historyHost;
 function renderHistory(history, host = historyHost) {
   historyHost = host;
   lastHistory = history;
-  const drawn = JSON.stringify([history, host?.version, host?.firmware, historyAll, lastDevices.map((d) => d.uuid), new Date().toDateString()]);
+  const drawn = JSON.stringify([document.documentElement.lang, history, host?.version, host?.firmware, historyAll, lastDevices.map((d) => d.uuid), new Date().toDateString()]);
   if (drawn === historyDrawn) return;
   historyDrawn = drawn;
   const list = $('history'), more = $('history-more');
@@ -1038,7 +1073,7 @@ function watchingCard(data, watchers) {
           icon('eye'),
           el('span', { class: 'title', text: s.name || s.address }),
           el('span', { class: 'nums', text: modeText(s.mode) || 'size unknown' }),
-          el('span', { class: 'sub nums', text: [where, `since ${since.toLocaleTimeString([], { timeStyle: 'short' })} (${durationCoarse(s.secs)})`].filter(Boolean).join(' · ') }));
+          el('span', { class: 'sub nums', text: [where, `since ${since.toLocaleTimeString(document.documentElement.lang, { timeStyle: 'short' })} (${durationCoarse(s.secs)})`].filter(Boolean).join(' · ') }));
       }))
       : el('p', { class: 'muted', text: 'Nobody is only watching.' }));
 }
@@ -1686,26 +1721,32 @@ async function unpair(device) {
 
 $('pin-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const body = { pin: $('pin').value.trim(), name: $('pin-name').value.trim() };
-  const ids = $('pin-form').dataset.ids ? JSON.parse($('pin-form').dataset.ids) : null;
-  if (ids) {
-    const index = Number(prompt(`${ids.length} devices are waiting. Which one (1 to ${ids.length}, in the list's order)?`, '1'));
-    if (!(index >= 1 && index <= ids.length)) return;
-    body.id = ids[index - 1];
-  }
+  if (pairingBusy || !pairingId) return;
+  const body = { id: pairingId, pin: $('pin').value.trim(), name: $('pin-name').value.trim() };
+  pairingBusy = true;
+  $('pair-submit').disabled = true;
   // The new device is the one that wasn't paired before: its profiles are asked for right away.
   const before = new Set(lastDevices.map((d) => d.uuid));
   try {
     await api('/api/pin', body);
-    $('pin').value = '';
-    $('pin-name').value = '';
+    if (body.id === pairingId) resetPairing();
     notice('Paired.');
     const data = await api('/api/overview');
     lastDevices = data.devices;
     refreshAfterChange();
     const added = data.devices.filter((d) => !before.has(d.uuid));
     if (added.length === 1) editProfiles(added[0], true);
-  } catch (e) { failed(e); }
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 401) return;
+    if (body.id === pairingId) $('pin').value = '';
+    if (e instanceof HttpError && e.message === 'pairing failed')
+      notice('Pairing failed. Request a new PIN in Moonlight and check the selected device.', true);
+    else failed(e);
+    refreshAfterChange();
+  } finally {
+    pairingBusy = false;
+    selectPairing(pairingId);
+  }
 });
 
 // Settings. The host sends the groups in the app's order with its captions, and each option names its group; nothing of that

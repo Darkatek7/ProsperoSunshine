@@ -910,7 +910,9 @@ void routes(Server &server, State &state, ControlServer &control, const std::sha
     });
     post("^/api/pin$", [&control](const Response &response, const json &body) {
         const std::string id = text_field(body, "id"), pin = text_field(body, "pin"), name = text_field(body, "name");
-        if (!word(pin, 8) || (!id.empty() && !word(id, 64)) || (!name.empty() && !name_ok(name)))
+        if (pin.size() != 4 || pin.find_first_not_of("0123456789") != std::string::npos ||
+            (!id.empty() && (id.size() != 32 || id.find_first_not_of("0123456789abcdef") != std::string::npos)) ||
+            (!name.empty() && !name_ok(name)))
             return send_error(response, SimpleWeb::StatusCode::client_error_bad_request, "check the PIN and the name");
         std::string line = "PIN " + (id.empty() ? pin : id + " " + pin);
         if (!name.empty()) line += " " + name;

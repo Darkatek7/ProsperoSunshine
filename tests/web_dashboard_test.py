@@ -15,7 +15,9 @@ fixture = """
 const overview = {host:{name:'Test',version:'0.9.0',firmware:'13.00',port:47989},status:{},streams:[],devices:[],pairings:[]};
 const fetchBlob = window.fetch.bind(window);
 let samples = 0, pull = 255;
-window.fetch = async path => {
+let pinBody;
+window.fetch = async (path, opts) => {
+  if (path === '/api/pin') pinBody = JSON.parse(opts.body);
   const pad = {nr:0,lt:pull,rt:0,lx:128,ly:128,rx:123,ry:45,buttons:256,age_ms:18};
   if (path === '/api/padtest') samples++;
   const result = path === '/api/overview' ? overview : path === '/api/padtest' ? {pads:[pad]} : {};
@@ -32,6 +34,34 @@ window.addEventListener('load', async () => {
     }
     check(!$('app').hidden && !$('monitor-title').textContent.includes('…'), 'overview');
     check(!samples && $('stream-card').hidden, 'idle');
+    check(!$('setup-actions').hidden && $('pair-submit').disabled, 'first device setup');
+    $('setup-pair').click();
+    check(document.activeElement === $('pin'), 'pairing focus');
+    const first = {id:'a'.repeat(32), name:'<b>Tablet</b>'}, second = {id:'b'.repeat(32), name:'Close'};
+    overview.pairings = [first, second];
+    await refresh();
+    const target = $('pin-target');
+    check(!target.hidden && !target.value && !target.querySelector('b'), 'choose a request');
+    target.value = second.id;
+    target.dispatchEvent(new Event('change'));
+    $('pin').value = '12345';
+    check(!$('pin').checkValidity(), 'reject long PIN');
+    $('pin').value = '0123';
+    overview.pairings.reverse();
+    await refresh();
+    check(target.value === second.id && $('pin').value === '0123', 'request follows ID');
+    $('pin-form').requestSubmit();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    check(pinBody.id === second.id && pinBody.pin === '0123', 'correct pairing target');
+    overview.pairings = [first];
+    await refresh();
+    $('pin').value = '1234';
+    overview.pairings = [second];
+    await refresh();
+    check(!$('pin').value && target.value === second.id, 'never reuse PIN for replacement');
+    overview.pairings = [];
+    await refresh();
+    check($('pair-submit').disabled, 'no stale request');
     overview.history = [{name:'PrivateName',uuid:'PrivateID',mode:'1920x1080@60',codec:'HEVC',hdr:'0',
       ended:'12345',secs:'60',capture_losses:'3',peak_rtt_ms:'157',rtt_ms:'9',missing_frames:'0',recoveries:'2'},
       {name:'Older host',mode:'-',secs:'30',codec:'H.264',ended:'12344'}];

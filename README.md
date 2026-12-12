@@ -118,6 +118,10 @@ bundled copy in sync.
 3. Without the app, approve it through the control socket from the same machine, or from the LAN if you enabled it
    (see below): `printf 'PIN 1234\n' | nc <console-ip> 47995`.
 
+On the web page, **Go to pairing** takes you to the four-digit PIN field. **Copy host address** uses
+the hostname you opened in the browser and the streaming port. If several requests are waiting, pick the
+device by name and address. Changing the selected request clears the PIN.
+
 Pairing survives host restarts. To rename a device or take its access away, select **Paired devices** on the app's home page. The
 list also shows the mode each device last asked for. Removing a device ends its running stream, and it has to pair again to come back.
 

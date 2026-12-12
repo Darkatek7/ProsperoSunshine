@@ -44,6 +44,13 @@
     ['Diagnostic report', 'Diagnosebericht', '诊断报告'],
     ['Controller test', 'Controller-Test', '控制器测试'],
     ['Status', 'Status', '状态'],
+    ['Go to pairing', 'Zur Kopplung', '前往配对'],
+    ['Copy host address', 'Host-Adresse kopieren', '复制主机地址'],
+    ['Device to pair', 'Zu koppelndes Gerät', '要配对的设备'],
+    ['Choose a device', 'Gerät auswählen', '选择设备'],
+    ['Pairing failed. Request a new PIN in Moonlight and check the selected device.',
+      'Kopplung fehlgeschlagen. Fordere in Moonlight eine neue PIN an und prüfe das ausgewählte Gerät.',
+      '配对失败。请在 Moonlight 中请求新的配对码，并检查所选设备。'],
     ['Pairing', 'Kopplung', '配对'],
     ['Add the console in Moonlight, then enter the PIN Moonlight shows.', 'Füge die Konsole in Moonlight hinzu und gib dann die PIN ein, die Moonlight anzeigt.', '在 Moonlight 中添加此主机，然后输入 Moonlight 显示的 PIN。'],
     ['PIN', 'PIN', 'PIN'],
@@ -668,7 +675,6 @@
   pattern(/^OK: end and unpair\. Cancel: only end the stream\.$/, 'OK: beenden und entkoppeln. Abbrechen: nur den Stream beenden.', '确定：结束并取消配对。取消：仅结束串流。');
   pattern(/^Deny the pairing request from (.+)\?$/, 'Kopplungsanfrage von {1} ablehnen?', '要拒绝来自 {1} 的配对请求吗？');
   pattern(/^Unpair (.+)\? A running stream of it ends, and it has to pair again with a PIN to stream\.$/, '{1} entkoppeln? Ein laufender Stream endet, und zum Streamen muss es sich erneut mit einer PIN koppeln.', '要取消与 {1} 的配对吗？其正在进行的串流将结束，再次串流需用 PIN 重新配对。');
-  pattern(/^(\d+) devices are waiting\. Which one \(1 to (\d+), in the list's order\)\?$/, '{1} Geräte warten. Welches (1 bis {2}, in der Reihenfolge der Liste)?', '有 {1} 台设备在等待。选择哪一台（1 到 {2}，按列表顺序）？');
   pattern(/^Trust (.+)\? It (will play|keeps playing) as any profile on the console, yours included\. Devices shows it as Trusted, the risky setup notice leaves it out, and it sees the apps hidden in Apps\.$/,
     (m) => `${m[1]} vertrauen? Es ${m[2] === 'will play' ? 'wird' : 'kann weiterhin'} als jedes Profil der Konsole spielen, auch als deines. Unter Geräte erscheint es als vertrauenswürdig, der Risikohinweis lässt es aus, und es sieht die unter Apps verborgenen Apps.`,
     (m) => `要信任 ${m[1]} 吗？它${m[2] === 'will play' ? '将可以' : '将继续'}以主机上的任意用户游玩，包括你的。“设备”中会显示为受信任，风险提示不再包含它，它也能看到在“应用”中隐藏的应用。`);
@@ -836,6 +842,7 @@
       if (['log', 'host-name', 'monitor-title', 'pad-readings'].includes(node.id)) return 'none';
       // An option without a value attribute sends its text: translating it would change what is chosen.
       if (tag === 'OPTION' && !node.hasAttribute('value')) return 'none';
+      if (node.id === 'pin-target' && element.getAttribute('value')) return 'none';
       if (node.id === 'language') return element.getAttribute('value') === 'auto' ? 'all' : 'none';
       if (tag === 'STRONG' && parent && parent.classList.contains('live-panel')) return 'none';
       if (has('title') && !within(node, 'settings')) return 'names';

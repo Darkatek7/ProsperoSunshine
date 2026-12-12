@@ -37,6 +37,7 @@ function monitorText(key) {
 }
 
 function monitorOffline() {
+  $('setup-actions').hidden = true;
   $('monitor-state').textContent = monitorText('stale');
   $('monitor-state').classList.add('offline');
   $('monitor-title').textContent = '—';
@@ -47,6 +48,14 @@ function monitorOffline() {
 function updateMonitor(data) {
   const streams = data.streams;
   const setup = !streams.length && !data.devices.length;
+  $('setup-actions').hidden = !setup;
+  if (setup) {
+    // Use the address that reached this page, with the streaming port instead of the HTTPS port.
+    const host = location.hostname;
+    const port = Number(data.host.port);
+    $('setup-address').textContent = host && port > 0 && port !== 47989 ? host + ':' + port : host;
+    $('setup-copy').hidden = !host;
+  }
   $('monitor-state').classList.remove('offline');
   $('monitor-state').textContent = monitorText(streams.length ? 'live' : 'ready');
   $('monitor-title').textContent = setup ? monitorText('pair') : data.foreground?.state === 'title'

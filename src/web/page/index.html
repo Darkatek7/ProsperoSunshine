@@ -84,6 +84,11 @@
           </div>
         </div>
         <div id="monitor-metrics"></div>
+        <div id="setup-actions" class="row" hidden>
+          <button type="button" class="primary" id="setup-pair">Go to pairing</button>
+          <button type="button" id="setup-copy">Copy host address</button>
+          <code id="setup-address"></code>
+        </div>
         <p id="capture-alert" role="alert" hidden></p>
       </section>
       <section class="card" id="tester" hidden aria-labelledby="tester-heading">
@@ -109,9 +114,10 @@
         <p class="muted">Add the console in Moonlight, then enter the PIN Moonlight shows.</p>
         <ul id="pairings" class="list"></ul>
         <form id="pin-form" class="row">
-          <input id="pin" inputmode="numeric" pattern="[0-9]{4,8}" placeholder="PIN" aria-label="PIN" required>
+          <select id="pin-target" aria-label="Device to pair" required hidden disabled></select>
+          <input id="pin" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]{4}" placeholder="PIN" aria-label="PIN" required>
           <input id="pin-name" placeholder="Device name (optional)" aria-label="Device name" maxlength="64">
-          <button type="submit" class="primary">Pair</button>
+          <button type="submit" id="pair-submit" class="primary" disabled>Pair</button>
         </form>
       </div>
       <div class="card">
