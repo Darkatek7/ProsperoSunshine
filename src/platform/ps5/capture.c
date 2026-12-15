@@ -6,6 +6,7 @@
 #include "diag.h"
 #include "encoder_qp.h"
 #include "experimental.h"
+#include "legacy4_record.h"
 #include "ra_resolve.h"
 #include "video/nal_slices.h"
 #include <fcntl.h>
@@ -391,8 +392,27 @@ static ptrdiff_t record_shift(void)
 
 ptrdiff_t ps_capture_record_shift(void) { return record_shift(); }
 
+// Firmware 4.x has another record (legacy4_record.h: 0x230 bytes, the video out mode at 0x218), not a shifted copy of 13.00's.
+// Experimental: written from PBS-Payload's profile of 4.03 and never run on a console. H.264 only.
+static int legacy_record(void) { return ps_legacy4_firmware(kernel_get_fw_version()); }
+
+// Where the output's video mode sits in the record.
+static size_t mode_offset(void) { return legacy_record() ? (size_t)PS_LEGACY4_MODE_OFFSET : (size_t)(0x2a0 + record_shift()); }
+
 void ps_capture_build_config(uint8_t *p, const ps_capture_video_config *c, uint32_t mode, int variant)
 {
+    if (legacy_record()) {
+        const ps_qp qp = ps_qp_for_bitrate(c->average, 0);
+        const ps_legacy4_config l = {
+            .resolution = c->resolution, .timing = c->timing, .resource = (uint32_t)c->resource, .video_out_mode = mode,
+            .average = c->average, .peak = c->peak, .qp_min = qp.idr,
+        };
+        ps_legacy4_build(p, &l);
+        LOG("firmware %#x: record of 4.x (%#x bytes), %u kbit/s, QP min %u, mode %#x (experimental)\n", kernel_get_fw_version(),
+            PS_LEGACY4_RECORD_SIZE, c->average / 1000, l.qp_min, mode);
+        (void)variant;
+        return;
+    }
     static const struct { size_t at; uint64_t size; } headers[] = {
         {0, 0x2e0}, {8, 0x28}, {0x30, 0x58}, {0x38, 0x18},
         {0x50, 0x10}, {0x88, 0x30}, {0xb8, 0xe0}, {0xc0, 0x20},
@@ -486,7 +506,7 @@ static _Atomic int retry_without_slices[PS_CAPTURE_SLOTS];
 
 static int uses_slice_fields(int slot)
 {
-    return record_shift() < 0 && atomic_load(&video_codec[slot]) == 0 && !atomic_load(&slices_refused);
+    return !legacy_record() && record_shift() < 0 && atomic_load(&video_codec[slot]) == 0 && !atomic_load(&slices_refused);
 }
 
 static void configure(int slot, uint8_t *p, uint32_t mode, int variant)
@@ -933,7 +953,7 @@ static int open_slot(int slot, ps_capture **out)
         if (mode(&output) == 0 && output != before) {
             SLOG(slot, "video out mode now %#x\n", output);
             changed = 1;
-            u32(config, 0x2a0 + record_shift(), (uint32_t)output);
+            u32(config, mode_offset(), (uint32_t)output);
         }
         // The output lost its mode after it was read above: a title is coming up, and no open can succeed until its mode
         // is there. That wait gets the time the wait above didn't use, and doesn't count as repeats. Seen on 13.00 with a
@@ -952,7 +972,7 @@ static int open_slot(int slot, ps_capture **out)
             if (output) {
                 SLOG(slot, "video out mode back after %d ms: %#x\n", (had - mode_waits) * (int)MODE_WAIT_STEP_MS, output);
                 changed = 1;
-                u32(config, 0x2a0 + record_shift(), (uint32_t)output);
+                u32(config, mode_offset(), (uint32_t)output);
             }
         }
     }

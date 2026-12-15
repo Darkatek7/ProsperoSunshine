@@ -43,6 +43,14 @@ Der ruhende Zustand ist **nicht** alles null. Remote Play (`0x40790`) und die Le
 `0x5d7`) verwenden Orientierung `0,0,0,1` und Beschleunigung `0,1,0`, im Block also 1,0f auf `0x84` und `0x98`. Der Host
 schickt dort heute Nullen, auch die Null-Quaternion.
 
+**4.03 (Issue 75, 2026-12-06):** Insert ruft dort `0x8010482C` mit einer 16-Byte-Anfrage `{ u32 handle; u32 pad; u64 block* }`
+(`scePadVirtualDeviceInsertData` bei `libScePad` `0x9ad0`, aus der Konsole gelesen). `0x8018482C` mit der 24-Byte-Anfrage von
+13.00 und 10.20 wird dort abgelehnt. Anlegen (`0xC018482A`, op 3) und Entfernen (`0x80104850`) gehen mit denselben Anfragen
+(gemessen), der Block ist gleich aufgebaut (die Felder, die `pad.c` schreibt, gegen den Code geprüft). Die Bibliothek
+verlangt dort `scePadInit` vor ihrem eigenen Anlegen (`0x80920005` sonst); `pad.c` geht wie auf 13.00 direkt an `/dev/hid`.
+`pad.c` probiert beim ersten Insert beide Formen und merkt sich die, die geht. Mit der kurzen Form bewegt sich auf der
+Startseite der Fokus (Sonde) und der Controller spielt über Moonlight.
+
 ## Wertebereiche und Einheiten
 
 | Größe | Bereich | Beleg |
