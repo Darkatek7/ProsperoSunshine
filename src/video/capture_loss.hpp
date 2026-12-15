@@ -9,6 +9,33 @@
 
 namespace prospero {
 
+// ReadVideo can keep returning "try again" while the capture grant stays valid.
+// Count only consecutive empty reads. A network stall with frames still arriving
+// at the host must never restart the capture.
+class CaptureSilence {
+public:
+    using Clock = std::chrono::steady_clock;
+    enum class Action { wait, reopen, give_up };
+
+    Action observe(CaptureStatus status, Clock::time_point now) {
+        if (status != CaptureStatus::timeout) {
+            since_.reset();
+            if (status == CaptureStatus::frame) retries_ = 0;
+            return Action::wait;
+        }
+        if (!since_) since_ = now;
+        if (now - *since_ < std::chrono::seconds(3)) return Action::wait;
+        since_.reset();  // Time spent reopening does not count towards the next attempt.
+        if (retries_ == 3) return Action::give_up;
+        ++retries_;
+        return Action::reopen;
+    }
+
+private:
+    std::optional<Clock::time_point> since_;
+    unsigned retries_ = 0;
+};
+
 // Tracks one physical capture channel. The caller serializes reads and writes.
 class CaptureLossTracker {
 public:

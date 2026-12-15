@@ -20,8 +20,12 @@ struct facts {
     int hevc, large, bitrate, small;  // verified: offered without a switch
 };
 
-// 4.x is not in this table: its record is another one (platform/ps5/legacy4_record.h), pinned by tests/legacy4_record_test.c.
+// 4.x rows (a record of its own, platform/ps5/legacy4_record.h, checked in check_legacy4): total is the record's size, the other
+// record fields don't apply.
 static const struct facts rows[] = {
+    {0x04000042u, "4.00", "guess: PBS-Payload's profile of 4.03; 9.60's record gives 0x81950009 here (issues 40, 75)", 0x230, 0, -0x20, 1, 0, {0x80, 0x100, 0x21c, 0x228}, 0, 0, 0, 0},
+    {0x04030000u, "4.03", "measured by a contributor: H.264 1080p60 and audio stream, one console (issue 75)", 0x230, 0, -0x20, 1, 0, {0x80, 0x100, 0x21c, 0x228}, 0, 0, 0, 0},
+    {0x04510001u, "4.51", "guess: PBS-Payload's profile (4.00 and 4.51 are the same there); untested", 0x230, 0, -0x20, 1, 0, {0x80, 0x100, 0x21c, 0x228}, 0, 0, 0, 0},
     {0x08400005u, "8.40", "guess: 9.60's record; untested on 8.40 (issue 23)", 0x2c0, 0xc0, -0x20, 0, 0xac, {0}, 0, 0, 0, 0},
     {0x09600004u, "9.60", "firmware probe by a contributor (issue 30)", 0x2c0, 0xc0, -0x20, 0, 0xac, {0x80, 0x168, 0x1d8, 0x2a8}, 0, 0, 0, 0},
     {0x10200006u, "10.20", "verified", 0x2c8, 0xc8, -0x18, 0, 0xc4, {0x80, 0x188, 0x1fc, 0x2b0}, 1, 0, 0, 1},
@@ -62,8 +66,58 @@ static void configure_for(const struct facts *row, uint32_t codec, uint32_t ten_
     configure(0, record, 0x13c, variant);
 }
 
+// What the host does on 4.x, which has its own record: size, mode and rate fields, nothing past the record, H.264 only, and
+// which switches the app offers (HEVC, HDR and 1440p/4K can't work there, the rate and the small modes can be tried).
+static void check_legacy4(const struct facts *row)
+{
+    fake_firmware = row->firmware;
+    int on[PS_EXP_SWITCH_COUNT];
+    for (int i = 0; i < PS_EXP_SWITCH_COUNT; i++) on[i] = 1;
+    ps_capture_set_experimental(on, NULL);
+    CHECK(row, "the record is 4.x's", ps_capture_legacy_record() == 1 && ps_capture_record_size() == 0x230 && ps_capture_mode_offset() == 0x218);
+    CHECK(row, "the record has rate fields", !ps_exp_short_record(row->firmware));
+    CHECK(row, "nothing verified, no table", !ps_exp_hevc_verified(row->firmware) && !ps_exp_large_verified(row->firmware) &&
+                                                 !ps_exp_bitrate_verified(row->firmware) && !ps_exp_small_verified(row->firmware) &&
+                                                 !ps_ra_find_known(row->firmware));
+    // The switches: HEVC, HDR, 1440p and 4K do nothing, and the host offers none of them even with everything on.
+    CHECK(row, "HEVC, HDR, 1440p/4K don't count", !ps_exp_counts(PS_EXP_HEVC, row->firmware) && !ps_exp_counts(PS_EXP_HDR, row->firmware) &&
+                                                      !ps_exp_counts(PS_EXP_LARGE, row->firmware));
+    CHECK(row, "the rate and the small modes count", ps_exp_counts(PS_EXP_BITRATE, row->firmware) && ps_exp_counts(PS_EXP_SMALL, row->firmware));
+    CHECK(row, "HEVC, HDR and 1440p/4K are not offered with every switch on",
+          !ps_capture_hevc_allowed() && !ps_capture_hdr_allowed() && !ps_capture_large_modes_allowed());
+    CHECK(row, "the rate and the small modes are offered once switched on",
+          ps_capture_high_bitrate_allowed() && ps_capture_small_modes_allowed());
+    int off[PS_EXP_SWITCH_COUNT] = {0};
+    ps_capture_set_experimental(off, NULL);
+    CHECK(row, "nothing is offered without a switch", !ps_capture_high_bitrate_allowed() && !ps_capture_small_modes_allowed());
+
+    for (uint32_t codec = 0; codec < 2; codec++)
+        for (uint32_t resolution = 1; resolution <= 4; resolution++) {
+            uint8_t p[PS_CAPTURE_RECORD_CAPACITY];
+            configure_for(row, codec, 0, resolution, 20000000u, PS_EXP_STANDARD, p);
+            CHECK(row, "size at cfg+0 and of the next block", at64(p, 0) == 0x230 && at64(p, 8) == 0x28);
+            CHECK(row, "nothing written past the record", all_zero(p, 0x230, PS_CAPTURE_RECORD_CAPACITY));
+            CHECK(row, "purpose, mode, timing, resource", at32(p, 0x14) == 2 && at32(p, 0x18) == resolution && at32(p, 0x1c) == 1 && at32(p, 0x28) == 180);
+            CHECK(row, "average and peak in the rate block at 0x90", at64(p, 0x90) == 0x68 && at32(p, 0xa0) == 20000000u &&
+                                                                       at32(p, 0xa4) == 22400000u);
+            CHECK(row, "image block at 0x148", at64(p, 0x148) == 0xe8 && at32(p, 0x168) == (resolution == 4 ? 1920u : resolution == 3 ? 1280u : resolution == 2 ? 960u : 640u));
+            CHECK(row, "video out mode at 0x218", at32(p, 0x218) == 0x13c);
+            CHECK(row, "mask mode and its tail", at32(p, 0x21c) == 2 && at32(p, 0x228) == 1 && p[0x22c] == 1);
+            CHECK(row, "the words the validator guards hold no 180", at32(p, 0x80) == 0 && at32(p, 0x100) == 0);
+            CHECK(row, "no 13.00 word: codec, bit depth, slices", at32(p, 0x20) == 0 && at32(p, 0x24) == 0 && at32(p, 0x40) == 0 &&
+                                                                   at32(p, 0x44) == 0 && at32(p, 0x48) == 0);
+        }
+    // A client's 1440p or 4K request is capped to 1080p before the capture sees it: capture_mode.hpp does that where
+    // ps_capture_large_modes_allowed() says no (tests/capture_mode_test.cpp), checked above for every 4.x row.
+    ps_capture_set_video_mode(4, 1);
+}
+
 static void check_row(const struct facts *row)
 {
+    if (ps_exp_legacy4(row->firmware)) {
+        check_legacy4(row);
+        return;
+    }
     fake_firmware = row->firmware;
     CHECK(row, "record_shift", ps_capture_record_shift() == row->shift);
     CHECK(row, "no rate fields exactly where the record is short", ps_exp_short_record(row->firmware) == !row->rate_fields);
@@ -238,6 +292,21 @@ static void check_missing_read2(void)
 int main(void)
 {
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) check_row(&rows[i]);
+    // 4.x: the rule is the one ps_exp_legacy4 gives (4.00 up to 4.51, not 3.x and not 5.x), and short_record follows it.
+    static const struct { uint32_t firmware; int legacy; int short_record; } legacy_edges[] = {
+        {0x03ffffffu, 0, 1}, {0x04000000u, 1, 0}, {0x04030000u, 1, 0}, {0x04ffffffu, 1, 0}, {0x05000000u, 0, 1},
+        {0x09600004u, 0, 1}, {0x10200006u, 0, 1}, {0x11000000u, 0, 0}, {0x13000040u, 0, 0},
+    };
+    for (size_t i = 0; i < sizeof legacy_edges / sizeof legacy_edges[0]; i++) {
+        fake_firmware = legacy_edges[i].firmware;
+        if (ps_exp_legacy4(fake_firmware) != legacy_edges[i].legacy || ps_legacy4_firmware(fake_firmware) != legacy_edges[i].legacy ||
+            ps_capture_legacy_record() != legacy_edges[i].legacy || ps_exp_short_record(fake_firmware) != legacy_edges[i].short_record ||
+            ps_capture_record_size() != (legacy_edges[i].legacy ? 0x230u : (size_t)(0x2e0 + ps_capture_record_shift()))) {
+            printf("FAIL: firmware %#x: 4.x rule differs (legacy %d, short record %d expected)\n", legacy_edges[i].firmware,
+                   legacy_edges[i].legacy, legacy_edges[i].short_record);
+            failures++;
+        }
+    }
     // The boundaries between the records, so a new version lands where the rule says: 10.x's below 11, 13.60's from 13.40.
     static const struct { uint32_t firmware; ptrdiff_t shift; } edges[] = {
         {0x09ffffffu, -0x20}, {0x10000000u, -0x18}, {0x10ffffffu, -0x18}, {0x11000000u, 0},

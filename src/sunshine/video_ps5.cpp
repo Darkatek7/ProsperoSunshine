@@ -945,6 +945,7 @@ void capture(safe::mail_t mail, config_t config, stream::session_t *channel_data
             const auto id = reinterpret_cast<std::uintptr_t>(stream);
             if (ch.recovery.lost(id, frames.first, frames.second) == prospero::LossRecovery::Loss::keyframe) keyframe_for(id, now);
         };
+        prospero::CaptureSilence silence;
         uint32_t counter = 0;  // the encoder's count of the frame read last
         // Moonlight asks for an IDR after loss; Avcap2 delivers one within 2-3 frames (R1). Every IDR is a large frame for
         // every stream on the channel, so the keyframe policy decides which requests reach the encoder, and when.
@@ -992,8 +993,20 @@ void capture(safe::mail_t mail, config_t config, stream::session_t *channel_data
                 ch.keyframes.ask_failed();
                 ch.recovery.keyframe_dropped();
             }
-            const auto status = session->read(frame, 100ms, {}, &desc);
-            if (status == prospero::CaptureStatus::timeout) continue;
+            auto status = session->read(frame, 100ms, {}, &desc);
+            const auto action = silence.observe(status, std::chrono::steady_clock::now());
+            if (status == prospero::CaptureStatus::timeout) {
+                if (shutdown_event->peek() || action == prospero::CaptureSilence::Action::wait) continue;
+                // Unlike a revoked read, a timeout leaves the session open. Close it before recover() calls start().
+                session->stop_stalled();
+                if (action == prospero::CaptureSilence::Action::give_up) {
+                    BOOST_LOG(error) << "PS5 capture: still no video after three reopens on channel "sv << slot;
+                    lost = true;
+                    break;
+                }
+                BOOST_LOG(warning) << "PS5 capture: no video for three seconds on channel "sv << slot;
+                status = prospero::CaptureStatus::error;
+            }
             if (status != prospero::CaptureStatus::frame) {
                 // Starting or closing a game takes the capture resource away for a moment; reopen instead of ending the
                 // stream (recover, above). The reopened capture sends an IDR first (opened()).

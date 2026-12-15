@@ -61,6 +61,49 @@ int main(void)
                                 compared++;
                             }
 
+    // 4.x has its own record (legacy4_record.h): the probe's layout for it gives configure()'s record byte for byte too, the
+    // smallest QP in the rate block following the bitrate, and the hook finds the video out mode where that record has it.
+    static const uint32_t legacy[] = {0x04000042u, 0x04030000u, 0x04510001u};
+    for (size_t f = 0; f < sizeof legacy / sizeof legacy[0]; f++)
+        for (uint32_t resolution = 1; resolution <= 6; resolution++)
+            for (uint32_t timing = 0; timing < 2; timing++)
+                for (size_t r = 0; r < 2; r++) {
+                    fake_firmware = legacy[f];
+                    ps_capture_set_codec(0);
+                    ps_capture_set_ten_bit(0);
+                    ps_capture_set_video_mode(resolution, timing);
+                    ps_capture_set_opening_bitrate(rates[r], rates[r] / 100 * 112);
+                    atomic_store(&session_resource[0], atomic_load(&resource_id[0]));
+                    uint8_t host[PS_CAPTURE_RECORD_CAPACITY] = {0}, probe[PS_CAPTURE_RECORD_CAPACITY];
+                    configure(0, host, 0x13c, PS_EXP_STANDARD);
+                    ps_probe_layout l = ps_probe_legacy4_layout(resolution, timing, (uint32_t)atomic_load(&resource_id[0]), 0x13c,
+                                                                rates[r], rates[r] / 100 * 112);
+                    memcpy(&l.qp_idr, host + PS_LEGACY4_RATE_OFFSET + 0x1c, 4);
+                    assert(ps_probe_record_size(&l) == 0x230);
+                    assert(ps_probe_build_record(probe, sizeof probe, &l) == 0x230);
+                    if (memcmp(host, probe, sizeof host)) {
+                        size_t at = 0;
+                        while (at < sizeof host && host[at] == probe[at]) at++;
+                        printf("FAIL: probe record of 4.x %08x mode=%u timing=%u kbit=%u differs at %#zx\n", legacy[f], resolution,
+                               timing, rates[r] / 1000, at);
+                        return 1;
+                    }
+                    assert(ps_capture_legacy_record() && ps_capture_record_size() == 0x230 && ps_capture_mode_offset() == 0x218);
+                    compared++;
+                }
+    // The purposes phase can still change that word, and a buffer below the record's size is refused.
+    {
+        ps_probe_layout k = ps_probe_legacy4_layout(4, 1, 180, 0x13c, 6000000, 6720000);
+        uint8_t buffer[PS_CAPTURE_RECORD_CAPACITY];
+        k.purpose = 5;
+        assert(ps_probe_build_record(buffer, sizeof buffer, &k) == 0x230);
+        uint32_t purpose;
+        memcpy(&purpose, buffer + 0x14, 4);
+        assert(purpose == 5);
+        assert(ps_probe_build_record(buffer, 0x22c, &k) == 0);
+        for (size_t i = 0x230; i < sizeof buffer; i++) assert(buffer[i] == 0);
+    }
+
     // A record larger than the buffer, or too small to hold 13.00's tail, is refused; the largest shift that fits is +0x20.
     ps_probe_layout l = ps_probe_host_layout(0x20, 0, 4, 1, 0, 180, 0x13c, 6000000, 6720000, PS_EXP_STANDARD);
     uint8_t record[PS_CAPTURE_RECORD_CAPACITY];

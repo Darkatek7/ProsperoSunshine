@@ -7,6 +7,7 @@
 #define PROSPERO_PROBE_RECORD_H
 #include "encoder_qp.h"
 #include "experimental.h"
+#include "legacy4_record.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -27,6 +28,9 @@ typedef struct {
     ptrdiff_t hevc_high;         // where those from 0x220 on sit: 0, or the shift for the full variant
     uint32_t purpose, resolution, timing, ten_bit, codec, resource, video_out_mode;
     uint32_t average, peak;      // bit/s
+    // Firmware 4.x: the record of legacy4_record.h (0x230 bytes) instead of any of the above, which apply to 13.00's family and
+    // are ignored: purpose, resolution, timing, resource, video out mode, average, peak and qp_idr (the smallest QP, 0 = 35).
+    int legacy4;
 } ps_probe_layout;
 
 static inline void ps_probe_put32(uint8_t *p, size_t at, uint32_t value) { memcpy(p + at, &value, 4); }
@@ -56,8 +60,28 @@ static inline ps_probe_layout ps_probe_host_layout(ptrdiff_t shift, uint32_t cod
     return l;
 }
 
+// What configure() chooses on firmware 4.x (the host's own record, legacy4_record.h).
+static inline ps_probe_layout ps_probe_legacy4_layout(uint32_t resolution, uint32_t timing, uint32_t resource,
+                                                      uint32_t video_out_mode, uint32_t average, uint32_t peak)
+{
+    ps_probe_layout l;
+    memset(&l, 0, sizeof l);
+    l.legacy4 = 1;
+    l.purpose = 2;
+    l.resolution = resolution;
+    l.timing = timing;
+    l.resource = resource;
+    l.video_out_mode = video_out_mode;
+    l.average = average;
+    l.peak = peak;
+    return l;
+}
+
 // Bytes the record declares (its first word).
-static inline size_t ps_probe_record_size(const ps_probe_layout *l) { return (size_t)(0x2e0 + l->shift); }
+static inline size_t ps_probe_record_size(const ps_probe_layout *l)
+{
+    return l->legacy4 ? (size_t)PS_LEGACY4_RECORD_SIZE : (size_t)(0x2e0 + l->shift);
+}
 
 // Writes the record into p and returns its size, or 0 if it doesn't fit in capacity.
 static inline size_t ps_probe_build_record(uint8_t *p, size_t capacity, const ps_probe_layout *l)
@@ -68,6 +92,16 @@ static inline size_t ps_probe_build_record(uint8_t *p, size_t capacity, const ps
         {0xe0, 0x20}, {0x100, 0x20}, {0x120, 0x18}, {0x1e8, 0xf8},
         {0x1f0, 0x28}, {0x218, 0x88}, {0x2a8, 0x10}
     };
+    if (l->legacy4) {
+        if (capacity < PS_LEGACY4_RECORD_SIZE) return 0;
+        const ps_legacy4_config c = {.resolution = l->resolution, .timing = l->timing, .resource = l->resource,
+                                     .video_out_mode = l->video_out_mode, .average = l->average, .peak = l->peak,
+                                     .qp_min = l->qp_idr};
+        memset(p, 0, capacity);
+        ps_legacy4_build(p, &c);
+        ps_probe_put32(p, 0x14, l->purpose);  // the purposes phase varies it
+        return PS_LEGACY4_RECORD_SIZE;
+    }
     const ptrdiff_t s = l->shift;
     const ptrdiff_t high = l->hevc_fields ? l->hevc_high : 0;
     const ptrdiff_t end = 0x2e0 + s;

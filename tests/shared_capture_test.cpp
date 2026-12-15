@@ -103,6 +103,10 @@ void failed_headers() {
     // The session is good again: the next start takes it as it is.
     video.stop();
     assert(video.start() == 0 && fake_test_opens() == 2);
+    // Repeated empty reads invalidate the session even if audio still holds it.
+    video.stop_stalled();
+    assert(video.start() == 0 && fake_test_opens() == 3);
+    assert(SharedCapture::attach() == audio && audio->generation() == generation + 2);
     video.stop();
     audio.reset();
     assert(!SharedCapture::attach());

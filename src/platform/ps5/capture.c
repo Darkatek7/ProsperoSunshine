@@ -180,6 +180,7 @@ static _Atomic uint32_t opening_average[PS_CAPTURE_SLOTS] = {6000000, 6000000}, 
 // 10.x: how many QP steps coarser a stream's opens go (ps_qp_coarser), and how many of its opens in a row lost the read with
 // READ_QP_TOO_FINE before QUICK_LOSS_FRAMES frames. A new stream starts at its bitrate's QP again.
 static ptrdiff_t record_shift(void);
+static int legacy_record(void);
 static _Atomic uint32_t qp_coarser[PS_CAPTURE_SLOTS];
 static _Atomic int quick_losses[PS_CAPTURE_SLOTS];
 #define QUICK_LOSS_FRAMES 120u
@@ -199,7 +200,7 @@ uint32_t ps_capture_slot_qp_coarser(int slot) { return valid_slot(slot) ? atomic
 // the next opens of this stream take the next coarser QP step.
 static void count_quick_loss(ps_capture *s, int rc)
 {
-    if (rc != READ_QP_TOO_FINE || record_shift() >= 0 || s->frames >= QUICK_LOSS_FRAMES) {
+    if (rc != READ_QP_TOO_FINE || record_shift() >= 0 || legacy_record() || s->frames >= QUICK_LOSS_FRAMES) {
         atomic_store(&quick_losses[s->slot], 0);
         return;
     }
@@ -379,6 +380,7 @@ void ps_capture_set_open_attempts(int attempts) { atomic_store(&open_attempts, a
 // Firmware 9.60 (firmware probe): the block is 0x20 bytes smaller, and only that size opens from -0x40 to +0x20. Like 10.x
 // it takes neither inner headers nor rate fields, and its QP sits 0x18 lower (encoder_qp.h). Anything else below 10 gets
 // 9.60's record too: 8.40 refused 13.00's at OpenVideo with 0x81950008 (GitHub issue 23). Not measured there.
+// Firmware 4.x is none of these: its record has another size and layout (legacy4_record.h), and this function is not used there.
 // HEVC is offered on 13.00 and 10.20 (ps_capture_hevc_verified). On 10.20 cfg+0x24 alone starts it, 8 and 10 bit, so
 // Remote Play's fields and the encoder memory are left out on 10.x. On 13.60 its fields would stay at 13.00's offsets;
 // PS_EXP_FULL moves those from 0x198 on with the rest. Where the inner ones sit there is unknown.
@@ -390,14 +392,23 @@ static ptrdiff_t record_shift(void)
     return firmware >= 0x13400000u && firmware < 0x14000000u ? 8 : 0;
 }
 
+// On 4.x the shift is not one: the record there is another one (legacy_record below), and this says -0x20 as for anything below
+// 10. Whoever builds or reads a record by 13.00's offsets asks ps_capture_legacy_record first.
 ptrdiff_t ps_capture_record_shift(void) { return record_shift(); }
 
 // Firmware 4.x has another record (legacy4_record.h: 0x230 bytes, the video out mode at 0x218), not a shifted copy of 13.00's.
-// Experimental: written from PBS-Payload's profile of 4.03 and never run on a console. H.264 only.
+// Written from PBS-Payload's profile of 4.03 and measured on one 4.03 console: H.264 1080p60 and audio stream (issue 75).
+// H.264 only: there is no ReadVideo2 there, and the host offers no HEVC, HDR or mode above 1080p (experimental_list.h).
 static int legacy_record(void) { return ps_legacy4_firmware(kernel_get_fw_version()); }
+
+int ps_capture_legacy_record(void) { return legacy_record(); }
+
+size_t ps_capture_record_size(void) { return legacy_record() ? (size_t)PS_LEGACY4_RECORD_SIZE : (size_t)(0x2e0 + record_shift()); }
 
 // Where the output's video mode sits in the record.
 static size_t mode_offset(void) { return legacy_record() ? (size_t)PS_LEGACY4_MODE_OFFSET : (size_t)(0x2a0 + record_shift()); }
+
+size_t ps_capture_mode_offset(void) { return mode_offset(); }
 
 void ps_capture_build_config(uint8_t *p, const ps_capture_video_config *c, uint32_t mode, int variant)
 {
@@ -408,7 +419,7 @@ void ps_capture_build_config(uint8_t *p, const ps_capture_video_config *c, uint3
             .average = c->average, .peak = c->peak, .qp_min = qp.idr,
         };
         ps_legacy4_build(p, &l);
-        LOG("firmware %#x: record of 4.x (%#x bytes), %u kbit/s, QP min %u, mode %#x (experimental)\n", kernel_get_fw_version(),
+        LOG("firmware %#x: record of 4.x (%#x bytes), %u kbit/s, QP min %u, mode %#x\n", kernel_get_fw_version(),
             PS_LEGACY4_RECORD_SIZE, c->average / 1000, l.qp_min, mode);
         (void)variant;
         return;
@@ -909,7 +920,7 @@ static int open_slot(int slot, ps_capture **out)
     mode_snapshot(slot, s->mode);
     slice_fields = uses_slice_fields(slot);
     configure(slot, config, (uint32_t)output, (int)s->mode[6]);
-    if (atomic_load(&video_codec[slot]) == 1 && record_shift() >= 0 && s->mode[6] != PS_EXP_MINIMAL) {
+    if (atomic_load(&video_codec[slot]) == 1 && record_shift() >= 0 && !legacy_record() && s->mode[6] != PS_EXP_MINIMAL) {
         // Memory Mode 1 as Remote Play sets it up (SceRemotePlay 0x6fb83..0x6fc65).
         step = "encoder memory";
         const ptrdiff_t high = s->mode[6] == PS_EXP_FULL ? record_shift() : 0;

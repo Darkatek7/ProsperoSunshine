@@ -29,6 +29,7 @@ run_capture_test capture_slots_test
 run_capture_test probe_record_test
 run_capture_test legacy4_record_test
 run_capture_test capture_firmware_test
+run_capture_test pad_insert_test
 run_capture_test start_phase_test
 run_capture_test diag_test
 run_capture_test diag_test -DPROSPERO_DEBUG=1
@@ -81,6 +82,7 @@ run_test keyframe_policy_test
 run_test send_retry_test
 run_test channel_map_test
 run_test audio_meter_test
+run_test audio_diagnostics_test
 run_test hdr10_metadata_test
 run_test titles_test "$root/src/apps/titles.cpp"
 run_test mdns_test "$root/src/net/mdns.cpp"

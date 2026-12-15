@@ -1,0 +1,41 @@
+ProsperoSunshine: count native haptic blocks accepted by the host transport and send failures
+
+--- a/src/stream.cpp
++++ b/src/stream.cpp
+@@ -40,6 +40,7 @@
+ #include "utility.h"
+ #include "video/frame_pacing.hpp"
+ #include "control/session_run.hpp"
++#include "audio/audio_diagnostics.hpp"
+ #include "input/haptic_pcm.hpp"
+ 
+ constexpr int IDX_START_A = 0;  ///< Control-stream message index for the first stream-start packet.
+@@ -455,7 +456,11 @@
+      * @return Network operation status.
+      */
+     int send(const std::string_view &payload, net::peer_t peer, std::uint8_t channel = 0, std::uint32_t flags = ENET_PACKET_FLAG_RELIABLE) {
+-      if (auto packet = enet_packet_create(payload.data(), payload.size(), flags); enet_peer_send(peer, channel, packet)) {
++      auto packet = enet_packet_create(payload.data(), payload.size(), flags);
++      if (!packet) {
++        return -1;
++      }
++      if (enet_peer_send(peer, channel, packet)) {
+         enet_packet_destroy(packet);
+ 
+         return -1;
+@@ -1200,11 +1205,10 @@
+         std::array<std::uint8_t, sizeof(control_encrypted_t) + crypto::cipher::round_to_pkcs7_padded(sizeof(plaintext)) + crypto::cipher::tag_size>
+           encrypted_payload;
+         const auto payload = encode_control(session, util::view(plaintext), encrypted_payload);
+-        if (payload.empty()) {
+-          continue;
+-        }
+-        if (session->broadcast_ref->control_server.send(payload, session->control.peer, pcm::kChannel, ENET_PACKET_FLAG_UNRELIABLE_FRAGMENT) &&
+-            !std::exchange(session->control.haptics_told, true)) {
++        const bool sent = !payload.empty() &&
++                          session->broadcast_ref->control_server.send(payload, session->control.peer, pcm::kChannel, ENET_PACKET_FLAG_UNRELIABLE_FRAGMENT) == 0;
++        prospero::haptic_diagnostics.block_result(sent);
++        if (!sent && !std::exchange(session->control.haptics_told, true)) {
+           BOOST_LOG(warning) << "Haptic waveform: a block couldn't be sent"sv;
+         }
+       }

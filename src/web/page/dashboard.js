@@ -2,6 +2,26 @@
 // Only fixed interface strings go through this dictionary. Console and device names are untrusted text.
 'use strict';
 const monitorStrings = {
+  audio: ['Audio activity', 'Audioaktivität', '音频活动'],
+  audioHelp: ['Recent source levels (RMS). A silent channel may still be available.',
+    'Aktuelle Quellpegel (RMS). Auch ein stummer Kanal kann verfügbar sein.', '近期源声道电平（RMS）。静音声道仍可能可用。'],
+  counts: ['Captured / requested channels', 'Aufgenommene / angeforderte Kanäle', '采集 / 请求声道数'],
+  haptics: ['Haptics', 'Haptik', '触觉反馈'],
+  hapticHelp: ['Totals since host startup. Sent blocks cover 5 ms each. Only the client can confirm playback.',
+    'Summen seit Hoststart. Jeder gesendete Block umfasst 5 ms. Nur der Client kann die Wiedergabe bestätigen.',
+    '自主机启动以来的总数。每个发送块为 5 毫秒。只有客户端才能确认播放。'],
+  packets: ['Captured packets', 'Erfasste Pakete', '采集包'],
+  activePackets: ['With signal', 'Mit Signal', '有信号'],
+  blocks: ['Native blocks sent', 'Native Blöcke gesendet', '已发送原生块'],
+  failures: ['Send failures', 'Sendefehler', '发送失败'],
+  off: ['Off', 'Aus', '关闭'],
+  native: ['Native', 'Nativ', '原生'],
+  rumble: ['Rumble', 'Vibration', '振动'],
+  idle: ['Idle', 'Inaktiv', '空闲'],
+  waiting: ['Waiting for data', 'Warte auf Daten', '等待数据'],
+  blocked: ['Blocked', 'Blockiert', '已阻止'],
+  unavailable: ['Unavailable', 'Nicht verfügbar', '不可用'],
+  waveform: ['Waveform', 'Wellenform', '波形'],
   ready: ['Ready to stream', 'Bereit zum Streamen', '串流就绪'],
   live: ['Streaming', 'Stream läuft', '正在串流'],
   stale: ['Waiting for host', 'Warte auf den Host', '等待主机响应'],
@@ -71,6 +91,25 @@ function updateMonitor(data) {
   if (!streams.length) panels.push(setup ? el('p', { text: monitorText('steps') }) :
     el('dl', { class: 'metrics nums' }, metric('devices', data.devices.length), metric('streams', 0),
       metric('firmware', data.host.firmware)));
+  const audio = data.status.audio;
+  if (streams.length && audio && Array.isArray(audio.rms)) {
+    const h = audio.haptics || {};
+    const label = key => Object.hasOwn(monitorStrings, key) ? monitorText(key) : '—';
+    const channels = audio.rms.slice(0, audio.source_channels).map((level, index) => {
+      const value = Number.isFinite(level) ? Math.max(0, level) : 0;
+      return el('span', { class: 'channel-level' }, '#' + index,
+        el('meter', { min: 0, max: 1, value, 'aria-label': 'RMS ' + index }), value.toFixed(4));
+    });
+    panels.push(el('section', { class: 'live-panel' },
+      el('strong', { text: monitorText('audio') }),
+      el('p', { text: monitorText('counts') + ' · ' + audio.source_channels + ' / ' + audio.requested_channels }),
+      el('div', { class: 'channel-levels nums' }, ...channels),
+      el('p', { class: 'muted', text: monitorText('audioHelp') }),
+      el('strong', { text: monitorText('haptics') + ' · ' + label(h.mode) + (h.mode === h.state ? '' : ' / ' + label(h.state)) }),
+      el('dl', { class: 'metrics nums' }, metric('packets', h.packets ?? '—'), metric('activePackets', h.active_packets ?? '—'),
+        metric('blocks', h.blocks_sent ?? '—'), metric('failures', h.send_failures ?? '—')),
+      el('p', { class: 'muted', text: monitorText('hapticHelp') })));
+  }
   $('monitor-metrics').replaceChildren(...panels);
   $('stream-card').hidden = !streams.length;
   $('capture-alert').hidden = !data.status.capture_unstable;

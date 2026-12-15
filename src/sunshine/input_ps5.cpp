@@ -3,6 +3,7 @@
 // what the system wants from each pad (motors, light bar, trigger effects, the haptic channel as rumble), freed with
 // the profiles the host signed in, and the client sessions that keep the keyboard and mouse. Seats in
 // input_seats_ps5.cpp, pads in input_pads_ps5.cpp, keyboard and mouse in input_kbm_ps5.cpp.
+#include "audio/audio_diagnostics.hpp"
 #include "sunshine/input_ps5_internal.hpp"
 #include "apps/titles.hpp"
 #include "control/menu_access.hpp"
@@ -141,6 +142,8 @@ static void load_pad_settings(input_raw_t &input, bool first) {
     input.haptic_percent = now.haptic_strength;
     input.haptics_native = now.native;
     input.haptics_enabled = now.rumble;
+    using prospero::HapticMode;
+    prospero::haptic_diagnostics.mode(now.native ? HapticMode::native : now.rumble ? HapticMode::rumble : HapticMode::off);
     input.take_over_on = now.take_over;
     if (now.knock != before.knock) BOOST_LOG(info) << "PS5 input: trigger knock "sv << now.knock << '%';
     if (first || now.take_over != before.take_over)
@@ -360,6 +363,8 @@ int haptic_read_step(void *argument) {
 // vibration only this way; Moonlight has no channel for it, but it has the two motors. See docs/re/haptics.md. With
 // haptic_mode = native, a client that plays the DualSense waveform gets the samples themselves (input/haptic_pcm.hpp).
 static void poll_haptics(std::stop_token stop, input_raw_t *input) {
+    using prospero::HapticState;
+    auto &diagnostics = prospero::haptic_diagnostics;
     const auto shutdown_event = mail::man->event<bool>(mail::shutdown);
     std::shared_ptr<prospero::SharedCapture> shared;
     unsigned generation = 0;
@@ -414,6 +419,7 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
         open = false;
         shared.reset();
         faulted = gave_up = true;
+        diagnostics.state(HapticState::blocked);
         attempt_over();
     };
     const auto release = [&] {
@@ -439,6 +445,7 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
             told_blocked = true;
         }
         if (stopping || !pad || !input->haptics_enabled || blocked) {
+            diagnostics.state(blocked || faulted ? HapticState::blocked : HapticState::idle);
             release();
             attempt_over();
             gave_up = faulted;
@@ -447,9 +454,11 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
         }
         if (!open) {
             if (gave_up) {
+                diagnostics.state(faulted ? HapticState::blocked : HapticState::unavailable);
                 std::this_thread::sleep_for(500ms);
                 continue;
             }
+            diagnostics.state(HapticState::waiting);
             shared = prospero::SharedCapture::attach();
             if (!shared) {
                 std::this_thread::sleep_for(200ms);
@@ -475,6 +484,7 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
             opened_at = std::chrono::steady_clock::now();
         }
         if (generation != shared->generation()) {
+            diagnostics.state(HapticState::waiting);
             open = false;
             shared.reset();
             continue;
@@ -494,6 +504,7 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
         if (attempt_open && std::chrono::steady_clock::now() - opened_at >= 5s) attempt_over();
         if (rc < 0) {
             BOOST_LOG(warning) << "PS5 haptics: read failed: "sv << rc;
+            diagnostics.state(HapticState::unavailable);
             release();
             std::this_thread::sleep_for(1s);
             continue;
@@ -532,7 +543,7 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
             ++heard.packets;
             float peak = 0;
             for (std::size_t i = 0; i < frames * 2; ++i) peak = std::max(peak, std::isfinite(samples[i]) ? std::fabs(samples[i]) : 0.0f);
-            if (peak >= 0.001f) ++heard.sound;
+            if (diagnostics.captured(to >= 0, peak, captured)) ++heard.sound;
             heard.peak = std::max(heard.peak, peak);
             if (captured - heard.since >= 5s) {
                 const auto secs = std::chrono::duration_cast<std::chrono::milliseconds>(captured - heard.since).count() / 1000.0;
@@ -546,6 +557,7 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
     }
     release();
     attempt_over();
+    diagnostics.state(HapticState::idle);
 }
 
 // The system bus stays busy for a while after the host removes devices. The login manager still decides about a new

@@ -502,7 +502,7 @@ function openTrial(h, host) {
   form.reset();
   const safe = (value, pattern = /^\d{1,12}$/) => pattern.test(String(value)) ? String(value) : '?';
   const lines = [
-    'Current host ProsperoSunshine ' + safe(host?.version, /^\d+\.\d+\.\d+(-debug)?$/) + ' / FW ' + safe(host?.firmware, /^\d+\.\d+$/),
+    'Current host ProsperoSunshine ' + safe(host?.version, /^\d+\.\d+\.\d+(-rc\.\d+)?(-debug)?$/) + ' / FW ' + safe(host?.firmware, /^\d+\.\d+$/),
     [safe(h.codec, /^(H\.264|HEVC|AV1)$/), safe(h.mode, /^\d+x\d+@\d+$/), 'HDR=' + safe(h.hdr)].join(' '),
     ...['secs', 'kbps', 'sent_kbps', 'rtt_ms', 'peak_rtt_ms', 'capture_losses', 'recoveries', 'missing_frames']
       .map(key => key + '=' + safe(h[key]))

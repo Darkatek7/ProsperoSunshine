@@ -16,7 +16,7 @@ Zusage, dass andere Versionen funktionieren.
 | Frame-Descriptor | `video_ps5.cpp`, `docs/avcap2-descriptor.md` | `ReadVideo`: 0x70 Bytes, TSC-Zeitstempel in Wort 9. `ReadVideo2` (HEVC): 0x88 Bytes, Bildtyp `+0x2c`, TSC `+0x58`, Bytes des Bildes `+0x6c` (`docs/re/hevc.md`) | Fest, auf 13.00 gemessen |
 | Bitrate | `capture.c` `configure()`, Host-Konfiguration | Die Bitrate steht beim Öffnen in `cfg+0xc8/0xcc/0xd0` (HEVC zusätzlich `+0x10c`); der Host klemmt auf 150 Mbit/s auf 13.00 und sonst auf 50 (`ps_capture_high_bitrate_verified`), außer mit dem experimentellen Schalter. `SetVideoBitrate` allein stoppte den Encoder ab 16 Mbit/s und bei HEVC über dem Wert beim Öffnen | Auf 13.00 gemessen (`docs/re/hevc.md`) |
 | HEVC | `capture.c` `ps_capture_open`, `configure()` | `cfg+0x24 = 1`; Encoder-Speicher (Memory Mode 1: `cfg+0x198 = 0x50`, `cfg+0x1a0 = 1`, Import per NID `yN0w4tWivqs`, Freigabe `96UQhNnBlxc`); die Remote-Play-Felder (nicht auf ein Minimum reduziert); Lesen nur mit `ReadVideo2`; Parameter-Sets aus `GetNonVclNalUnitStream` als SPS, PPS, VPS, der Host sortiert das VPS nach vorn | Fest, auf 13.00 gemessen. Auf 10.20 reicht `cfg+0x24 = 1`, auch für 10 Bit; Speicher und Remote-Play-Felder entfallen auf 10.x. Der Host bietet HEVC auf 13.00 und 10.20 an (`ps_capture_hevc_verified`), sonst H.264, außer mit dem experimentellen Schalter |
-| Virtuelles Pad | `pad.c`, `pad.h` | ioctls auf `/dev/hid`: add `0xC018482A`, insert `0x8018482C`, delete `0x80104850`; Blöcke 0xA8 Bytes, Layout im Kopfkommentar von `pad.c` | Fest, auf 13.00 gemessen; unverändert |
+| Virtuelles Pad | `pad.c`, `pad.h` | ioctls auf `/dev/hid`: add `0xC018482A`, insert `0x8018482C` (auf 4.03 `0x8010482C`, 16-Byte-Anfrage, `pad.c` probiert beide, `docs/firmware-4.md`), delete `0x80104850`; Blöcke 0xA8 Bytes, Layout im Kopfkommentar von `pad.c` | Fest, auf 13.00 gemessen; auf 4.03 der Insert von einem Mitwirkenden |
 | Kernel-Zugriffe des SDK | PS5 Payload SDK v0.45 | `kernel_dynlib_*`, `kernel_get_fw_version` nutzen SDK-interne Kernel-Offsets je Firmware | Vom SDK abgedeckt, sofern es die Version kennt |
 
 ## Berichte zum Video-Datensatz anderer Firmwares
@@ -49,7 +49,7 @@ SceRemotePlay, in dem PBS die Aufnahme aufruft, nicht von Konsolen:
 | Firmware | Gesamt | Rate-Block (Ort/Größe) | Bild-Block (Ort/Größe) | Video-out-Modus |
 | --- | --- | --- | --- | --- |
 | 3.20 | `0x218` | `0x78`/`0x68` | `0x130`/`0xe8` | `0x200` |
-| 4.00, 4.51 | `0x230` | `0x90`/`0x68` | `0x148`/`0xe8` | `0x218` |
+| 4.00, 4.51 | `0x230` | `0x90`/`0x68` | `0x148`/`0xe8` | `0x218` (auf 4.03 gemessen, `docs/firmware-4.md`) |
 | 5.00 bis 5.50 | `0x298` | `0x90`/`0xd0` | `0x1b0`/`0xe8` | `0x280` |
 | 6.02 bis 8.40 | `0x2a8` | `0x90`/`0xd0` | `0x1b0`/`0xf8` | `0x280` |
 | 9.20 bis 9.60 | `0x2b0` | `0x90`/`0xd0` | `0x1b0`/`0x100` | `0x280` |
@@ -67,6 +67,7 @@ SceRemotePlay, in dem PBS die Aufnahme aufruft, nicht von Konsolen:
 - Bis 5.50 kennt die Auflösungsliste kein 2560 (480, 640, 960, 1280, 1920, 3840): 1080p ist 4, 2160p ist 5, 1440p gibt es
   nicht. Ab 6.02 steht 2560 dazwischen (1440p = 5, 2160p = 6), wie im Host.
 - Die Tabelle taugt damit als Startwerte für die Firmware-Sonde auf einer Konsole unter 9.60, nicht als Datensatz für den Host.
+  Eine Ausnahme ist 4.x: der Datensatz von 4.03 lief auf einer Konsole (`docs/firmware-4.md`), der Host baut ihn.
 
 **Rate-Felder auf 9.x und 10.x.** Im Rate-Block liegen laut PBS bei `+0x10` die Bitrate, `+0x14` die Spitze, `+0x18` Bits
 je Bild, `+0x1c`/`+0x20` kleinster und größter QP (35 und 51). Die QP-Felder, die die Sonde fand (9.60 `0xac`/`0xb0`, 10.x

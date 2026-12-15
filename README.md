@@ -5,9 +5,9 @@
 A native, Sunshine-compatible game-stream host for the PlayStation 5. Add your console to Moonlight and stream
 the PS5 screen, game audio and controller input over your LAN.
 
-> **Status: 0.9.4 ([changelog](CHANGELOG.md)).** Pairing, H.264, HEVC and HDR from 360p up to 4K at 30 or 60 fps, game audio, controller, keyboard and mouse input work end to end
-> with Moonlight on PC, in the browser (Moonlight Web) and on iPhone. Sessions of 30 minutes and ten reconnects
-> were tested without errors on firmware 13.00. Firmware 10.20 was tested by a contributor at 1080p. Users report streams on
+> **Stable [0.9.4](https://github.com/Darkatek7/ProsperoSunshine/releases/tag/v0.9.4) · Development [1.0.0-rc.2](CHANGELOG.md)**
+> Pairing, H.264, HEVC and HDR from 360p up to 4K at 30 or 60 fps, game audio, controller, keyboard and mouse input work end to end
+> with Moonlight on PC, in the browser (Moonlight Web) and on iPhone. For measured results and remaining issues on firmware 13.00, see [test notes](STATUS.md). Firmware 10.20 was tested by a contributor at 1080p. Users report streams on
 > 8.60, 9.60, 10.40, 11.20, 11.40, 12.20, 12.40, 12.70, 13.40 and 13.60, not measured here ([what is verified](#what-is-verified)). A second device can join a running stream as another player, in its own codec, dynamic range or resolution up to 1080p. Not every client or game has
 > been tried.
 
@@ -65,7 +65,8 @@ more by being a good one. Per function and with the sources: [`docs/firmware-mat
 | 12.70 | user report with diagnostics | HEVC at 1080p |
 | 13.40 | user report with a log | H.264 at 1080p |
 | 13.60 | user reports with diagnostics | H.264, HEVC and HDR up to 4K at a 4K TV; sound is stereo |
-| 4.00, 8.40 | user reports with logs | Don't stream: the capture refuses to open (8.40 was last tried with 0.2.4) |
+| 4.03 | [contributor tests](https://github.com/Darkatek7/ProsperoSunshine/pull/85) | H.264 at 1080p60, game audio and virtual controller on the contributor build. Experimental in RC2. |
+| 4.00, 8.40 | user reports with logs | Earlier releases failed to open capture. The new 4.x path still needs a 4.00 test. |
 | 14.00 and newer | none | No report |
 
 | Client | Evidence | What is known |
@@ -786,12 +787,14 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
   `keyboard_mouse_pad = 0` in `sunshine.conf`. In Moonlight's absolute mouse mode the mouse stops at the edge of the
   window. Keys are remapped in `keyboard_profiles.txt` only, not in the app or the web page, and a game's own dead zone and
   top turning speed make the mouse feel unlike on a PC.
-- Sound is stereo unless you turn on **Surround** under Experimental in the app's Settings. With it, a Moonlight that asks for
-  5.1 or 7.1 gets the console's own multichannel sound. Which channel goes to which speaker is a guess so far (the order of the
-  console's 8-channel audio output): the console used for testing outputs stereo, and then only front left and right carry
-  sound. The console has to mix in 5.1 or 7.1 itself: connect it by HDMI to a receiver that reports 5.1 or 7.1 LPCM, and set
-  Settings > Sound > Audio Output to HDMI Device Type "AV Amplifier", the number of channels and Linear PCM. With a TV that
-  reports only stereo, the console mixes to stereo even with 5.1 selected (measured by a contributor on 13.60). If you have a 5.1 or 7.1 system, see [Testing other firmware](#testing-other-firmware) for how to help.
+- Stereo is the default. **Surround** under Experimental lets Moonlight request 5.1 or 7.1.
+  A six-channel stream can still contain only stereo. A [13.00 test](https://github.com/Darkatek7/ProsperoSunshine/issues/18#issuecomment-7707041014)
+  showed signal on only two capture channels even with a display advertising six-channel LPCM.
+  Speaker order for discrete surround remains unverified. In RC2, play a known channel test and compare the
+  source levels in the web overview with what you hear. See [Testing other firmware](#testing-other-firmware).
+- The DualSense speaker is not forwarded. In RC2 the web overview shows captured haptic packets, packets
+  with signal and native blocks accepted by the host transport since startup. Check for an increase during
+  a known effect. The client must still play those blocks. [Controller tests and limitations](docs/controller-compatibility.md).
 - No AV1, touchscreen or microphone.
 - HDR has been seen on two real setups so far: Moonlight on an HDR TV (4K), and Moonlight on Windows with an HDR display and
   hardware decoding (1080p, since 0.2.4), one game each. The capture provides no HDR metadata, so the host sends the usual

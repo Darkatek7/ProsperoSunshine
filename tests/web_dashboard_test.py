@@ -12,7 +12,7 @@ if not chrome:
 
 fixture = """
 <script>
-const overview = {host:{name:'Test',version:'0.9.0',firmware:'13.00',port:47989},status:{},streams:[],devices:[],pairings:[]};
+const overview = {host:{name:'Test',version:'1.0.0-rc.2-debug',firmware:'13.00',port:47989},status:{audio:{source_channels:12,requested_channels:6,rms:[0.015,0.023,...Array(10).fill(0)],haptics:{mode:'native',state:'waveform',packets:234,active_packets:50,blocks_sent:181,send_failures:0}}},streams:[],devices:[],pairings:[]};
 const fetchBlob = window.fetch.bind(window);
 let samples = 0, pull = 255;
 let pinBody;
@@ -34,6 +34,7 @@ window.addEventListener('load', async () => {
     }
     check(!$('app').hidden && !$('monitor-title').textContent.includes('…'), 'overview');
     check(!samples && $('stream-card').hidden, 'idle');
+    check(!document.querySelector('.channel-level'), 'no idle meters');
     check(!$('setup-actions').hidden && $('pair-submit').disabled, 'first device setup');
     $('setup-pair').click();
     check(document.activeElement === $('pin'), 'pairing focus');
@@ -72,6 +73,7 @@ window.addEventListener('load', async () => {
     current.querySelector('button.ghost').click();
     const report = () => $('trial-report').textContent;
     check($('trial').open && !report().includes('Private') && !report().includes('12345'), 'report privacy');
+    check(report().includes('ProsperoSunshine 1.0.0-rc.2-debug / FW 13.00'), 'candidate version');
     check(report().includes('client_drops=?') && report().includes('capture_losses=3'), 'unknown drops');
     $('trial-path').value = 'tailnet';
     $('trial-tv').value = 'standby';
@@ -103,6 +105,11 @@ window.addEventListener('load', async () => {
     check(!$('capture-alert').hidden && !$('stream-card').hidden, 'capture loss');
     check($('monitor-title').textContent === '<b>Game</b>' && !$('monitor-title').children.length, 'text safety');
     check($('monitor-metrics').textContent.includes('12.3 Mbit/s') && document.querySelector('.spark'), 'live metrics');
+    check(document.querySelectorAll('.channel-level meter').length === 12, 'source meters');
+    check($('monitor-metrics').textContent.includes('0.0150') && $('monitor-metrics').textContent.includes('181'), 'audio and haptics');
+    delete overview.status.audio;
+    await refresh();
+    check(!document.querySelector('.channel-level'), 'older host');
     $('test-open').click();
     await new Promise(resolve => setTimeout(resolve, 50));
     check(samples && document.querySelector('progress').value === 255, 'trigger');

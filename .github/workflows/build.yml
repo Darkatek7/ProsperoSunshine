@@ -30,6 +30,7 @@ jobs:
           python3 tests/web_dashboard_test.py
           python3 tests/payload_catalog_test.py
           python3 tests/stream_timing_test.py
+          python3 tests/soak_check_test.py
 
       - name: Shell scripts (shellcheck)
         # Warnings and errors only; the image is pinned by digest like the actions.

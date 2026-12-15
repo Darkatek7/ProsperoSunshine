@@ -12,7 +12,7 @@ using prospero::EncodedFrame;
 
 namespace {
 struct Calls {
-    int opens = 0, closes = 0;
+    int opens = 0, closes = 0, stalled = 0;
 };
 
 // Scripted backend: each read pops the next entry; an empty vector means "no frame yet",
@@ -36,6 +36,7 @@ public:
         for (size_t i = 0; i < next.size(); ++i) static_cast<uint8_t *>(destination)[i] = static_cast<uint8_t>(next[i]);
         return static_cast<int>(next.size());
     }
+    void mark_stalled() override { ++calls_.stalled; }
     int close() override { ++calls_.closes; return 0; }
 
 private:
@@ -51,6 +52,19 @@ auto session(Calls &calls, int open_rc, std::deque<std::vector<int>> script) {
 
 int main() {
     const std::vector<int> idr = {0, 0, 0, 1, 0x65, 9};
+    {
+        Calls calls;
+        auto s = session(calls, 0, {idr, {}, idr});
+        EncodedFrame f;
+        assert(s.start() == 0);
+        assert(s.read(f, 0ms) == CaptureStatus::frame && f.index == 0);
+        assert(s.read(f, 0ms) == CaptureStatus::timeout && calls.stalled == 0);
+        s.stop_stalled();
+        s.stop_stalled();
+        assert(calls.stalled == 1 && calls.closes == 1);
+        assert(s.start() == 0 && calls.opens == 2);
+        assert(s.read(f, 0ms) == CaptureStatus::frame && f.index == 1 && f.idr);
+    }
     const std::vector<int> idr_with_sps = {0, 0, 0, 1, 0x67, 1, 0, 0, 0, 1, 0x65, 9};
     const std::vector<int> p = {0, 0, 0, 1, 0x41, 7};
     {

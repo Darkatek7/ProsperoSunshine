@@ -21,6 +21,8 @@ public:
     virtual int headers(void *destination, size_t capacity) = 0;
     virtual int read(void *destination, size_t capacity, uint8_t descriptor[0x88]) = 0;
     virtual int close() = 0;
+    // A shared backend must replace the stalled session even when an audio reader still holds it.
+    virtual void mark_stalled() {}
     // Optional encoder controls (R1/R3); backends without them report failure.
     virtual int request_keyframe() { return -1; }
     virtual int set_bitrate(uint32_t, uint32_t) { return -1; }
@@ -50,6 +52,10 @@ public:
                        Descriptor *descriptor = nullptr);
     // Closes the backend once; returns its result. Safe to call repeatedly.
     int stop();
+    void stop_stalled() {
+        if (running_) backend_->mark_stalled();
+        stop();
+    }
     // Asks the encoder for an IDR within a few frames. 0 or error.
     int request_keyframe() { return running_ ? backend_->request_keyframe() : -1; }
     // Target and peak bitrate in bit/s; 0 keeps a value. 0 or error.

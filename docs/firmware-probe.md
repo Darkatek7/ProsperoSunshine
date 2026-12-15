@@ -98,6 +98,10 @@ Bildschirm ist und was die Konsole abspielt, auf dem Startbildschirm also auch A
 4. **layout:** `OpenVideo` nur öffnend für jede Datensatzgröße von −0x40 bis +0x20, mit und ohne die inneren Köpfe und
    die Bitratenfelder von 13.00; danach `Start` mit denen, die durchgehen. Die erste, die Bilder liefert, ist die
    Grundlage der weiteren Phasen.
+   **Auf 4.x** (Firmware 4.00 bis 4.51) hat der Host einen eigenen Datensatz (`docs/firmware-4.md`): die Phase `layout` sucht dort
+   keine Größen und Köpfe, sondern prüft den Datensatz von 4.x offen und gestartet; `guards`, `values`, `rate` (Rate-Block bei
+   `0x90`: 3, 20 und 50 Mbit/s und kleinster QP 35, 28, 20), `modes` (nur H.264) und `purposes` bauen auf ihm auf; `qp`, `ratesearch`
+   und `codecs` laufen dort nicht.
 5. **guards:** 180 in jedes freie Wort; welche lehnt der Validator ab.
 6. **values:** 2 in jedes freie Wort des Encoder-Blocks, Bytes über 1 s gegen die Basis. So fiel auf 10.20 der QP auf.
 7. **rate:** die Bitratenfelder von 13.00, der QP in `0xc4`/`0xc8` (ohne, 36/40, 28/32, 20/24, 52), `SetVideoBitrate`

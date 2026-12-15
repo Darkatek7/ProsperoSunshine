@@ -45,6 +45,32 @@ int main() {
     assert(!ps_exp_counts(PS_EXP_HEVC, fw1020) && ps_exp_counts(PS_EXP_LARGE, fw1020) && !ps_exp_counts(PS_EXP_BITRATE, fw1020));
     assert(ps_exp_counts(PS_EXP_HEVC, fw1040) && ps_exp_counts(PS_EXP_HDR, fw1040) && ps_exp_counts(PS_EXP_LARGE, fw1040));
     assert(!ps_exp_counts(PS_EXP_BITRATE, fw1040));
+    // 4.x (docs/firmware-4.md): H.264 up to 1080p with rate fields. HEVC, HDR and 1440p/4K can't be offered, so those switches
+    // do nothing and say why; the rate and the smaller modes are untested there, so they count. 3.x and 5.x are not 4.x.
+    for (const uint32_t legacy : {0x04000042u, 0x04030000u, 0x04510001u}) {
+        assert(!ps_exp_counts(PS_EXP_HEVC, legacy) && !ps_exp_counts(PS_EXP_HDR, legacy) && !ps_exp_counts(PS_EXP_LARGE, legacy));
+        assert(ps_exp_counts(PS_EXP_BITRATE, legacy) && ps_exp_counts(PS_EXP_SMALL, legacy));
+        assert(!ps_exp_short_record(legacy));
+        for (const int i : {PS_EXP_HEVC, PS_EXP_HDR, PS_EXP_LARGE}) {
+            const ps_exp_switch_info *info = ps_exp_switch_at(i);
+            assert(info->no_effect(legacy) && !info->verified(legacy) && !std::strcmp(info->no_effect_word, "No effect here"));
+            assert(std::strstr(info->no_effect_help, "4.x") && std::strstr(info->no_effect_help, "would change nothing"));
+        }
+        // With every switch on, the dead ones stay off and a client's 1440p or 4K request ends at 1080p (capture_mode.hpp), a
+        // 720p request at 720p (the small modes are on trial), so no stream asks for a mode the record can't hold.
+        const ps_experiment e = make(legacy, 1, 1, 1, 1, 1);
+        assert(!e.on[PS_EXP_HEVC] && !e.on[PS_EXP_HDR] && !e.on[PS_EXP_LARGE] && e.on[PS_EXP_BITRATE] && e.on[PS_EXP_SMALL]);
+        assert(!ps_exp_hevc_offered(&e) && !ps_exp_hdr_offered(&e) && !ps_exp_large_offered(&e));
+        assert(ps_exp_bitrate_offered(&e) && ps_exp_small_offered(&e));
+        for (const int height : {1440, 1600, 2160, 4320})
+            assert(prospero::choose_capture_mode(height, ps_exp_large_offered(&e), ps_exp_small_offered(&e)).resolution == 4);
+        assert(prospero::choose_capture_mode(720, ps_exp_large_offered(&e), ps_exp_small_offered(&e)).resolution == 3);
+        assert(prospero::choose_capture_mode(720, ps_exp_large_offered(&e), false).resolution == 4);
+    }
+    for (const uint32_t other : {0x03ffffffu, 0x05000000u, 0x09600004u}) {
+        assert(ps_exp_counts(PS_EXP_HEVC, other) && ps_exp_counts(PS_EXP_LARGE, other));
+        assert(ps_exp_short_record(other) && !ps_exp_counts(PS_EXP_BITRATE, other));
+    }
 
     // Verified firmware: the switches don't count, so they can't change anything.
     for (const uint32_t firmware : {fw1300, fw1020}) {

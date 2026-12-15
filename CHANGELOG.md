@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.0.0-rc.2 (2026-12-15, pre-release)
+
+### 0.9.5 stability and compatibility work
+
+- Try reopening a capture after three seconds of consecutive empty reads. Stop after three unsuccessful
+  recoveries without a frame. A stream with frames arriving at the host keeps its capture.
+- Integrate the experimental firmware 4.x path from [PR #85](https://github.com/Darkatek7/ProsperoSunshine/pull/85)
+  (issue 75). The contributor tested H.264 at 1080p60, audio and controller input on 4.03.
+  4.00 to 4.51 take a 0x230-byte capture record of their own (offsets from PBS-Payload's 4.03 profile, GPL-3.0), and 4.03's
+  libScePad hands the controller state over through a 16-byte request: the host tries the 24-byte one first and the short
+  one when that is refused, so 13.00 and 10.20 send what they always did. On 4.x HEVC, HDR and 1440p/4K are not offered (no
+  ReadVideo2, no such mode: those switches say "No effect here" and a client that asks gets 1080p), the 150 Mbit/s and
+  below-1080p switches stay, and the firmware probe knows the record. One console, 4.03, one client; the limits and the
+  round still to run are in [docs/firmware-4.md](docs/firmware-4.md). Thanks to @M4rk-Rent0n.
+- Report audio pauses, failed error correction and presentation time across the largest video arrival gap.
+
+### 0.9.6 audio and controller work
+
+- Show live source levels and the requested audio layout on the dashboard.
+- Separate captured haptic activity from native blocks accepted for transmission and send failures.
+  The controller speaker and discrete surround remain open investigations.
+
+## 1.0.0-rc.1 (local tests)
+
+- Stream reports now retain the candidate version, including the debug suffix.
+- The [two-hour stream check](tools/moonlight/README.md#two-hour-stream-check) compares received and decoded frames, elapsed video time and audio packet counts.
+
 ## 0.9.4 (2026-12-12)
 
 This release includes the 0.9.2 and 0.9.3 development milestones.

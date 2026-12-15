@@ -49,7 +49,7 @@ schickt dort heute Nullen, auch die Null-Quaternion.
 (gemessen), der Block ist gleich aufgebaut (die Felder, die `pad.c` schreibt, gegen den Code geprüft). Die Bibliothek
 verlangt dort `scePadInit` vor ihrem eigenen Anlegen (`0x80920005` sonst); `pad.c` geht wie auf 13.00 direkt an `/dev/hid`.
 `pad.c` probiert beim ersten Insert beide Formen und merkt sich die, die geht. Mit der kurzen Form bewegt sich auf der
-Startseite der Fokus (Sonde) und der Controller spielt über Moonlight.
+Startseite der Fokus (Sonde) und der Controller spielt über Moonlight. Weiteres zu 4.x: `docs/firmware-4.md`.
 
 ## Wertebereiche und Einheiten
 

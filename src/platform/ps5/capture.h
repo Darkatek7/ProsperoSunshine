@@ -75,6 +75,12 @@ typedef struct {
 } ps_capture_video_config;
 void ps_capture_build_config(uint8_t *record, const ps_capture_video_config *config, uint32_t output, int variant);
 ptrdiff_t ps_capture_record_shift(void);
+// Firmware 4.x (legacy4_record.h) has a record of its own, so the shift above means nothing there (it says -0x20). For anything
+// that builds or reads the record by offset (the firmware probe): whether this firmware has it, the size the record declares
+// and where the video out mode sits, on any firmware.
+int ps_capture_legacy_record(void);
+size_t ps_capture_record_size(void);
+size_t ps_capture_mode_offset(void);
 // Research: raw result of the last sceAvcap2OpenVideo, and sceAvcap2ChangeScanInResolution at runtime.
 int ps_capture_last_open_rc(void);
 int ps_capture_change_scan_in(ps_capture *session, uint32_t resolution);

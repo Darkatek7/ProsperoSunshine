@@ -8,6 +8,63 @@ Die älteren Einträge (bis 4. November 2026) und die ersten Nachweise nach Road
 Überschriften in [`docs/status-archive.md`](docs/status-archive.md). Verweise auf `STATUS.md` mit einer Überschrift, die
 hier fehlt (etwa in Code-Kommentaren), meinen diese Datei. „Archiv“ unten heißt ebenfalls diese Datei.
 
+## 1.0.0-rc.2 auf 13.00
+
+15. Dezember 2026. Lokaler Kandidat auf Basis von 1e0802bd mit den Änderungen aus 0.9.5 und 0.9.6, App 01.000.045.
+PS5-Startbildschirm, Linux-Testclient im LAN, 1080p60, 10 Mbit/s. Beide Hosts liefen aus dem Speicher,
+der installierte 0.9.4 blieb unverändert und lief danach wieder. Jeder Lauf wurde mit
+`tools/moonlight/soak_check.py` ausgewertet: vollständig dekodiert, keine fehlenden Bildnummern, keine Pause
+ab 100 ms, kein fehlgeschlagener FEC-Block.
+
+| Host | Lauf | Bilder | größter Bildabstand | größte Audiolücke |
+| --- | --- | ---: | ---: | ---: |
+| RC2 normal | H.264, 30 s, 1024 Byte | 1794 | 36,9 ms | 28,2 ms |
+| RC2 normal | HEVC, 30 s, 1024 Byte | 1794 | 33,1 ms | 30,4 ms |
+| RC2 Debug | H.264, 30 s, 1024 Byte | 1795 | 38,1 ms | 31,6 ms |
+| RC2 Debug | HEVC, 30 s, 1024 Byte | 1792 | 34,2 ms | 26,4 ms |
+
+Zehn neue Sitzungen zu je sechs Sekunden mit RC2 normal und H.264, Paketgröße für jeweils zwei Läufe im Wechsel
+1024 und 1392 Byte (wie der RC1-Lauf mit dem Aussetzer). Alle zehn kamen zustande, je 357 oder 358 Bilder,
+größter Bildabstand 37,9 ms (1024 Byte) und 36,2 ms (1392 Byte), größte Audiolücke 54,4 ms. Der Aussetzer
+von 1,52 s aus RC1 trat nicht wieder auf. Die Ursache bleibt offen. Nicht geprüft: Firmware 4.x (nur der
+Bericht des Mitwirkenden), HDMI-Standby mit angeschlossenem TV, ein Tailnet-Pfad und die zweistündigen Spieltests.
+
+## 1.0.0-rc.1 auf 13.00
+
+12. Dezember 2026. Lokaler Kandidat auf Basis von 1e0802bd, App 01.000.044.
+PS5 mit abgestecktem HDMI, Linux-Testclient im LAN, 1080p60. Als Vergleich vor dem Upgrade
+liefen zwei getrennt gekoppelte Identitäten auf demselben Rechner mit 0.9.4 und H.264.
+Der erste Client empfing 2273 Bilder in 38 s, der zweite per `/resume` 898 Bilder in 15 s.
+Beide Aufnahmen ließen sich vollständig dekodieren, ohne fehlende Bildnummern oder Audio-Dekodierfehler.
+
+Beim Upgrade von 0.9.4 auf RC1 und zurück stimmten der Host in der App, der installierte Host
+und der Autoload-Slot jeweils bytegenau mit dem erwarteten Build überein. Konfiguration, Kopplungen,
+Geräteprofile, Tastaturprofile und Webanmeldung blieben bytegleich. Die Webdateien entsprachen dem
+Build. Ohne Anmeldung antworteten Übersicht, Status und Pad-Test jeweils mit HTTP 401.
+
+Je 30 s auf dem Startbildschirm, vollständig dekodiert, keine fehlenden Bildnummern, keine Pause ab 100 ms.
+
+| Host | H.264 (Bilder) | HEVC (Bilder) |
+| --- | ---: | ---: |
+| RC1 normal | 1793 | 1790 |
+| RC1 Debug aus dem Speicher | 1794 | 1789 |
+| 0.9.4 nach Rückkehr auf App 01.000.043 | 1794 | nicht wiederholt |
+
+Mit RC1 normal empfingen beide gekoppelten Clients gleichzeitig H.264. Der erste lief 38 s (2274 Bilder),
+der zweite 15 s per `/resume` (899 Bilder). Keine Lücken, keine Pause ab 100 ms, kein gemeldeter Audioverlust.
+
+Zehn neue Sitzungen zu je sechs Sekunden, abwechselnd HEVC und H.264, 10 Mbit/s, Paketgröße
+abwechselnd für jeweils zwei Läufe 1024 und 1392 Byte. Alle zehn kamen zustande, 3536 Bilder
+vollständig dekodiert. **Offener Befund im achten Lauf** (H.264, 1392 Byte). Zwischen Bild 119 und 120
+lagen beim Client 1521,456 ms, die Präsentationszeit stieg nur um 16,723 ms. Danach kamen 97 Bilder
+in 100 ms an. Der Client meldete zwei Audioverluste und einen fehlgeschlagenen FEC-Block im Ton.
+In den übrigen neun Läufen betrug der größte Bildabstand 36,587 ms. Die Ursache ist offen.
+Mit derselben Paketgröße wiederholen und Zeitstempel von Sender und Empfänger vergleichen.
+
+Der Langzeittest mit Mario 64 (H.264, 8 Mbit/s, 1024 Byte) wurde auf Wunsch nach rund 52 Minuten
+beendet. Der letzte Zwischenstand lag bei 186761 Bildern nach 3118 s. Teardown wurde nicht gestartet.
+Die zweistündigen Läufe bleiben offen. 0.9.4 läuft wieder, Kopplungen und Einstellungen sind unverändert.
+
 ## 0.9.2 bis 0.9.4 lokal auf 13.00
 
 12. Dezember 2026, PS5-Startbildschirm, HDMI abgesteckt, Linux-Testclient im LAN. Die lokalen Hosts

@@ -28,6 +28,7 @@ public:
         if (rc < 0) shared_->mark_failed();
         return rc;
     }
+    void mark_stalled() override { shared_->mark_failed(); }
     int request_keyframe() override {
         return shared_->exclusive([](ps_capture *s) { return ps_capture_request_keyframe(s); });
     }

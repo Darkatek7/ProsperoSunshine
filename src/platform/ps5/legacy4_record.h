@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// EXPERIMENTAL, never run on a console: the Avcap2 video record of firmware 4.00 to 4.51, as the PBS-Payload project
-// describes it (payload/src/platform/ps5/offset/403.c: request 0x230, rate block 0x90/0x68, image block 0x148/0xe8,
-// width/height 0x168/0x16c, paste 0x190, video out mode 0x218, mask mode 0x21c; tools/data/ps5_firmware_offsets.json).
-// Only facts are taken, no code. Their "synthetic" request is built here: constructor constants are left out, the mode
-// group (0xf8 up to 0x148, with the request kind at 0x100) stays zero.
-// What the firmware probe measured on 4.03 supports this layout: the words the validator guards there are 0x80, 0x100,
-// 0x21c and 0x228 (9.60 and 13.00: 0x80, 0x168, 0x1d8, 0x2a8), and 0x100, 0x21c and 0x228 are this layout's kind, mask
-// mode and mask mode + 0xc. libSceAvcap2's OpenVideo sits at 0x340 on 4.03, as that profile says.
-// Open: PBS reports that the service rejected even a byte-identical copy of the constructor's own request on 4.03
-// (0x81950001, their issue 42), and that 4.x may want kind 1 with four descriptor pointers valid inside the process that
-// built them. Nothing here has opened OpenVideo on a 4.x console yet. Portable.
+// The Avcap2 video record of firmware 4.00 to 4.51, as the PBS-Payload project describes it (payload/src/platform/ps5/offset/403.c:
+// request 0x230, rate block 0x90/0x68, image block 0x148/0xe8, width/height 0x168/0x16c, paste 0x190, video out mode 0x218,
+// mask mode 0x21c; tools/data/ps5_firmware_offsets.json). Found on 4.03 and contributed, with the pad change that goes with
+// it, by the contributor of PR 85 (issue 75). Only facts are taken, no code. Their "synthetic" request is built here:
+// constructor constants are left out, the mode group (0xf8 up to 0x148, with the request kind at 0x100) stays zero.
+// Measured on one console, 4.03, by that contributor with Moonlight for Windows: OpenVideo and Start return 0, and H.264
+// 1080p60 with game audio streamed for 320 s and 389 s; the rate fields work (39717 kbit/s sent for 38988 asked). Not tried:
+// HEVC (4.03 has no ReadVideo2), 1440p, 4K, modes below 1080p and the other 4.x versions. The firmware probe fits the layout:
+// the words the validator guards on 4.03 are 0x80, 0x100, 0x21c and 0x228 (9.60 and 13.00: 0x80, 0x168, 0x1d8, 0x2a8), and
+// 0x100, 0x21c and 0x228 are this layout's kind, mask mode and mask mode + 0xc. libSceAvcap2's OpenVideo sits at 0x340 on
+// 4.03, as that profile says. docs/firmware-4.md has the rest.
+// Open: PBS reports that the service rejected even a byte-identical copy of the constructor's own request on 4.03 (0x81950001,
+// their issue 42), so 4.x may be picky about what else is in the record; this layout is the one that worked. Portable.
 #ifndef PROSPERO_LEGACY4_RECORD_H
 #define PROSPERO_LEGACY4_RECORD_H
+#include "../../../app/src/psapp/experimental_list.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -21,12 +24,13 @@
 #define PS_LEGACY4_RATE_OFFSET 0x90
 #define PS_LEGACY4_IMAGE_OFFSET 0x148
 
-// 4.00 to 4.51 (4.03: 0x4030000). 5.x has another size (0x298) and is not covered.
-static inline int ps_legacy4_firmware(uint32_t firmware) { return firmware >= 0x04000000u && firmware < 0x05000000u; }
+// 4.00 to 4.51 (4.03: 0x4030000), the rule the app's switches use (ps_exp_legacy4). 5.x has another size (0x298), not covered.
+static inline int ps_legacy4_firmware(uint32_t firmware) { return ps_exp_legacy4(firmware); }
 
 // The host's resolution (1 = 640x360, 2 = 960x540, 3 = 1280x720, 4 = 1920x1080, 5 = 2560x1440, 6 = 3840x2160) as the
 // capture service of 4.x numbers it: 480, 640, 960, 1280, 1920, 3840 wide, so 360p to 1080p keep their numbers, 2160p is 5,
-// and there is no 1440p (it becomes 1080p).
+// and there is no 1440p (it becomes 1080p). The host asks for nothing above 1080p there (the switch for it does nothing, and
+// capture_mode.hpp caps a client's request), so 5 and 6 only come from the firmware probe, from the profile and untested.
 static inline uint32_t ps_legacy4_resolution(uint32_t resolution)
 {
     if (resolution >= 6) return 5;

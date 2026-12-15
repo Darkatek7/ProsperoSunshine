@@ -209,7 +209,8 @@ void record_hook(uint8_t *record, size_t capacity, ptrdiff_t shift, void *) {
     hook.called = true;
     hook.shift = shift;
     memcpy(hook.seen, record, capacity);
-    hook.video_out_mode = get32(record, static_cast<size_t>(0x2a0 + shift));
+    // 4.x has its own record, where 0x2a0 + shift is not the mode (ps_capture_mode_offset knows both).
+    hook.video_out_mode = get32(record, ps_capture_mode_offset());
     if (hook.rewrite) {
         ps_probe_layout l = hook.layout;
         l.video_out_mode = hook.video_out_mode;
@@ -407,6 +408,14 @@ std::string cell(const Result &r) {
 
 // The high halves of the record's 64-bit size headers: zero, but writing them breaks the header, not a field.
 bool header_high_half(size_t at, const ps_probe_layout &l) {
+    if (l.legacy4) {
+        // 4.x: the record, the first block, the rate block (its size and its descriptor size), the image block, the paste
+        // block and the 64-bit 0x10 of the mask mode's tail.
+        for (const size_t h : {size_t{0}, size_t{8}, size_t{0x90}, size_t{0x98}, size_t{0x148}, size_t{0x150}, size_t{0x190},
+                               size_t{0x220}})
+            if (at == h + 4) return true;
+        return false;
+    }
     std::vector<size_t> headers = {0, 8, 0x30, 0x38, 0x50, 0x88, 0xb8};
     if (l.inner_headers) headers.insert(headers.end(), {0xc0, 0xe0, 0x100, 0x120});
     for (const size_t h : {0x1e8, 0x1f0, 0x218, 0x2a8}) headers.push_back(static_cast<size_t>(static_cast<ptrdiff_t>(h) + l.shift));
@@ -435,6 +444,7 @@ struct Findings {
     int host_slices = 0;
     long qp_none = 0, qp_fine = 0;                           // bytes without QP fields and with 20/24
     int qp_52_fails = -1;
+    int rate_follows = -1;  // 4.x: the rate fields change what the encoder sends
     int bitrate_breaks = -1;
     int hevc_minimal = -1;
     std::string modes_ok;
@@ -454,6 +464,7 @@ struct Working {
     bool found = false;
     ptrdiff_t shift = 0;
     bool inner = false, rate = false;
+    bool legacy4 = false;  // 4.x: its own record, and none of the three above applies
 } working;
 bool layout_tried;
 // The host's own combination (its shift, with inner headers and rate fields from 13.00 on) is among those that start. On
@@ -461,6 +472,8 @@ bool layout_tried;
 bool host_layout_starts;
 
 ps_probe_layout working_layout(uint32_t codec = 0, uint32_t resolution = 4, uint32_t timing = 1, uint32_t ten_bit = 0) {
+    if (working.legacy4)
+        return ps_probe_legacy4_layout(resolution, timing, resolution >= 5 ? 182 : 180, video_out_mode, 6000000, 6720000);
     return layout_for(working.shift, working.inner, working.rate, codec, resolution, timing, ten_bit, 6000000, 6720000);
 }
 
@@ -578,17 +591,26 @@ void phase_host() {
     host_shift = ps_capture_record_shift();
     if (hook.called) {
         video_out_mode = hook.video_out_mode;
-        const size_t size = static_cast<size_t>(0x2e0 + host_shift);
+        const bool legacy4 = ps_capture_legacy_record() != 0;
+        const size_t size = ps_capture_record_size();
         note("host record (%zu bytes): %s", size, hex(hook.seen, size).c_str());
-        const ps_probe_layout l = ps_probe_host_layout(host_shift, 0, 4, 1, 0, 180, video_out_mode, 6000000, 6720000, PS_EXP_STANDARD);
+        ps_probe_layout l = legacy4 ? ps_probe_legacy4_layout(4, 1, 180, video_out_mode, 6000000, 6720000)
+                                    : ps_probe_host_layout(host_shift, 0, 4, 1, 0, 180, video_out_mode, 6000000, 6720000,
+                                                           PS_EXP_STANDARD);
         uint8_t mine[PS_CAPTURE_RECORD_CAPACITY];
+        // 4.x: the smallest QP in the rate block (0xac) follows the bitrate, as 10.x's QP does.
+        if (legacy4) l.qp_idr = get32(hook.seen, PS_LEGACY4_RATE_OFFSET + 0x1c);
         ps_probe_build_record(mine, sizeof mine, &l);
         // A host that sets 10.x's QP (0xc4/0xc8) writes them from the bitrate; the probe sets them per attempt.
-        if (host_shift < 0) memcpy(mine + ps_qp_offset(host_shift), hook.seen + ps_qp_offset(host_shift), 8);
+        if (host_shift < 0 && !legacy4) memcpy(mine + ps_qp_offset(host_shift), hook.seen + ps_qp_offset(host_shift), 8);
         size_t at = 0;
         while (at < size && mine[at] == hook.seen[at]) at++;
-        out("record shift %+td (total %#zx), video out mode %#x; probe builder %s", host_shift, size, video_out_mode,
-            at == size ? "matches configure()" : "DIFFERS from configure()");
+        if (legacy4)
+            out("record of 4.x (total %#zx, legacy4_record.h), video out mode %#x at %#zx; probe builder %s", size,
+                video_out_mode, ps_capture_mode_offset(), at == size ? "matches configure()" : "DIFFERS from configure()");
+        else
+            out("record shift %+td (total %#zx), video out mode %#x; probe builder %s", host_shift, size, video_out_mode,
+                at == size ? "matches configure()" : "DIFFERS from configure()");
         if (at != size) note("builder differs at %#zx", at);
     } else {
         out("configure() never ran: the open failed before it (step %s)", r.step.c_str());
@@ -780,8 +802,37 @@ void phase_symbols() {
     }
 }
 
+// Firmware 4.x has one record (legacy4_record.h), so there is no scan over sizes and headers: the host's own record, open only,
+// then started, is the whole question. What the other phases find on 4.x (guards, rate, modes) builds on it.
+void phase_layout_legacy4() {
+    progress("layout");
+    layout_tried = true;
+    out("");
+    out("== Record layout of 4.x (legacy4_record.h, %#x bytes): open only, then started; 13.00's sizes and headers are not tried",
+        PS_LEGACY4_RECORD_SIZE);
+    working = {false, 0, false, false, true};
+    Try t = working_try("layout 4.x open only");
+    t.open_only = true;
+    const Result checked = run(t);
+    out("  open only: %s",
+        !checked.opened() && checked.step == "open only" ? "accepted" : ("refused at " + outcome(checked)).c_str());
+    Try start = working_try("start 4.x");
+    const Result r = run(start);
+    out("  start: %s", r.opened() ? outcome(r).c_str() : ("Start " + outcome(r)).c_str());
+    if (r.opened() && r.frames > 0) {
+        working.found = true;
+        host_layout_starts = true;
+    }
+    out(working.found ? "working layout: the record of 4.x"
+                      : "the record of 4.x doesn't start: the rest uses it all the same, and capture phases fail the same way");
+}
+
 // Which record layouts the validator takes (open only), then which of those start and deliver frames.
 void phase_layout() {
+    if (ps_capture_legacy_record()) {
+        phase_layout_legacy4();
+        return;
+    }
     progress("layout");
     layout_tried = true;
     out("");
@@ -899,9 +950,10 @@ void phase_values() {
     const ps_probe_layout l = working_layout();
     uint8_t record[PS_CAPTURE_RECORD_CAPACITY];
     const size_t size = ps_probe_build_record(record, sizeof record, &l);
-    const size_t end = std::min(size, static_cast<size_t>(0x198 + working.shift));
+    // 13.00's family: from the end of the 0xb8 block up to 0x198 (shifted); 4.x: its whole record from 0x30.
+    const size_t end = l.legacy4 ? size : std::min(size, static_cast<size_t>(0x198 + working.shift));
     std::string changed, failed;
-    for (size_t at = 0xbc; at + 4 <= end; at += 4) {
+    for (size_t at = l.legacy4 ? 0x30 : 0xbc; at + 4 <= end; at += 4) {
         if (get32(record, at) || header_high_half(at, l)) continue;
         Try t = working_try("value 2 at " + std::to_string(at));
         t.words = {{at, 2}};
@@ -928,7 +980,31 @@ void phase_rate() {
     progress("rate");
     out("");
     out("== Rate and QP");
-    if (working.rate) {
+    if (working.legacy4) {
+        // 4.x: the rate block at 0x90 has the average, the peak and the QP bounds (issue 75: 39717 kbit/s sent for 38988 asked).
+        long low = 0, high = 0;
+        for (const uint32_t average : {3000000u, 20000000u, 50000000u}) {
+            Try t = working_try("4.x rate " + std::to_string(average / 1000) + " kbit/s");
+            t.layout.average = average;
+            t.layout.peak = average / 100 * 112;
+            t.idr_every = 6;
+            const Result r = run(t);
+            if (r.opened() && average == 3000000u) low = r.bytes;
+            if (r.opened() && average == 20000000u) high = r.bytes;
+            out("  rate block at %u kbit/s: %s, %ld kbit/s delivered", average / 1000, outcome(r).c_str(), r.kbit(1000));
+        }
+        if (low && high) found.rate_follows = high > low * 2;
+        for (const uint32_t qp : {35u, 28u, 20u}) {
+            Try t = working_try("4.x smallest QP " + std::to_string(qp));
+            t.layout.average = 20000000u;
+            t.layout.peak = 22400000u;
+            t.layout.qp_idr = qp;
+            t.idr_every = 6;
+            const Result r = run(t);
+            out("  smallest QP %u at 20000 kbit/s: %s, %ld kbit/s delivered, largest frame %d", qp,
+                r.opened() ? outcome(r).c_str() : ("fail at " + outcome(r)).c_str(), r.kbit(1000), r.largest);
+        }
+    } else if (working.rate) {
         for (const uint32_t average : {3000000u, 20000000u}) {
             Try t = working_try("rate fields " + std::to_string(average / 1000) + " kbit/s");
             t.layout.average = average;
@@ -943,8 +1019,10 @@ void phase_rate() {
         const Result r = run(t);
         out("13.00's rate fields on the working layout: %s", r.opened() ? outcome(r).c_str() : ("fail at " + outcome(r)).c_str());
     }
+    // 10.x's QP fields (0xc4/0xc8) are not 4.x's: there is no such pair in its record.
     const std::pair<uint32_t, uint32_t> pairs[] = {{0, 0}, {36, 40}, {28, 32}, {20, 24}, {52, 0}};
     for (const auto &q : pairs) {
+        if (working.legacy4) break;
         Try t = working_try("QP " + std::to_string(q.first) + "/" + std::to_string(q.second));
         if (q.first) t.words.push_back({ps_qp_offset(working.shift), q.first});
         if (q.second) t.words.push_back({ps_qp_offset(working.shift) + 4, q.second});
@@ -956,7 +1034,7 @@ void phase_rate() {
         out("  QP at 0xc4/0xc8 %u/%u: %s, %ld kbit/s, largest frame %d", q.first, q.second, r.opened() ? outcome(r).c_str() : ("fail at " + outcome(r)).c_str(),
             r.kbit(1000), r.largest);
     }
-    out("  (on 10.20: bytes grow as the QP falls, and 52 fails Start with 0x80c78000: 0xc4/0xc8 are QP)");
+    if (!working.legacy4) out("  (on 10.20: bytes grow as the QP falls, and 52 fails Start with 0x80c78000: 0xc4/0xc8 are QP)");
     // A client can lower or raise its bitrate during a stream. On 13.00 raising it above the opening rate kills the channel;
     // on 10.20 the same rate went through and 20 Mbit/s killed it (0x80c78000 on the next read).
     for (const uint32_t to : {0u, 20000000u}) {
@@ -978,6 +1056,10 @@ void phase_rate() {
 void phase_qp_steps() {
     progress("qp");
     out("");
+    if (working.legacy4) {
+        out("== QP pairs: not run on 4.x, its record has the QP bounds in the rate block (the rate phase tries them)");
+        return;
+    }
     out("== QP pairs at %#zx, bytes in 1 s with an IDR every 6 frames", ps_qp_offset(working.shift));
     const std::pair<uint32_t, uint32_t> pairs[] = {{0, 0}, {36, 40}, {30, 34}, {27, 31}, {24, 28}, {21, 25}, {18, 22}, {15, 19}, {12, 16}, {10, 14}, {8, 12}};
     for (const auto &q : pairs) {
@@ -991,6 +1073,11 @@ void phase_qp_steps() {
 
 void phase_rate_search() {
     progress("ratesearch");
+    if (working.legacy4) {
+        out("");
+        out("== Rate search: not run on 4.x, whose record is not 13.00's family (the rate phase covers its rate block)");
+        return;
+    }
     out("");
     out("== Rate search: bytes in 1 s with an IDR every 6 frames");
     long baseline = 0;
@@ -1072,6 +1159,11 @@ void phase_rate_search() {
 void phase_codecs() {
     progress("codecs");
     out("");
+    if (working.legacy4) {
+        // The record of 4.x has no codec or bit depth word (nothing in PBS's profile names one), and 4.03 has no ReadVideo2.
+        out("== Codecs: not run on 4.x, H.264 only (the symbols phase lists the missing exports, ReadVideo2 among them on 4.03)");
+        return;
+    }
     out("== Codecs on the working layout");
     struct Case {
         const char *name;
@@ -1110,8 +1202,12 @@ void phase_modes() {
     out("== Modes on the working layout (resource 182 from 1440p, HEVC purpose 6 from 1440p, as the host does)");
     const std::pair<uint32_t, uint32_t> modes[] = {{1, 1}, {2, 1}, {3, 1}, {4, 0}, {5, 1}, {6, 1}};
     const char *names[] = {"360p60", "540p60", "720p60", "1080p30", "1440p60", "2160p60"};
+    if (working.legacy4)
+        out("  4.x: H.264 only. 1440p is 1080p in that record (no 2560 wide mode) and 2160p is numbered 5 there; the host asks for "
+            "neither");
     for (uint32_t codec = 0; codec < 2; codec++)
         for (size_t i = 0; i < 6; i++) {
+            if (working.legacy4 && codec == 1) continue;
             Try t;
             t.label = std::string(codec ? "HEVC " : "H.264 ") + names[i];
             t.rewrite = true;
@@ -1156,7 +1252,14 @@ void summary() {
     out("");
     out("== Summary: what the host needs on this firmware");
     out("host's own code: H.264 %s, HEVC 8-bit %s, HEVC 10-bit %s", yes_no(found.host_h264), yes_no(found.host_hevc8), yes_no(found.host_hevc10));
-    if (working.found) {
+    if (working.legacy4) {
+        out(working.found ? "record: the host's record of 4.x (%#x bytes, legacy4_record.h) starts"
+                          : "record: the record of 4.x did not start; see capture.log for the step that failed",
+            PS_LEGACY4_RECORD_SIZE);
+        if (found.rate_follows >= 0)
+            out("rate fields of 4.x (rate block at 0x90): %s (20 Mbit/s against 3 Mbit/s)",
+                found.rate_follows ? "the encoder follows them" : "no clear effect");
+    } else if (working.found) {
         if (!host_layout_starts &&
             (working.shift != host_shift || working.inner != (host_shift >= 0) || working.rate != (host_shift >= 0)))
             out("record: CHANGE record_shift() to %+td (total %#tx), inner headers %s, rate fields %s (the host has %+td)", working.shift,
@@ -1245,7 +1348,7 @@ int main() {
     if (wanted("host")) phase_host();
     if (wanted("symbols")) phase_symbols();
     if (wanted("layout")) phase_layout();
-    else working = {false, host_shift, host_shift >= 0, host_shift >= 0};
+    else working = {false, host_shift, host_shift >= 0, host_shift >= 0, ps_capture_legacy_record() != 0};
     if (wanted("guards")) phase_guards();
     if (wanted("values")) phase_values();
     if (wanted("rate")) phase_rate();

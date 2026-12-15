@@ -80,6 +80,14 @@ int main() {
     s = state("experimental_large_modes", 0x10200040u, "1");
     assert(s.firmware_switch && !s.locked && s.state == "On" && s.help == psapp::find_option("experimental_large_modes")->help);
     assert(state("experimental_large_modes", 0x10200040u).state == "Off");
+    // 4.x: the switches that can't work say so, in the app's words; the rate and the small modes stay switches.
+    for (const char *key : {"experimental_hevc", "experimental_hdr", "experimental_large_modes"}) {
+        s = state(key, 0x04030000u, "1");
+        assert(s.firmware_switch && s.locked && s.state == "No effect here" && s.help.find("Firmware 4.x") == 0);
+    }
+    s = state("experimental_high_bitrate", 0x04030000u, "1");
+    assert(s.firmware_switch && !s.locked && s.state == "On");
+    assert(!state("experimental_small_modes", 0x04030000u).locked);
     // An unknown firmware keeps every switch: the host decides.
     s = state("experimental_hevc", 0);
     assert(s.firmware_switch && !s.locked);

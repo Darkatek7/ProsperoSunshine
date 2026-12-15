@@ -281,7 +281,9 @@ def overview():
     record = {
         "host": {"version": "0.0.0", "commit": "mock", "firmware": "13.00", "name": "PS5", "port": 47989,
                  "settings_pending": False, "follow_size_default": False},
-        "status": {"capture_unstable": False, "running": "1" if streams else "0", "app": "PS5 Screen" if streams else "",
+        "status": {"audio": {"source_channels": 12, "requested_channels": 6, "rms": [0.015, 0.023, 0, 0, 0, 0],
+                             "haptics": {"mode": "native", "state": "waveform", "packets": 234, "active_packets": 50, "blocks_sent": 181, "send_failures": 0}},
+                   "capture_unstable": False, "running": "1" if streams else "0", "app": "PS5 Screen" if streams else "",
                    "pending": "1" if BUSY else "0", "lan": "0", "address": "192.0.2.10" if streams else "",
                    "client": "Living room PC" if streams else ""},
         "pairings": [{"id": "1" * 32, "name": "Tablet", "address": "192.0.2.44"},

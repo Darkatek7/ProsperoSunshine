@@ -147,3 +147,26 @@ The report measures callbacks on the client clock, including the first frame aft
 elapsed-time bitrate of received video payload (excluding the initial frame), arrival intervals and missing
 frame numbers. p95 and p99 use nearest rank. A pause of 100 ms or more counts even if all frame numbers
 arrive. These intervals include client scheduling and buffering. They do not measure display latency.
+
+### Two-hour stream check
+
+Use a paired client and a free host. Pick an app ID from `pair.py info` and a unique tag per run.
+The example attaches a controller without sending button presses. Quit at the end can close the game
+if the host has that option enabled. Allow space for both raw audio and video. Keep the smoke log
+private as it contains session keys.
+
+```bash
+umask 077
+DOCKER_ARGS="--network host" OUT_TAG=long1 VIDEO_FORMAT=hevc \
+  STREAM_ARGS="--no-script --hevc --bitrate 8000 --packet-size 1024 --timing-log out/long1.csv" \
+  bash tools/moonlight/run_smoke.sh "$HOST" 7260 --appid "$APPID" >out/long1.log 2>&1
+python3 tools/moonlight/soak_check.py out/long1.log out/long1.csv --codec hevc >out/long1.json
+```
+
+For H.264 omit `--hevc` and change both codec values to `h264`. The extra minute allows for startup.
+The checker requires 7200 seconds from first to last video arrival by default. It checks the codec,
+frame counts, missing frame numbers, audio packet counts, decoder results and stream termination.
+A pause of at least 100 ms, failed error correction or an audio drop requires review even if every
+video frame decodes. Exit codes are 0 for a pass, 1 for issues in the JSON report and 2 for unusable input. Check the
+reported resolution, frame rate and long pauses separately. Record the title and scene alongside
+the report. A menu loop only exercises streaming for that scene.

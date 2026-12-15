@@ -1,6 +1,6 @@
 # ProsperoSunshine Roadmap
 
-Stand: 12. Dezember 2026, Release 0.9.4. Dieses Dokument sagt, was als Nächstes kommt. Was ausgeliefert ist, steht in
+Stand: 15. Dezember 2026, Release 0.9.4, lokal 1.0.0-rc.2. Dieses Dokument sagt, was als Nächstes kommt. Was ausgeliefert ist, steht in
 `CHANGELOG.md`, was live geprüft ist, in `STATUS.md` (Kurzfassung und „Offen und bekannte Grenzen“). Ziel und Regeln für das
 PS5-Backend: `PLAN.md`. Bei Widersprüchen gilt für Fakten `STATUS.md`, für Reihenfolge und Abnahme dieses Dokument.
 
@@ -24,12 +24,36 @@ in 0.9.0 ein.
 | 0.9.2 | Eingabe (#72, #74, #77) | Astro Bot auf der Weltkarte mit echtem DualSense prüfen, L2/R2 und Boost vergleichen. Layoutwechsel während des Spiels und Zurückholen am lokalen Pad testen. Ein gesperrtes Profil bleibt gesperrt. |
 | 0.9.3 | Einrichtung und Sprachen (#76) | Erstinstallation aus dem Store bis zum ersten Stream ohne Hilfe. Deutsche und chinesische Texte auf Mobilgerät prüfen lassen. Fehlende Texte und Konsolenhinweise ergänzen. |
 | 0.9.4 | Stabilität und Leistung | Bildabstände und Aussetzer mit H.264 und HEVC messen, erneute Verbindungen prüfen, längere Sitzung mit Log auswerten. |
+| 0.9.5 | Stabilität und Firmware 4.x | Leere Videolesungen, Wiederverbindungen, HDMI-Standby und 4.03 getrennt prüfen. |
+| 0.9.6 | Audio und Controller | Quellpegel und Haptikzähler im Web prüfen. Getrennte Kanäle und Lautsprecher erst nach Messung zusagen. |
 | 1.0 RC | Unterstützte Kombinationen festlegen | Zwei Spiele jeweils mindestens zwei Stunden mit Log, zehn Wiederverbindungen, ein zweiter Client, Upgrade mit erhaltenen Kopplungen und Rückkehr zur vorherigen Version. Ergebnis je Firmware und Client in der Matrix. |
 | 1.0 | Freigabe | Keine offenen Abstürze, Datenverluste oder reproduzierbaren Blockaden in zugesagten Kombinationen. Release-Dateien aus der CI erneut auf der Konsole prüfen. Bekannte Grenzen in README und Release-Hinweisen benennen. |
 
 Für 1.0 bleibt der Ruhemodus außerhalb der Zusage. 120 fps, Lautsprecher am Controller und weitere Firmware-Ports
 sind eigene Untersuchungen. Native Haptik und Neigungssteuerung bleiben bis zum Test im Spiel je Client ausgewiesen.
 Ein fehlender Test auf einer weiteren Firmware schränkt die Zusage ein.
+
+## Abnahme von 1.0.0-rc.2
+
+0.9.5 und 0.9.6 sind Entwicklungsschritte im Kandidaten. Der stabile Download bleibt 0.9.4.
+
+- Firmware 13.00, Linux-Testclient im LAN. Normal und Debug mit beiden Codecs, Pakete zu 1024 und
+  1392 Byte unter H.264 im Wechsel. Auf Pausen in Bild und Ton prüfen.
+- HDMI-Standby mit angeschlossenem TV prüfen, CEC an und aus, 4K und 1080p. Über einen echten
+  Tailnet-Pfad den [Vergleich](docs/stream-report.md) mit denselben Client-Einstellungen wiederholen.
+- Firmware 4.03 durch den Mitwirkenden testen lassen. Angaben zu anderen 4.x-Versionen bleiben offen.
+- Vor 1.0 stehen die beiden vollständigen Spieltests, Upgrade und Rückkehr mit den finalen Paketen aus.
+  Den gestoppten RC1-Lauf nicht als zweistündigen Nachweis zählen.
+
+## Abnahme von 1.0.0-rc.1
+
+Der erste Durchlauf betrifft Firmware 13.00 und den Linux-Testclient im LAN.
+[Prüfbereich](docs/firmware-matrix.md#prüfbereich-für-100-rc1) und [Messungen](STATUS.md#100-rc1-auf-1300)
+getrennt nach Build und Client festhalten. Für beide Spiele zählen jeweils mindestens 7200 Sekunden
+zwischen erstem und letztem Bild. Pausen ab 100 ms auswerten, auch wenn keine Bildnummer fehlt.
+Bei einem Abbruch den betroffenen Lauf nach der Korrektur vollständig wiederholen.
+Vor Freigabe den Aussetzer beim achten Verbindungsaufbau mit H.264 und 1392 Byte nachprüfen.
+Dazu erneute Verbindungen mit derselben Einstellung und mit 1024 Byte vergleichen.
 
 ## Stand nach den lokalen Tests bis 0.9.4
 

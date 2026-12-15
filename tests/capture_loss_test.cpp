@@ -10,6 +10,24 @@ using namespace std::chrono_literals;
 int main() {
     const CaptureLossTracker::Clock::time_point start{};
 
+    {
+        using Action = prospero::CaptureSilence::Action;
+        prospero::CaptureSilence silence;
+        assert(silence.observe(CaptureStatus::timeout, start) == Action::wait);
+        assert(silence.observe(CaptureStatus::timeout, start + 2999ms) == Action::wait);
+        assert(silence.observe(CaptureStatus::frame, start + 3s) == Action::wait);
+        for (int attempt = 0; attempt < 4; ++attempt) {
+            const auto t = start + 4s + attempt * 30s;
+            assert(silence.observe(CaptureStatus::timeout, t) == Action::wait);
+            assert(silence.observe(CaptureStatus::timeout, t + 3s) == (attempt < 3 ? Action::reopen : Action::give_up));
+        }
+        assert(silence.observe(CaptureStatus::frame, start + 100s) == Action::wait);
+        assert(silence.observe(CaptureStatus::timeout, start + 101s) == Action::wait);
+        assert(silence.observe(CaptureStatus::revoked, start + 102s) == Action::wait);
+        assert(silence.observe(CaptureStatus::timeout, start + 105s) == Action::wait);
+        assert(silence.observe(CaptureStatus::timeout, start + 108s) == Action::reopen);
+    }
+
     // Ordinary capture transitions, idle reads and a stopped session do not raise a warning.
     {
         CaptureLossTracker tracker;

@@ -347,6 +347,9 @@ button.inline-link {
 .signal { margin: 0 0 .55rem; color: var(--ok); font-weight: 650; font-size: .9rem; }
 .signal::before { content: ''; display: inline-block; margin-right: .55rem; width: .56rem; height: .56rem; border-radius: 50%; background: currentColor; }
 .signal.offline { color: var(--warn); }
+.channel-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: .5rem 1rem; }
+.channel-level { display: flex; align-items: center; gap: .5rem; font-size: .88rem; }
+.channel-level meter { flex: 1; width: 0; min-width: 2rem; }
 .live-panel { border-top: 1px solid var(--line); margin-top: 1.25rem; padding-top: 1rem; }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: .8rem; margin: 1.25rem 0 0; }
 .metrics dt { color: var(--muted); font-size: .9rem; }

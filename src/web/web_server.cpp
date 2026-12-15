@@ -2,6 +2,7 @@
 #include "web/web_server.hpp"
 #include "apps/app_access.hpp"
 #include "apps/titles.hpp"
+#include "audio/audio_diagnostics.hpp"
 #include "control/uuid_lines.hpp"
 #include "input/keyboard_pad.hpp"
 #include "input/pad_test.hpp"
@@ -706,6 +707,34 @@ void routes(Server &server, State &state, ControlServer &control, const std::sha
         const auto lines = ok_lines(control.handle("STATUS", ControlServer::Caller::web));
         auto result = lines.empty() ? json::object() : json(status(lines.front()));
         result["capture_unstable"] = video::capture_unstable();
+        const auto audio = audio_capture_status();
+        const auto haptics = haptic_diagnostics.status(HapticDiagnostics::Clock::now());
+        const char *mode = "off";
+        switch (haptics.mode) {
+        case HapticMode::off: break;
+        case HapticMode::rumble: mode = "rumble"; break;
+        case HapticMode::native: mode = "native"; break;
+        }
+        const char *state = "off";
+        switch (haptics.state) {
+        case HapticState::off: break;
+        case HapticState::idle: state = "idle"; break;
+        case HapticState::waiting: state = "waiting"; break;
+        case HapticState::blocked: state = "blocked"; break;
+        case HapticState::unavailable: state = "unavailable"; break;
+        case HapticState::rumble: state = "rumble"; break;
+        case HapticState::waveform: state = "waveform"; break;
+        }
+        result["audio"] = {{"source_channels", audio.source_channels},
+                           {"requested_channels", audio.requested_channels},
+                           {"rms", std::vector<double>(audio.rms.begin(), audio.rms.begin() + audio.source_channels)},
+                           {"haptics",
+                            {{"mode", mode},
+                             {"state", state},
+                             {"packets", haptics.packets},
+                             {"active_packets", haptics.active_packets},
+                             {"blocks_sent", haptics.blocks_sent},
+                             {"send_failures", haptics.send_failures}}}};
         return result;
     };
     get("^/api/status$", [host_status](const Response &response, const Request &) {

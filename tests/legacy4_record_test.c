@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The record of firmware 4.x (platform/ps5/legacy4_record.h) against the offsets of PBS-Payload's 4.03 profile, and its use in
-// capture.c: size, blocks, resolution numbers, the video out mode, and no change for other firmwares.
+// capture.c: size, blocks, resolution numbers, the video out mode, and no change for other firmwares. Test by the contributor
+// of PR 85; the rule for which firmware it is and the host's other sides of 4.x (switches, probe) are in capture_firmware_test.c.
 #include "fake_avcap.h"
 #include "platform/ps5/legacy4_record.h"
 #include <assert.h>
@@ -12,6 +13,13 @@ int main(void)
 {
     assert(ps_legacy4_firmware(0x04030000u) && ps_legacy4_firmware(0x04000042u) && ps_legacy4_firmware(0x04510001u));
     assert(!ps_legacy4_firmware(0x03200004u) && !ps_legacy4_firmware(0x05000040u) && !ps_legacy4_firmware(0x13000040u));
+    // The same rule as the app's, with the major version read apart from the lists above: 4.x and nothing else.
+    static const uint32_t rests[] = {0x000000u, 0x000001u, 0x030000u, 0x510001u, 0xffffffu};
+    for (uint32_t major = 0; major < 0x20; major++)
+        for (size_t r = 0; r < sizeof rests / sizeof rests[0]; r++) {
+            const uint32_t firmware = major << 24 | rests[r];
+            assert(ps_legacy4_firmware(firmware) == (major == 4) && ps_exp_legacy4(firmware) == (major == 4));
+        }
     assert(ps_legacy4_resolution(1) == 1 && ps_legacy4_resolution(4) == 4 && ps_legacy4_resolution(5) == 4 &&
            ps_legacy4_resolution(6) == 5);
 
@@ -39,6 +47,10 @@ int main(void)
                                  .qp_min = 21};
     ps_legacy4_build(p, &u);
     assert(get32(p, 0x18) == 5 && get32(p, 0x168) == 3840 && get32(p, 0x16c) == 2160 && get32(p, 0xac) == 21);
+    // 30 fps: bits per frame follow the frame rate.
+    const ps_legacy4_config h = {.resolution = 3, .timing = 0, .resource = 180, .video_out_mode = 0x10, .average = 3000000, .peak = 3360000};
+    ps_legacy4_build(p, &h);
+    assert(get32(p, 0xa8) == 3360000ull * 1001 / 30000 && get32(p, 0x168) == 1280 && get32(p, 0x16c) == 720);
 
     // Through capture.c.
     static const uint32_t legacy[] = {0x04030000u, 0x04500005u};
@@ -53,6 +65,15 @@ int main(void)
         assert(get64(q, 0) == 0x230 && get32(q, 0x218) == 0x10 && get32(q, 0x18) == 4 && get32(q, 0x28) == 180);
         assert(get32(q, 0xa0) == 6000000 && get32(q, 0x21c) == 2);
         for (size_t k = 0x230; k < sizeof q; k++) assert(q[k] == 0x55);  // nothing written beyond the record
+        assert(ps_capture_legacy_record() && ps_capture_record_size() == 0x230 && ps_capture_mode_offset() == 0x218);
     }
+    // Other firmware gets its record as before: 13.00's size and mode offset, 10.20's shift.
+    fake_firmware = 0x13000040u;
+    assert(!ps_capture_legacy_record() && ps_capture_record_size() == 0x2e0 && ps_capture_mode_offset() == 0x2a0);
+    fake_firmware = 0x10200006u;
+    assert(!ps_capture_legacy_record() && ps_capture_record_size() == 0x2c8 && ps_capture_mode_offset() == 0x288);
+    fake_firmware = 0x09600004u;
+    assert(!ps_capture_legacy_record() && ps_capture_record_size() == 0x2c0 && ps_capture_mode_offset() == 0x280);
+    printf("PASS: the record of 4.x (0x230 bytes, PBS-Payload's offsets), through capture.c, and the firmware rule\n");
     return 0;
 }

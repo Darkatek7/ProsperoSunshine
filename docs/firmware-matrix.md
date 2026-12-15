@@ -1,5 +1,32 @@
 # Firmware-Matrix
 
+## Prüfbereich für 1.0.0-rc.2
+
+Stand 15. Dezember 2026. Abnahme am Startbildschirm auf 13.00 im LAN mit Linux-Testclient.
+[Controller und Audio](controller-compatibility.md) getrennt nach Client und Messweg.
+Für 4.03 liegen Messungen am Beitrag zu PR 85 vor. Der integrierte Kandidat braucht dort einen eigenen Test.
+Bei [5.1 auf 13.00](https://github.com/Darkatek7/ProsperoSunshine/issues/18#issuecomment-7707041014) meldete
+das Display sechs LPCM-Kanäle. Die Pegelproben im Log von 0.9.4 zeigten nur auf den ersten beiden Kanälen Signal.
+
+## Prüfbereich für 1.0.0-rc.1
+
+Stand 12. Dezember 2026. Die erste Abnahme gilt für Firmware 13.00, Linux-Testclient auf Basis von
+Moonlight Common C im LAN, 1920 × 1080 bei 60 Hz und abgestecktes HDMI. Die Messungen stehen in
+[STATUS.md](../STATUS.md#100-rc1-auf-1300).
+
+| Firmware | Client und Verbindung | Ergebnis für RC1 |
+| --- | --- | --- |
+| 13.00 | Linux-Testclient im LAN, H.264 und HEVC | Normal und Debug je 30 s geprüft, Upgrade und Rückkehr mit erhaltenen Kopplungen geprüft |
+| 13.00 | Zwei gekoppelte Linux-Testclients, H.264 | 15 s gleichzeitig ohne Lücke |
+| 13.00 | Linux-Testclient, zehn neue Sitzungen | Zehn Verbindungen, einmal 1,52 s Bildpause mit Audioverlust. Langzeittests offen |
+| 10.20 | PS5 Pro der zweiten Prüfstation | Frühere Messungen, kein RC1-Lauf |
+| Weitere | Alle | Kein RC1-Nachweis |
+
+Die Tests mit zwei Identitäten laufen auf einem Linux-Rechner. Für andere Moonlight-Programme,
+Fernzugriff, TV-Standby und Eingabe mit einem echten DualSense sind eigene Messungen nötig.
+
+## Frühere Versionen
+
 Stand: 10. November 2026, Host 0.6.0; am 20. November 2026 ergänzt um 12.40 (Issue 62, Diagnosebericht mit Host 0.6.6), am
 22. November um 11.40 (Issue 61, Diagnoseberichte mit Host 0.6.6 und Messungen des Nutzers), am 29. November um 8.60
 (Issue 57), 12.20 (Issue 64), den späteren Stand von 11.20 (Issue 37) und 13.60 (Issue 1) und um die Clients. Dafür sind
@@ -27,7 +54,8 @@ Host dort schickt (`record_shift` in `capture.c`); „Vermutung“ heißt, dass 
 
 | Firmware | Host startet | Bild H.264 | HEVC | HDR | Modi über / unter 1080p | Bitrate | Ton Stereo | Raumklang | Eingabe | App | Nachweis |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 4.00 (`0x4000042`), Datensatz `0x2c0` (Vermutung) | Bericht (Diagnosebericht 0.5.0: `host ready`, Pairing) | geht nicht: `OpenVideo` `0x81950009` mit dem Datensatz von 9.60 (0.5.0), `0x81950001` mit dem von 13.00 (0.2.4) | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | Bericht (Diagnosebericht aus der App) | Issue 40, Nutzer mit Diagnosebericht |
+| 4.03, Datensatz `0x230` | Bericht | Bericht (Windows, 1080p60, 320 und 389 s) | deaktiviert | deaktiviert | über 1080p deaktiviert, darunter ungeprüft | Bericht | Bericht | ungeprüft | Bericht (virtuelles Pad) | ungeprüft | [PR 85](https://github.com/Darkatek7/ProsperoSunshine/pull/85), Issue 75 |
+| 4.00 (`0x4000042`), ab RC2 `0x230` ungeprüft | Bericht (Diagnosebericht 0.5.0: `host ready`, Pairing) | geht nicht: `OpenVideo` `0x81950009` mit dem Datensatz von 9.60 (0.5.0), `0x81950001` mit dem von 13.00 (0.2.4) | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | Bericht (Diagnosebericht aus der App) | Issue 40, Nutzer mit Diagnosebericht |
 | 8.40 (`0x8400005`), Datensatz `0x2c0` (Vermutung) | Bericht (Log 0.2.4: `host ready`, Pairing) | geht nicht: `OpenVideo` `0x81950008` mit dem Datensatz von 13.00 (0.2.4), Ressource 180 aktiv. Mit `0x2c8` (Testbuild `v0.3.1-fw840-1`) und `0x2c0` (ab 0.4.1) ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | Bericht (Log: `game audio via Avcap2`, ob Ton ankam, steht nicht da) | ungeprüft | ungeprüft | Bericht (App 01.000.015 installiert) | Issue 23, Nutzer mit Hostlog |
 | 8.60 (`0x8600004`), Datensatz `0x2c0` (Vermutung) | Bericht (Diagnosebericht 0.6.6: Host läuft und streamt) | Bericht (Diagnosebericht: 1080p bei Ausgabe `0x10`, `OpenVideo` 0, `Start` 0, erstes Bild nach 10 ms mit 34 Slices; laut Nutzer Bild am iPad, am Fernseher mit Aussetzern, am PC nicht, was zu den 34 Slices und den Hardware-Decodern unter Windows passt, vom Nutzer nicht mit Software-Decodierung gegengeprüft) | geht nicht: der erste HEVC-Stream scheiterte am ersten Bild (`first frame rc=0xffffffff`), der Host nahm HEVC bis zum Neustart zurück; ob 8.60 `sceAvcap2ReadVideo2` fehlt, ist offen | ungeprüft | ungeprüft | Bericht (Diagnosebericht: keine Rate-Felder, QP 21/25 bei `0xac`) | Bericht (Diagnosebericht: `OpenAudio` 0, `audio Start` 0; laut Nutzer Ton) | ungeprüft | ungeprüft | Bericht (Diagnosebericht aus der App 01.000.027) | Issue 57, Nutzer mit Diagnosebericht |
 | 9.60 (`0x9600004`, nicht Pro), Datensatz `0x2c0` | Bericht (Mitwirkender, Fork auf 0.4.1, Kernel-Log) | Bericht (Sonde; 1080p60 mit Moonlight für Android, Fork auf 0.3.4) | Bericht (Sonde 8 und 10 Bit; Stream im Spiel, Fork auf 0.4.1); im Host nur mit Schalter | Bericht (2 Minuten HEVC HDR im Spiel, Fork auf 0.4.0) | über: Bericht (Sonde: 1440p ja, im Spiel Rückfall auf 1080p); 2160p geht nicht: `0x81950008` bei `video out mode` `0x34`. Unter: Bericht (Sonde: 360p bis 720p) | Bericht (Sonde: keine Rate-Felder, QP in `0xac`/`0xb0` wirkt, `SetVideoBitrate` wirkungslos bis 12 Mbit/s, ab 16 Kanal weg) | Bericht (Stream mit Ton, Fork) | ungeprüft | Bericht (Controller, Fork; Trigger mit Artemis) | Bericht (die App sieht `/data` nicht; Brücke `FILE`/`INSTALL` im Fork geprüft, seit 0.4.1 im Host) | `STATUS.md` „Firmware-Sonde auf 9.60“, Issue 30, Mitwirkender mit Sondenbericht und Logs |
@@ -44,7 +72,7 @@ Host dort schickt (`record_shift` in `capture.c`); „Vermutung“ heißt, dass 
 | 14.00, 14.10, Datensatz `0x2e0` (Vermutung) | ungeprüft (das SDK kennt die Kernel-Offsets) | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | keiner |
 | neuer als 14.10 | ungeprüft; laut Code des SDK endet der Host vor seiner ersten Zeile (unten) | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | keiner |
 
-Die übrigen 4.x-, 8.x- und 9.x-Versionen bekommen denselben Datensatz wie 4.00 und 8.40 (`0x2c0`), 10.00 bis 10.60 den von
+Die übrigen 4.x-Versionen bekommen `0x230`. 8.x- und 9.x-Versionen bekommen denselben Datensatz wie 8.40 (`0x2c0`), 10.00 bis 10.60 den von
 10.20, 11.x bis 13.20 den von 13.00, 13.40 bis 13.99 den von 13.60; keine davon ist berichtet.
 
 ## Clients

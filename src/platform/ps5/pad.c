@@ -110,7 +110,7 @@ uint32_t ps_pad_device_id(const ps_pad *pad)
 // The insert request has two forms. 13.00 and 10.20 take 0x8018482C with a 0x18-byte request ({u32 handle; u64 state*;
 // u8 0}). 4.03's libScePad (scePadVirtualDeviceInsertData at 0x9ad0, read from the console) calls 0x8010482C with a 0x10-byte
 // request, {u32 handle; u64 state*}, and the block is laid out the same; the other number answers an error there. The
-// form that works is found on the first insert and kept, so no firmware table is needed.
+// form that works is found on the first insert and kept, so no firmware table is needed (issue 75, docs/firmware-4.md).
 #define IOCTL_INSERT_SHORT 0x8010482CUL
 static int insert_form; // 0: not known yet, 1: 0x18-byte request, 2: 0x10-byte request
 
@@ -135,13 +135,12 @@ static int insert(ps_pad *pad)
     const int form = __atomic_load_n(&insert_form, __ATOMIC_RELAXED);
     if (form == 1) return insert_long(pad);
     if (form == 2) return insert_short(pad);
-    int rc = insert_long(pad);
+    const int rc = insert_long(pad);
     if (rc == 0) {
         __atomic_store_n(&insert_form, 1, __ATOMIC_RELAXED);
         return 0;
     }
-    const int short_rc = insert_short(pad);
-    if (short_rc == 0) {
+    if (insert_short(pad) == 0) {
         __atomic_store_n(&insert_form, 2, __ATOMIC_RELAXED);
         return 0;
     }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Sunshine's audio for the PS5 (platf::audio_control): game audio from Avcap2, shared by every stream's microphone,
 // and paced silence while there is none.
+#include "audio/audio_diagnostics.hpp"
 #include "audio/audio_meter.hpp"
 #include "audio/channel_map.hpp"
 #include "platform/ps5/capture.h"
@@ -69,9 +70,9 @@ struct audio_hub {
     std::condition_variable arrived;
     std::vector<avcap_mic *> mics;
     avcap_mic *reader = nullptr;
-    int source_channels = 2;  // of the channel the reader opened: 2 (type 0) or 12 (type 3)
     int wanted_channels = 2;  // the widest layout any microphone asks for
     bool surround_enabled = false;  // the app's Surround switch
+    prospero::AudioCaptureLevels levels;
     // Type 3's level per channel, logged every 30 s: which channels carry sound on a console with surround output.
     std::array<double, prospero::kAvcapSurroundChannels> squares{};
     std::size_t frames = 0;
@@ -98,6 +99,14 @@ public:
         else if (!mic->shared_ || !mic->open_channel(mic->wanted_channels()))
             mic->retry_at_ = std::chrono::steady_clock::now() + 500ms;
         return mic;
+    }
+
+    static prospero::AudioCaptureStatus status() {
+        std::lock_guard lock(hub_.mutex);
+        const auto *reader = hub_.reader;
+        const int requested = hub_.mics.empty() ? 0 : hub_.wanted_channels;
+        if (!reader || reader->generation_ != reader->shared_->generation()) return {0, requested};
+        return hub_.levels.status(reader->source_channels_, requested, std::chrono::steady_clock::now());
     }
 
     ~avcap_mic() override {
@@ -198,9 +207,14 @@ private:
         std::lock_guard lock(hub_.mutex);
         if (open) {
             hub_.reader = this;
+            hub_.levels.reset();
+            hub_.levels_at = {};
+            hub_.squares = {};
+            hub_.frames = 0;
             pending_.clear();
         } else if (hub_.reader == this) {
             hub_.reader = nullptr;
+            hub_.levels.reset();
             hub_.arrived.notify_all();
         }
     }
@@ -209,10 +223,12 @@ private:
     // doesn't lag.
     void hand_out(const float *samples, size_t count) {
         std::lock_guard lock(hub_.mutex);
-        const int source = hub_.source_channels;
+        const int source = source_channels_;
         const size_t frames = count / static_cast<size_t>(source);
         hub_.meter.read(samples, frames, source);
-        if (source == prospero::kAvcapSurroundChannels) log_levels(samples, frames);
+        const auto now = std::chrono::steady_clock::now();
+        const auto squares = hub_.levels.read(samples, frames, source, now);
+        if (source == prospero::kAvcapSurroundChannels) log_levels(squares, frames, now);
         for (avcap_mic *mic : hub_.mics) {
             const size_t most = 48000 / 5 * static_cast<size_t>(mic->channels_);
             prospero::map_channels(samples, source, frames, mic->channels_, mic->pending_);
@@ -240,12 +256,11 @@ private:
     }
 
     // Caller holds hub_.mutex.
-    static void log_levels(const float *samples, size_t frames) {
+    static void log_levels(const prospero::AudioCaptureLevels::Squares &squares, size_t frames,
+                           std::chrono::steady_clock::time_point now) {
         constexpr int n = prospero::kAvcapSurroundChannels;
-        for (size_t i = 0; i < frames; ++i)
-            for (int c = 0; c < n; ++c) hub_.squares[c] += static_cast<double>(samples[i * n + c]) * samples[i * n + c];
+        for (int c = 0; c < n; ++c) hub_.squares[c] += squares[c];
         hub_.frames += frames;
-        const auto now = std::chrono::steady_clock::now();
         if (now < hub_.levels_at) return;
         if (hub_.levels_at != std::chrono::steady_clock::time_point{} && hub_.frames) {
             std::string line;
@@ -290,11 +305,6 @@ private:
             BOOST_LOG(info) << "PS5 audio: 12 channels from the console for "sv << channels_ << " speakers"sv;
         }
         source_channels_ = source;
-        {
-            std::lock_guard lock(hub_.mutex);
-            hub_.source_channels = source;
-            hub_.levels_at = {};
-        }
         generation_ = generation;
         set_open(true);
         return true;
@@ -375,3 +385,5 @@ public:
 std::unique_ptr<audio_control_t> audio_control() { return std::make_unique<silent_audio_control>(); }
 
 }
+
+prospero::AudioCaptureStatus prospero::audio_capture_status() { return platf::avcap_mic::status(); }
