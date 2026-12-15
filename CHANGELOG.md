@@ -13,7 +13,7 @@
   one when that is refused, so 13.00 and 10.20 send what they always did. On 4.x HEVC, HDR and 1440p/4K are not offered (no
   ReadVideo2, no such mode: those switches say "No effect here" and a client that asks gets 1080p), the 150 Mbit/s and
   below-1080p switches stay, and the firmware probe knows the record. One console, 4.03, one client; the limits and the
-  round still to run are in [docs/firmware-4.md](docs/firmware-4.md). Thanks to @M4rk-Rent0n.
+  round still to run are in [docs/firmware-4.md](docs/firmware-4.md). Thanks to the contributor of PR 85.
 - Report audio pauses, failed error correction and presentation time across the largest video arrival gap.
 
 ### 0.9.6 audio and controller work
