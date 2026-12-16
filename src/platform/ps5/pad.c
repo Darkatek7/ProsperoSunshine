@@ -9,6 +9,8 @@
 //   delete  0x80104850  { u8 op = 5; u32 handle @8 }
 //   output  0x80684830  { u32 handle; u64 pointers to 12 out-fields } (libScePad 0xdd70, Remote Play's only reader)
 #include "pad.h"
+#include "legacy4_record.h"
+#include <ps5/kernel.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -110,7 +112,8 @@ uint32_t ps_pad_device_id(const ps_pad *pad)
 // The insert request has two forms. 13.00 and 10.20 take 0x8018482C with a 0x18-byte request ({u32 handle; u64 state*;
 // u8 0}). 4.03's libScePad (scePadVirtualDeviceInsertData at 0x9ad0, read from the console) calls 0x8010482C with a 0x10-byte
 // request, {u32 handle; u64 state*}, and the block is laid out the same; the other number answers an error there. The
-// form that works is found on the first insert and kept, so no firmware table is needed (issue 75, docs/firmware-4.md).
+// form that works is found on the first insert and kept (issue 75, docs/firmware-4.md). Only 4.x tries the short form:
+// on 13.00 and 10.20 a first insert that fails for another reason must not send a request those firmwares never take.
 #define IOCTL_INSERT_SHORT 0x8010482CUL
 static int insert_form; // 0: not known yet, 1: 0x18-byte request, 2: 0x10-byte request
 
@@ -140,6 +143,7 @@ static int insert(ps_pad *pad)
         __atomic_store_n(&insert_form, 1, __ATOMIC_RELAXED);
         return 0;
     }
+    if (!ps_legacy4_firmware(kernel_get_fw_version())) return rc;
     if (insert_short(pad) == 0) {
         __atomic_store_n(&insert_form, 2, __ATOMIC_RELAXED);
         return 0;

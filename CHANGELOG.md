@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The virtual controller's short insert request (firmware 4.x) is tried only on 4.x. On 13.00 and 10.20 a failed first
+  insert no longer sends it.
+- When a virtual controller reaches no one, the log says whether its profile is still signed in and whether anyone is in front.
+
+### Documentation
+
+- Firmware 4.03 was tested with 1.0.0-rc.2 by a contributor ([issue 75](https://github.com/Darkatek7/ProsperoSunshine/issues/75)):
+  ten H.264 1080p60 streams with sound and controller without a missing frame, four capture losses each reopened in
+  about 0.4 s, the 150 Mbit/s and below-1080p switches work, 1440p and 4K requests end as 1080p60. The firmware probe ran fully;
+  the validator refuses one more record word (0x170), and the refused set varies between runs (`docs/firmware-4.md`).
+- Firmware 13.42 is listed as a user report: host 0.9.4 streams H.264 at 1080p60, the app doesn't start (issue 87).
+- README, Pairing: how to pair and set the web login without the app, over the control socket, with a PowerShell variant.
+
 ## 1.0.0-rc.2 (2026-12-15, pre-release)
 
 ### 0.9.5 stability and compatibility work

@@ -712,9 +712,17 @@ static void note_unseated(input_raw_t &input, int nr, bus_owner_t seen, bool sea
     if (input.unseated_since[nr].time_since_epoch().count() == 0) input.unseated_since[nr] = now;
     if (input.unseated_told[nr] || now - input.unseated_since[nr] < unseated_after) return;
     input.unseated_told[nr] = true;
+    // Whether the profile is still signed in, and whether anyone is in front, tells a sign-out at the console from a bus that
+    // only stopped saying (issue 75: once on 4.03, right after the console took the capture back). Yes or no only, no ids.
+    const auto answer = [](int rc) { return rc < 0 ? "unknown"sv : rc ? "yes"sv : "no"sv; };
+    uint32_t front = 0;
+    const int front_rc = ps_profile_foreground(&front);
     BOOST_LOG(warning) << "PS5 virtual pad "sv << nr
                        << ": the console no longer gives it to the profile the host seated it in, or to any other; its input reaches "
-                          "no one (another controller may have taken the profile, or it was signed out on the console)"sv;
+                          "no one (another controller may have taken the profile, or it was signed out on the console). Profile "
+                          "signed in: "sv
+                       << answer(ps_profile_signed_in(input.seat[nr])) << ", someone in front: "sv
+                       << answer(front_rc < 0 ? front_rc : front != 0);
 }
 
 void keep_owners(input_raw_t &input) {

@@ -8,7 +8,7 @@ the PS5 screen, game audio and controller input over your LAN.
 > **Stable [0.9.4](https://github.com/Darkatek7/ProsperoSunshine/releases/tag/v0.9.4) · Development [1.0.0-rc.2](CHANGELOG.md)**
 > Pairing, H.264, HEVC and HDR from 360p up to 4K at 30 or 60 fps, game audio, controller, keyboard and mouse input work end to end
 > with Moonlight on PC, in the browser (Moonlight Web) and on iPhone. For measured results and remaining issues on firmware 13.00, see [test notes](STATUS.md). Firmware 10.20 was tested by a contributor at 1080p. Users report streams on
-> 8.60, 9.60, 10.40, 11.20, 11.40, 12.20, 12.40, 12.70, 13.40 and 13.60, not measured here ([what is verified](#what-is-verified)). A second device can join a running stream as another player, in its own codec, dynamic range or resolution up to 1080p. Not every client or game has
+> 8.60, 9.60, 10.40, 11.20, 11.40, 12.20, 12.40, 12.70, 13.40, 13.42 and 13.60, not measured here ([what is verified](#what-is-verified)). A second device can join a running stream as another player, in its own codec, dynamic range or resolution up to 1080p. Not every client or game has
 > been tried.
 
 ## How it works
@@ -64,8 +64,9 @@ more by being a good one. Per function and with the sources: [`docs/firmware-mat
 | 12.40 | user reports with diagnostics | HEVC and HDR up to 4K60 |
 | 12.70 | user report with diagnostics | HEVC at 1080p |
 | 13.40 | user report with a log | H.264 at 1080p |
+| 13.42 | user report with a log (issue 87) | Host 0.9.4 streams H.264 at 1080p60 with sound. One capture loss after about 49 s, reopened in 1.9 s. The app doesn't start (CE-105773-3, cause unknown); pairing worked through the control socket (see [Pairing](#pairing)) |
 | 13.60 | user reports with diagnostics | H.264, HEVC and HDR up to 4K at a 4K TV; sound is stereo |
-| 4.03 | [contributor tests](https://github.com/Darkatek7/ProsperoSunshine/pull/85) | H.264 at 1080p60, game audio and virtual controller on the contributor build. Experimental in RC2. |
+| 4.03 | [contributor tests](https://github.com/Darkatek7/ProsperoSunshine/pull/85), tested with 1.0.0-rc.2 by a contributor ([issue 75](https://github.com/Darkatek7/ProsperoSunshine/issues/75)) | H.264 at 1080p60 with game audio and virtual controller: ten streams without a missing frame. 1440p and 4K requests end as 1080p60; the 150 Mbit/s and below-1080p switches work. HEVC and HDR aren't offered. Not measured here. |
 | 4.00, 8.40 | user reports with logs | Earlier releases failed to open capture. The new 4.x path still needs a 4.00 test. |
 | 14.00 and newer | none | No report |
 
@@ -115,8 +116,26 @@ bundled copy in sync.
 1. In Moonlight, pick the console, or add it by its IP address (`<console-ip>`), and start pairing. Moonlight shows a PIN.
 2. Enter the PIN in the ProsperoSunshine app on the PS5 (option A). The app then asks for a name for the device, because Moonlight
    sends the same one, `roth`, from every device. Press Options to keep the suggested name.
-3. Without the app, approve it through the control socket from the same machine, or from the LAN if you enabled it
-   (see below): `printf 'PIN 1234\n' | nc <console-ip> 47995`.
+3. Without the app (it doesn't start on your firmware, or you don't use it), approve it through the control socket
+   ([Development control socket](#development-control-socket)). It listens on the console only; to reach it from your PC:
+   1. Create the empty file `/data/prosperosunshine/control_lan` over FTP.
+   2. Restart the host (send it to the ELF loader again, or restart the console).
+   3. Send the PIN from the PC, on Linux or macOS:
+      `printf 'PIN 1234\n' | nc <console-ip> 47995`
+
+      On Windows in PowerShell:
+
+      ```powershell
+      $c = New-Object Net.Sockets.TcpClient('<console-ip>', 47995); $s = $c.GetStream()
+      $w = New-Object IO.StreamWriter($s); $w.Write("PIN 1234`n"); $w.Flush()
+      (New-Object IO.StreamReader($s)).ReadLine(); $c.Close()
+      ```
+
+   The same way, `WEBLOGIN SET <user> <password>` sets the web page's login; the page then starts at
+   `https://<console-ip>:47990`.
+
+   **Warning:** while `control_lan` exists, anyone in your LAN can pair a device, change the web login and stop the host.
+   Delete the file when you are done and restart the host.
 
 On the web page, **Go to pairing** takes you to the four-digit PIN field. **Copy host address** uses
 the hostname you opened in the browser and the streaming port. If several requests are waiting, pick the

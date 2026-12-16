@@ -19,6 +19,27 @@ zum Porten: `docs/firmware-porting.md`, die Sonde: `docs/firmware-probe.md`.
   Ende des Streams liefert 0 (vorher -2). Der Block (0xa8 Bytes) ist wie auf 13.00 aufgebaut (`docs/re/pad-input.md`).
   Tastatur und Maus gehen auf 4.03 schon immer (eigene ioctls).
 
+## Prüfrunde mit 1.0.0-rc.2 (4.03, Bericht des Mitwirkenden vom 15. Dezember 2026, Issue 75)
+
+Die Runde aus dem Abschnitt „Prüfrunde auf 4.03“ unten ist gelaufen, mit dem Release 1.0.0-rc.2 auf derselben Konsole. Das sind
+Angaben des Mitwirkenden aus seinem Kommentar, hier nicht nachgemessen.
+
+- **H.264 1080p60** mit Spielton und Controller: zehn Streams ohne fehlendes Bild. Vier Aufnahmeverluste (Lesefehler und
+  Statusfehler, nicht die Wiederherstellung nach leeren Lesungen), je in etwa 0,4 s neu geöffnet. Der Audiokanal öffnete in 15 bis 20 ms neu.
+- **1440p und 4K verlangt:** beide liefen als 1080p60.
+- **Schalter „150 Mbit/s“:** wirkt. 99 bis 119 Mbit/s gesendet bei 1080p60, der längste Lauf 161 s bei etwa 107 Mbit/s.
+- **Schalter „Unter 1080p“:** wirkt. 720p60, bis etwa 118 Mbit/s.
+- **Virtuelles Pad:** zehnmal von zehn sauber hinzugefügt und entfernt. Einmal, 2,8 s nach einem Aufnahmeverlust, schrieb das Log,
+  die Konsole gebe das virtuelle Pad nicht mehr an sein Profil („its input reaches no one“), bis zum nächsten Stream.
+- **Firmware-Sonde** (144 s, vollständig): Der Datensatz von 4.x öffnet und startet. Rate 3/20/50 Mbit/s verlangt, 3,9/11,1/34,1
+  geliefert. `SetVideoBitrate` rc=0. Kleinster QP 20 bei 20 Mbit/s gab 17,1 Mbit/s (QP 35: 10,6; QP 28: 11,2). H.264-Modi mit Bildern:
+  360p60, 540p60, 720p60, 1080p30, 1440p60, 2160p60. Zwecke 1, 2, 5, 6 und 7 ok. Ressourcen 180, 185 und 182 ok, 177 und 175
+  liefern `0x80c78000`.
+- **Wächter:** Der Validator wies die Wörter `0x80`, `0x100` und `0x170` ab (roh `0x81950001` bei `OpenVideo`). `0x170` ist neu. Der Host
+  schreibt `0x170` auf 4.x nie (zwischen der Höhe bei `0x16c` und dem Block bei `0x190`). `0x21c` und `0x228`, im früheren Lauf
+  abgewiesen, wurden diesmal nicht abgewiesen: die abgewiesene Menge schwankt zwischen Läufen.
+- **Nicht versucht:** HEVC und HDR (auf 4.x ohnehin nicht angeboten).
+
 ## Der Datensatz
 
 Die Offsets und Konstanten stammen aus dem 4.03-Profil von PBS-Payload (GPL-3.0, `payload/src/platform/ps5/offset/403.c`; nur
@@ -75,7 +96,7 @@ Form gegangen ist.
 
 - **Eine Konsole, eine Version.** 4.03 ist gemessen, 4.00 und 4.51 nicht (Zeilen „guess“ in `tests/capture_firmware_test.c`; PBS hat
   für beide denselben Datensatz). Firmware 5.x hat eine andere Größe (`0x298`) und bekommt weiter den Datensatz von 9.60, ungeprüft.
-- **Nicht versucht auf 4.03:** HEVC, HDR, 1440p, 4K, Modi unter 1080p, Bitraten über 50 Mbit/s, Clients außer Moonlight für Windows.
+- **Nicht versucht auf 4.03:** HEVC, HDR, Clients außer Moonlight für Windows. Modi unter 1080p, Bitraten über 50 Mbit/s und die Anfragen für 1440p/4K sind im Bericht oben (nicht hier gemessen).
 - **PBS meldet** (Issue 42 von PBS-Payload), dass der Dienst auf 4.03 sogar eine bytegenaue Kopie der eigenen Anfrage des Konstruktors
   mit `0x81950001` abwies, und dass 4.x „Art 1“ mit vier Deskriptor-Zeigern wolle, die im bauenden Prozess gültig sind. Der Aufbau
   hier ist der „synthetische“ von PBS, und der ging; wer mehr in den Datensatz schreibt, kann ihn verderben.
@@ -86,7 +107,7 @@ Form gegangen ist.
 - **Kernel-Version:** `sceKernelGetSystemSwVersion` meldet in der Homebrew-Umgebung „9.040.001“; die Firmware (4.03) kommt aus dem Kernel
   (`kernel_get_fw_version`), und danach richtet sich alles hier.
 
-## Prüfrunde auf 4.03 (vereinbart in Issue 75, noch nicht gelaufen)
+## Prüfrunde auf 4.03 (vereinbart in Issue 75, gelaufen am 15. Dezember 2026, Ergebnis oben)
 
 Mit einem Testbuild dieses Stands, auf derselben Konsole:
 

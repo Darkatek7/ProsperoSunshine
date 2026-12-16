@@ -8,6 +8,16 @@ Die älteren Einträge (bis 4. November 2026) und die ersten Nachweise nach Road
 Überschriften in [`docs/status-archive.md`](docs/status-archive.md). Verweise auf `STATUS.md` mit einer Überschrift, die
 hier fehlt (etwa in Code-Kommentaren), meinen diese Datei. „Archiv“ unten heißt ebenfalls diese Datei.
 
+### 1.0.0-rc.2 auf 4.03 (Bericht eines Mitwirkenden, 15. Dezember 2026)
+
+Das ist ein Bericht (Issue 75), hier nicht gemessen. Eine Konsole mit 4.03, Release 1.0.0-rc.2, Details in `docs/firmware-4.md`.
+Zehn H.264-Streams mit 1080p60, Spielton und Controller ohne fehlendes Bild. Vier Aufnahmeverluste (Lese- und Statusfehler), je in
+etwa 0,4 s neu geöffnet, der Audiokanal in 15 bis 20 ms. 1440p und 4K verlangt: als 1080p60 geliefert. „150 Mbit/s“: 99 bis 119 Mbit/s
+gesendet, der längste Lauf 161 s bei etwa 107. „Unter 1080p“: 720p60, bis etwa 118 Mbit/s. Virtuelles Pad zehnmal von zehn sauber
+hinzugefügt und entfernt; einmal 2,8 s nach einem Aufnahmeverlust gab die Konsole es nicht mehr an sein Profil, bis zum nächsten Stream.
+Die Sonde lief in 144 s vollständig: Datensatz von 4.x öffnet und startet, Rate 3/20/50 verlangt, 3,9/11,1/34,1 geliefert, der
+Validator wies diesmal auch `0x170` ab. HEVC und HDR nicht versucht.
+
 ## 1.0.0-rc.2 auf 13.00
 
 15. Dezember 2026. Lokaler Kandidat auf Basis von 1e0802bd mit den Änderungen aus 0.9.5 und 0.9.6, App 01.000.045.

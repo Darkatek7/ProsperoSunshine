@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The virtual pad's insert request (platform/ps5/pad.c) with a fake /dev/hid: 13.00 and 10.20 take the 0x18-byte request and
-// never see the other form; 4.03 refuses it and takes the 0x10-byte one (issue 75), and the form that worked is kept.
+// never see the other form, also when a first insert fails; 4.03 refuses it and takes the 0x10-byte one (issue 75), and the form that worked is kept.
 // pad.c itself is compiled in, with ioctl, open and close replaced.
 #include <assert.h>
 #include <errno.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+
+static uint32_t fake_firmware = 0x13000040u;
+uint32_t kernel_get_fw_version(void) { return fake_firmware; }
 
 #define ioctl fake_ioctl
 #define open fake_open
@@ -102,6 +106,7 @@ int main(void)
 
     // 4.03: the long form is refused once, the short one answers and is the only one sent afterwards.
     reset(FIRMWARE_SHORT);
+    fake_firmware = 0x04030000u;
     assert(ps_pad_open(PS_PAD_NO_USER, &pad) == 0);
     for (int i = 0; i < 5; i++) assert(ps_pad_send(pad, &press) == 0);
     assert(long_calls == 1 && short_calls == 5 && insert_form == 2);
@@ -118,10 +123,15 @@ int main(void)
     // try asks both again, so a pad that wasn't ready yet isn't stuck with one form.
     reset(FIRMWARE_NEITHER);
     assert(ps_pad_open(PS_PAD_NO_USER, &pad) == 0);
+    // On 13.00 a failed first insert sends only the long form and gives its error back.
+    fake_firmware = 0x13000040u;
+    assert(ps_pad_send(pad, &press) == -EAGAIN && long_calls == 1 && short_calls == 0 && insert_form == 0);
+    fake_firmware = 0x04030000u;
+    long_calls = short_calls = 0;
     assert(ps_pad_send(pad, &press) == -EAGAIN && long_calls == 1 && short_calls == 1 && insert_form == 0);
     mode = FIRMWARE_SHORT;
     assert(ps_pad_send(pad, &press) == 0 && insert_form == 2);
     ps_pad_close(pad);
-    printf("PASS: virtual pad insert: the 0x18-byte request where it works, the 0x10-byte one on 4.03, and the form is kept\n");
+    printf("PASS: virtual pad insert: the 0x18-byte request where it works, the 0x10-byte one on 4.03 only, and the form is kept\n");
     return 0;
 }
