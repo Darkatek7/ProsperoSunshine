@@ -68,6 +68,9 @@ inline std::string folder_problem(std::string_view folder)
         return "the folder's name must have 1 to 64 characters";
     if (name == "." || name == "..")
         return "not a folder's name";
+    // The host copies into <folder>.partial first (src/control/data_location.hpp).
+    if (name.size() >= 8 && name.substr(name.size() - 8) == ".partial")
+        return "the folder's name may not end in .partial";
     for (const char c : name)
     {
         const bool fine = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' ||

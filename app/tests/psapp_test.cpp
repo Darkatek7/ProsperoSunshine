@@ -1100,6 +1100,7 @@ static void data_location_tests()
     CHECK(dl::drive_label("/elsewhere") == "/elsewhere");
     CHECK(dl::folder_problem("/mnt/ext1/prosperosunshine").empty());
     CHECK(!dl::folder_problem("/mnt/ext1/prosperosunshine/x").empty());
+    CHECK(!dl::folder_problem("/mnt/ext1/prosperosunshine.partial").empty()); // the host's unfinished copy
     CHECK(dl::file_in("", "sunshine.conf") == "/data/prosperosunshine/sunshine.conf");
     CHECK(dl::file_in("/mnt/ext1/p", "sunshine.conf") == "/mnt/ext1/p/sunshine.conf");
 

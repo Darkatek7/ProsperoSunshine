@@ -43,6 +43,9 @@ static void pointer_and_steps() {
                             "mnt/ext1/x", "/mnt/ext1/a b", "/mnt/ext1/x\n/mnt/ext0/y", "/mnt/ext10/x"})
         assert(parse_pointer(bad).kind == Pointer::Kind::invalid && !parse_pointer(bad).problem.empty());
     assert(parse_pointer("/mnt/usb7/My_Data-1.0").kind == Pointer::Kind::folder);
+    // The name the host copies into first is never a data folder.
+    assert(parse_pointer("/mnt/ext1/prosperosunshine.partial").kind == Pointer::Kind::invalid);
+    assert(parse_step("move /mnt/ext1/x.partial").kind == Step::Kind::invalid);
 
     assert(parse_step("").kind == Step::Kind::none);
     const Step move_step = parse_step("move /mnt/usb0/prosperosunshine\n");
@@ -99,11 +102,22 @@ static void moving(const fs::path &root) {
     put(internal / "control_lan", "");
 
     assert(read_pointer(env).kind == Pointer::Kind::none);
+    // Only a missing pointer means the console's folder; one that can't be read holds the host (here: a folder by its name).
+    fs::create_directory(internal / kPointerName);
+    assert(read_pointer(env).kind == Pointer::Kind::invalid && !read_pointer(env).problem.empty());
+    assert(decide(read_pointer(env).kind, false, 0) == Start::hold);
+    assert(!move(env, "/mnt/ext1/prosperosunshine").ok && !fs::exists(folder));
+    fs::remove(internal / kPointerName);
     assert(holds(env, "internal") == "data" && holds(env, "/mnt/ext1/prosperosunshine") == "empty");
     assert(!data_present(env, "/mnt/ext1/prosperosunshine"));
     assert(move_problem(env, "internal") == "the data is there already");
     assert(!move_problem(env, "/mnt/ext0/prosperosunshine").empty());  // not mounted
     assert(!use_problem(env, "/mnt/ext1/prosperosunshine").empty());   // no data there
+
+    // A copy cut off midway is in <folder>.partial: not taken for the data, and cleared by the next move.
+    put(drive / "prosperosunshine.partial/sunshine_state.json", "{\"root\":{\"uniqueid\":\"HALF\"}}");
+    assert(!data_present(env, "/mnt/ext1/prosperosunshine") && holds(env, "/mnt/ext1/prosperosunshine") == "empty");
+    assert(!use_problem(env, "/mnt/ext1/prosperosunshine").empty());
 
     // To the drive: everything that goes is copied, the rest stays, the pointer names the folder.
     Outcome outcome = move(env, "/mnt/ext1/prosperosunshine");
@@ -112,6 +126,7 @@ static void moving(const fs::path &root) {
     assert(read_pointer(env).kind == Pointer::Kind::folder);
     assert(get(folder / "credentials/cakey.pem") == "KEY" && get(folder / "sunshine.conf") == "upnp = 1\n");
     assert(get(folder / kMarkerName) == kMarkerText);
+    assert(!fs::exists(drive / "prosperosunshine.partial"));
     assert((fs::status(folder / "credentials/cakey.pem").permissions() & fs::perms::all) == key_mode);
     assert(names(internal) == (std::set<std::string>{"control_lan", "data_location", "host_diag.log", "prospero_sunshine.elf"}));
     assert(!fs::exists(folder / "host_diag.log") && !fs::exists(folder / "prospero_sunshine.elf"));
@@ -137,7 +152,7 @@ static void moving(const fs::path &root) {
     fs::create_symlink("/nowhere", folder / "web_login");
     outcome = move(env, "/mnt/usb0/prosperosunshine");
     assert(!outcome.ok && outcome.text.find("the data stays in /mnt/ext1/prosperosunshine") != std::string::npos);
-    assert(!fs::exists(root / "mnt/usb0/prosperosunshine"));
+    assert(!fs::exists(root / "mnt/usb0/prosperosunshine") && !fs::exists(root / "mnt/usb0/prosperosunshine.partial"));
     assert(get(internal / kPointerName) == "/mnt/ext1/prosperosunshine\n" && get(folder / "credentials/cakey.pem") == "KEY");
     fs::remove(folder / "web_login");
 

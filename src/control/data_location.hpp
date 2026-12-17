@@ -53,6 +53,8 @@ inline constexpr const char *kMarkerText =
 // A move back finds earlier data in /data/prosperosunshine (it was left there by a switch to a drive's data): it goes to
 // earlier_data.<n> there, nothing is written over.
 inline constexpr const char *kEarlierPrefix = "earlier_data.";
+// A move to a drive copies into <folder> with this added, and renames it when the copy is whole.
+inline constexpr const char *kPartialSuffix = ".partial";
 // How long the host waits at start for the drive's folder before it holds (keeps waiting with only the control socket).
 inline constexpr int kWaitSeconds = 120;
 
@@ -196,7 +198,9 @@ inline bool read_all(const fs::path &path, std::string &out) {
         const auto n = ::read(fd, buffer, sizeof buffer);
         if (n < 0 && errno == EINTR) continue;
         if (n < 0) {
+            const int error = errno;
             ::close(fd);
+            errno = error;
             return false;
         }
         if (n == 0) break;
@@ -218,6 +222,25 @@ inline bool replace_synced(const fs::path &path, std::string_view bytes) {
     fs::rename(temporary, path, ec);
     if (ec) std::remove(temporary.c_str());
     return !ec;
+}
+
+// Syncs a folder, so that the names made, renamed or removed in it are on the disk: the file's own fsync doesn't cover its
+// entry. Some file systems refuse fsync on a folder (EINVAL); those count as done.
+inline bool sync_folder(const fs::path &folder) {
+    const int fd = ::open(folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0) return false;
+    const bool fine = ::fsync(fd) == 0 || errno == EINVAL || errno == ENOTSUP;
+    ::close(fd);
+    return fine;
+}
+
+// Syncs a copied tree: every folder in it, and the tree itself.
+inline bool sync_tree(const fs::path &top) {
+    std::error_code ec;
+    bool fine = true;
+    for (fs::recursive_directory_iterator it(top, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec))
+        if (it->is_directory(ec) && !it->is_symlink(ec)) fine = sync_folder(it->path()) && fine;
+    return !ec && sync_folder(top) && fine;
 }
 
 // Copies a file or a folder with what is in it. Each file is read back from the target and compared with the source byte
@@ -258,9 +281,20 @@ inline std::string current_folder(const Pointer &pointer) {
     return pointer.kind == Pointer::Kind::folder ? pointer.folder : std::string(kInternal);
 }
 
+// Only a pointer that isn't there means /data/prosperosunshine. One that can't be read (EIO, EACCES, a folder by that name)
+// says nothing about where the data is: invalid, so the host holds rather than make a new identity there.
 inline Pointer read_pointer(const Env &env) {
+    const fs::path path = real(env, kInternal) / kPointerName;
     std::string text;
-    if (!read_all(real(env, kInternal) / kPointerName, text)) return {};
+    errno = 0;
+    if (!read_all(path, text)) {
+        const int error = errno;
+        if (error == ENOENT) return {};
+        Pointer pointer;
+        pointer.kind = Pointer::Kind::invalid;
+        pointer.problem = "can't be read (errno " + std::to_string(error) + ")";
+        return pointer;
+    }
     return psapp::data_location::parse_pointer(text);
 }
 
@@ -270,9 +304,11 @@ inline std::string write_pointer(const Env &env, const std::string &to) {
     std::error_code ec;
     if (to == kInternal) {
         fs::remove(path, ec);
-        return exists_here(path) ? "cannot remove " + path.string() : std::string();
+        if (exists_here(path)) return "cannot remove " + path.string();
+        return sync_folder(path.parent_path()) ? std::string() : "cannot sync " + path.parent_path().string();
     }
     if (!replace_synced(path, psapp::data_location::pointer_text(to))) return "cannot write " + path.string();
+    if (!sync_folder(path.parent_path())) return "cannot sync " + path.parent_path().string();
     const Pointer back = read_pointer(env);
     if (back.kind != Pointer::Kind::folder || back.folder != to) return path.string() + " reads back otherwise";
     return {};
@@ -316,8 +352,16 @@ inline Outcome move(const Env &env, std::string to) {
     const std::string from = current_folder(read_pointer(env));
     const bool to_internal = to == kInternal;
 
-    const fs::path source = real(env, from), target = real(env, to);
+    const fs::path source = real(env, from), final_target = real(env, to);
+    // On a drive the copy goes to <folder>.partial and gets its name only once it is whole and synced, so a copy cut off
+    // midway is never taken for the data (data_present looks at <folder> only). A .partial left by such a cut is ours.
+    fs::path target = final_target;
     std::error_code ec;
+    if (!to_internal) {
+        target += kPartialSuffix;
+        fs::remove_all(target, ec);
+        if (exists_here(target)) return {false, "cannot remove the unfinished copy " + target.string()};
+    }
     std::vector<std::string> made;  // in `target`, taken back on a failure
     bool made_folder = false;
     std::string set_aside;
@@ -334,14 +378,14 @@ inline Outcome move(const Env &env, std::string to) {
                 if (ec) return {false, "earlier data in " + target.string() + " couldn't be set aside: " + name};
             }
         }
-    } else if (!exists_here(target)) {
+    } else {
         // Directly on the drive: its root was seen mounted above, and is never made here.
         if (!fs::create_directory(target, ec) || ec) return {false, "cannot make " + target.string()};
         made_folder = true;
     }
     const auto take_back = [&](const std::string &why) {
         for (const std::string &name : made) fs::remove_all(target / name, ec);
-        if (made_folder) fs::remove(target, ec);
+        if (made_folder) fs::remove_all(target, ec);
         if (!set_aside.empty()) {
             for (const std::string &name : data_entries(target / set_aside))
                 fs::rename(target / set_aside / name, target / name, ec);
@@ -357,20 +401,31 @@ inline Outcome move(const Env &env, std::string to) {
         made.push_back(kMarkerName);
         if (!write_synced(target / kMarkerName, kMarkerText)) return take_back("cannot write " + (target / kMarkerName).string());
     }
+    if (!sync_tree(target)) return take_back("cannot sync " + target.string());
+    if (!to_internal) {
+        // An empty folder of that name (holds() said empty) is replaced by the rename.
+        fs::rename(target, final_target, ec);
+        if (ec) return take_back("cannot rename " + target.string() + " to " + final_target.string());
+        target = final_target;
+        if (!sync_folder(target.parent_path())) return take_back("cannot sync " + target.parent_path().string());
+    }
     if (const std::string problem = write_pointer(env, to); !problem.empty()) {
         write_pointer(env, from);
         return take_back(problem);
     }
     // Switched: the old copy goes, so that the private keys are in one place only.
     std::string left;
+    if (from != kInternal) {
+        // The marker and the state first: a removal cut off midway leaves a folder no one takes for the data.
+        fs::remove(source / kMarkerName, ec);
+        fs::remove(source / "sunshine_state.json", ec);
+        sync_folder(source);
+    }
     for (const std::string &name : data_entries(source)) {
         fs::remove_all(source / name, ec);
         if (exists_here(source / name)) left += (left.empty() ? "" : ", ") + name;
     }
-    if (from != kInternal) {
-        fs::remove(source / kMarkerName, ec);
-        fs::remove(source, ec);  // only when nothing else is in it
-    }
+    if (from != kInternal) fs::remove(source, ec);  // only when nothing else is in it
     std::string text = "moved the data from " + from + " to " + to;
     if (!set_aside.empty()) text += "; the data that was there is in " + (fs::path(kInternal) / set_aside).string();
     if (!left.empty()) text += "; could not remove from " + from + ": " + left;
