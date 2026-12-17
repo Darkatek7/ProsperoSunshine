@@ -18,6 +18,26 @@ hinzugefügt und entfernt; einmal 2,8 s nach einem Aufnahmeverlust gab die Konso
 Die Sonde lief in 144 s vollständig: Datensatz von 4.x öffnet und startet, Rate 3/20/50 verlangt, 3,9/11,1/34,1 geliefert, der
 Validator wies diesmal auch `0x170` ab. HEVC und HDR nicht versucht.
 
+## Nach 1.0.0-rc.2 lokal auf 13.00 (17. Dezember 2026)
+
+- **Zustandsdatei (Issue 88):** Der Host mit dem neuen Lesen von `sunshine_state.json` lief aus dem Speicher. Der gekoppelte
+  Testclient streamte ohne neue PIN: H.264 1795 und HEVC 1790 Frames in 30 s, keine fehlenden Frames.
+- **Datenort (Issue 89):** `DATALOCATION MOVE /mnt/ext1/prosperosunshine` über `out/control_probe.elf`, dann Neustart.
+  - Die Daten lagen danach auf der M.2. In `/data/prosperosunshine` blieben nur Logs, ELF und Probe-Dateien.
+  - Der Testclient streamte ohne neue PIN (H.264, 1794 Frames, keine fehlenden).
+  - `MOVE internal` brachte die Daten zurück und entfernte den Ordner auf der M.2. HEVC lief danach mit 1789 Frames.
+  - `sunshine_state.json`, `web_cert.pem`, `web_login` und `sunshine.conf` hatten nach zwei Umzügen hin und zurück
+    dieselben SHA-256 wie vorher.
+  - Im ersten Lauf ließ `std::filesystem::remove_all` die alte Kopie in `/data` stehen und meldete das. Seitdem löscht
+    der Host mit `unlink`/`rmdir`; der Wiederholungslauf war sauber.
+  - In der App: Settings → Data location. Mit dem alten Host zeigt sie „the running host is an older one“. Nach
+    „Save and restart host“ liefen „Move to the M.2 SSD“ und „Move back to the console“ mit Bestätigung durch, der
+    Ergebnistext stand danach im Dialog.
+  - Nicht geprüft: ein USB-Laufwerk, ein Laufwerk, das beim Booten fehlt oder spät eingehängt wird (Warten des Hosts),
+    und `USE` nach einem Reset.
+- **App mit 512 MiB Flexible Memory (Issue 87):** Die App startet auf 13.00. Auf 13.42 meldet ein Mitwirkender, dass sie
+  damit startet; mit 1 GiB scheiterte sie dort mit CE-105773-3.
+
 ## 1.0.0-rc.2 auf 13.00
 
 15. Dezember 2026. Lokaler Kandidat auf Basis von 1e0802bd mit den Änderungen aus 0.9.5 und 0.9.6, App 01.000.045.
