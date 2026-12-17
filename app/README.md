@@ -231,7 +231,7 @@ The title data:
 
 - `sce_sys/param.json`: a media app (Media row of the home screen), set up the way the console's
   homebrew media apps are (Jelly5): category 65536 with badge 1 and `gameIntent`, and
-  `kernel.flexibleMemorySize` of 1 GiB. With the kit's game memory settings
+  `kernel.flexibleMemorySize` of 512 MiB (13.42 refuses 1 GiB with CE-105773-3). With the kit's game memory settings
   (`cpuPageTableSize`/`gpuPageTableSize`) a media title does not start (CE-100022-5; the system
   refuses its budget before the process exists). The kit's own checks allow a media app only with
   badge 2 and without `gameIntent`, so `app/build.sh` builds with a game variant of the file and puts

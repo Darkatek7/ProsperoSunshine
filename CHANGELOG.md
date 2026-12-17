@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- The app starts on firmware 13.42: it asks for 512 MiB of flexible memory instead of 1 GiB, which 13.42 refused with
+  CE-105773-3 before the app ran ([issue 87](https://github.com/Darkatek7/ProsperoSunshine/issues/87)).
+
 ### Changed
 
 - The virtual controller's short insert request (firmware 4.x) is tried only on 4.x. On 13.00 and 10.20 a failed first
