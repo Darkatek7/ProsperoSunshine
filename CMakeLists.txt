@@ -248,7 +248,7 @@ extern const std::size_t prospero_web_asset_count = sizeof prospero_web_assets /
         set(PROSPERO_COMMIT "unknown")
     endif()
     target_compile_definitions(prospero_sunshine PRIVATE
-        PROJECT_NAME="ProsperoSunshine" PROJECT_VERSION="1.0.0-rc.2${PROSPERO_FLAVOR_SUFFIX}" PROJECT_VERSION_MAJOR="1"
+        PROJECT_NAME="ProsperoSunshine" PROJECT_VERSION="1.0.0-rc.3${PROSPERO_FLAVOR_SUFFIX}" PROJECT_VERSION_MAJOR="1"
         PROJECT_VERSION_MINOR="0" PROJECT_VERSION_PATCH="0" PROJECT_VERSION_COMMIT="${PROSPERO_COMMIT}"
         PROJECT_FQDN="dev.prosperosunshine" SUNSHINE_ASSETS_DIR="/data/prosperosunshine/assets"
         SUNSHINE_PUBLISHER_NAME="ProsperoSunshine" SUNSHINE_PUBLISHER_WEBSITE=""

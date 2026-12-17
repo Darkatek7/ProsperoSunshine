@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.3 (2026-12-17, pre-release)
 
 ### Added
 
@@ -36,7 +36,7 @@
   ten H.264 1080p60 streams with sound and controller without a missing frame, four capture losses each reopened in
   about 0.4 s, the 150 Mbit/s and below-1080p switches work, 1440p and 4K requests end as 1080p60. The firmware probe ran fully;
   the validator refuses one more record word (0x170), and the refused set varies between runs (`docs/firmware-4.md`).
-- Firmware 13.42 is listed as a user report: host 0.9.4 streams H.264 at 1080p60, the app doesn't start (issue 87).
+- Firmware 13.42 is listed as a user report: host 0.9.4 streams H.264 at 1080p60, the app didn't start with 1 GiB of flexible memory (issue 87, fixed above).
 - README, Pairing: how to pair and set the web login without the app, over the control socket, with a PowerShell variant.
 
 ## 1.0.0-rc.2 (2026-12-15, pre-release)

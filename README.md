@@ -5,7 +5,7 @@
 A native, Sunshine-compatible game-stream host for the PlayStation 5. Add your console to Moonlight and stream
 the PS5 screen, game audio and controller input over your LAN.
 
-> **Stable [0.9.4](https://github.com/Darkatek7/ProsperoSunshine/releases/tag/v0.9.4) · Development [1.0.0-rc.2](CHANGELOG.md)**
+> **Stable [0.9.4](https://github.com/Darkatek7/ProsperoSunshine/releases/tag/v0.9.4) · Development [1.0.0-rc.3](CHANGELOG.md)**
 > Pairing, H.264, HEVC and HDR from 360p up to 4K at 30 or 60 fps, game audio, controller, keyboard and mouse input work end to end
 > with Moonlight on PC, in the browser (Moonlight Web) and on iPhone. For measured results and remaining issues on firmware 13.00, see [test notes](STATUS.md). Firmware 10.20 was tested by a contributor at 1080p. Users report streams on
 > 8.60, 9.60, 10.40, 11.20, 11.40, 12.20, 12.40, 12.70, 13.40, 13.42 and 13.60, not measured here ([what is verified](#what-is-verified)). A second device can join a running stream as another player, in its own codec, dynamic range or resolution up to 1080p. Not every client or game has
@@ -64,7 +64,7 @@ more by being a good one. Per function and with the sources: [`docs/firmware-mat
 | 12.40 | user reports with diagnostics | HEVC and HDR up to 4K60 |
 | 12.70 | user report with diagnostics | HEVC at 1080p |
 | 13.40 | user report with a log | H.264 at 1080p |
-| 13.42 | user report with a log (issue 87) | Host 0.9.4 streams H.264 at 1080p60 with sound. One capture loss after about 49 s, reopened in 1.9 s. The app doesn't start (CE-105773-3, cause unknown); pairing worked through the control socket (see [Pairing](#pairing)) |
+| 13.42 | user report with a log (issue 87) | Host 0.9.4 streams H.264 at 1080p60 with sound. One capture loss after about 49 s, reopened in 1.9 s. The app failed with CE-105773-3 while it asked for 1 GiB of flexible memory; with 512 MiB (1.0.0-rc.3) it starts |
 | 13.60 | user reports with diagnostics | H.264, HEVC and HDR up to 4K at a 4K TV; sound is stereo |
 | 4.03 | [contributor tests](https://github.com/Darkatek7/ProsperoSunshine/pull/85), tested with 1.0.0-rc.2 by a contributor ([issue 75](https://github.com/Darkatek7/ProsperoSunshine/issues/75)) | H.264 at 1080p60 with game audio and virtual controller: ten streams without a missing frame. 1440p and 4K requests end as 1080p60; the 150 Mbit/s and below-1080p switches work. HEVC and HDR aren't offered. Not measured here. |
 | 4.00, 8.40 | user reports with logs | Earlier releases failed to open capture. The new 4.x path still needs a 4.00 test. |
