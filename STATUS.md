@@ -18,6 +18,23 @@ hinzugefügt und entfernt; einmal 2,8 s nach einem Aufnahmeverlust gab die Konso
 Die Sonde lief in 144 s vollständig: Datensatz von 4.x öffnet und startet, Rate 3/20/50 verlangt, 3,9/11,1/34,1 geliefert, der
 Validator wies diesmal auch `0x170` ab. HEVC und HDR nicht versucht.
 
+## 1.0.0-rc.3 auf 13.00
+
+Lokaler Build `1e20f8ad`: App installiert und neu registriert (`01.000.046`, 512 MiB Flexible Memory). Sie startete und
+installierte ihren Host. Jeweils 30 s 1080p60 mit dem Testclient, keine fehlenden Frames:
+
+| Lauf | Frames |
+| --- | --- |
+| normal H.264 | 1794 |
+| normal HEVC | 1793 |
+| debug H.264 (aus dem Speicher) | 1794 |
+| debug HEVC (aus dem Speicher) | 1792 |
+| normal H.264, Daten auf der USB-Festplatte (`/mnt/ext0`, erweiterter Speicher) | 1796 |
+
+Umzug auf die USB-Festplatte mit `DATALOCATION MOVE /mnt/ext0/prosperosunshine` und zurück mit `MOVE internal`, jeweils
+mit Neustart. Beide Male `last=ok`, der Ordner auf dem Laufwerk war danach wieder weg. Nicht geprüft: ein Laufwerk, das
+beim Booten fehlt oder spät eingehängt wird, und `USE` nach einem Reset.
+
 ## Nach 1.0.0-rc.2 lokal auf 13.00 (17. Dezember 2026)
 
 - **Zustandsdatei (Issue 88):** Der Host mit dem neuen Lesen von `sunshine_state.json` lief aus dem Speicher. Der gekoppelte
