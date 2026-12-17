@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "web/web_server.hpp"
+#include "control/data_location_host.hpp"
 #include "apps/app_access.hpp"
 #include "apps/titles.hpp"
 #include "audio/audio_diagnostics.hpp"
@@ -362,7 +363,7 @@ bool name_ok(std::string_view text) {
 // devices the notice no longer names ("Don't show again"; Devices still marks them Risky).
 std::vector<std::string> uuid_list(const char *name) {
     std::vector<std::string> uuids;
-    std::istringstream in(read_file(platf::appdata() / name));
+    std::istringstream in(read_file(prospero::data_location::folder() / name));
     for (std::string line; std::getline(in, line);)
         if (word(line, 64)) uuids.push_back(line);
     return uuids;
@@ -384,7 +385,7 @@ bool change_uuid_list(const Response &response, const json &body, const char *na
         wanted.push_back(uuid.get<std::string>());
     }
     // Under the lock UNPAIR takes too (uuid_lines.hpp): two changes at once don't undo each other.
-    if (!prospero::change_uuid_lines(platf::appdata() / name, wanted, add)) {
+    if (!prospero::change_uuid_lines(prospero::data_location::folder() / name, wanted, add)) {
         send_error(response, SimpleWeb::StatusCode::server_error_internal_server_error, std::string(name) + " could not be written");
         return false;
     }

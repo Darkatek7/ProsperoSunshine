@@ -79,3 +79,9 @@ src/sunshine/input_ps5.cpp|BOOST_LOG(warning) << "PS5 haptics: "sv << call << " 
 # Ownership cleanup messages contain only the port, fixed reason and UPnP error text; no endpoint or client values.
 src/net/upnp_client.cpp|for (const auto &line : unmap(stale, {}, nullptr, false, stop)) BOOST_LOG(warning) << "UPnP: "sv << line;
 src/net/upnp_client.cpp|for (const auto &line : unmap(owned, router.control_url, &wanted)) BOOST_LOG(warning) << "UPnP: "sv << line;
+
+# The data location (issue 89): fixed texts with the folders under /data/prosperosunshine and /mnt/<drive>, a pointer's
+# problem (fixed texts) and errors of the copy that name those paths. No address, device or person.
+src/control/data_location_host.cpp|ps_diag_log("ProsperoSunshine: data %s\n", line.c_str());
+src/sunshine/main_ps5.cpp|BOOST_LOG(info) << "Data location: "sv << line;
+src/sunshine/main_ps5.cpp|BOOST_LOG(warning) << "Data location: "sv << line;

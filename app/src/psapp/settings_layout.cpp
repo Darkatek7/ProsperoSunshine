@@ -124,7 +124,7 @@ Layout build(const std::vector<OptionSpec> &specs)
         y += kCaptionHeight + static_cast<float>(rows) * kTileHeight + static_cast<float>(rows - 1) * kRowGap + kBandGap;
     }
 
-    // The three about sunshine.conf from the left, the web page apart at the right end.
+    // The three about sunshine.conf from the left, then the data location, the web page apart at the right end.
     static const float widths[3] = {250.0f, 400.0f, 340.0f};
     float x = kLeft;
     for (float w : widths)
@@ -132,6 +132,7 @@ Layout build(const std::vector<OptionSpec> &specs)
         layout.actions.push_back({x, kActionsTop, w, 80.0f});
         x += w + 20.0f;
     }
+    layout.actions.push_back({x, kActionsTop, kRight - 360.0f - 20.0f - x, 80.0f});
     layout.actions.push_back({kRight - 360.0f, kActionsTop, 360.0f, 80.0f});
     return layout;
 }

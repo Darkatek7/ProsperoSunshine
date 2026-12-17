@@ -94,6 +94,7 @@ run_test remote_log_test
 run_test host_control_test
 run_test http_guard_test
 run_test file_bridge_test "$root/src/control/file_bridge.cpp"
+run_test data_location_test
 run_test haptic_envelope_test
 run_test pad_settings_test
 run_test haptic_pcm_test

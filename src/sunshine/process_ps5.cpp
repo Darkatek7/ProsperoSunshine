@@ -4,6 +4,7 @@
 // is in front. Nothing here closes a game by default, because that would lose unsaved progress: ending a session leaves it
 // running. Only with close_game_on_quit in sunshine.conf does Moonlight's Terminate App close the game the session started.
 #include "apps/app_access.hpp"
+#include "control/data_location_host.hpp"
 #include "apps/launch_refusal.hpp"
 #include "apps/profile_card.hpp"
 #include "apps/quit_policy.hpp"
@@ -483,7 +484,7 @@ namespace {
 // SETAPPS wrote them.
 std::vector<std::string> hidden_apps() {
     std::scoped_lock lock(prospero::uuid_lines_mutex());
-    return prospero::read_uuid_lines(platf::appdata() / "hidden_apps.txt");
+    return prospero::read_uuid_lines(prospero::data_location::folder() / "hidden_apps.txt");
 }
 
 // Whether the paired device with this certificate is trusted with every app (prospero::trusted_with_apps): marked trusted
@@ -496,10 +497,10 @@ bool trusted_with_apps(const std::string &cert) {
         bool marked;
         {
             std::scoped_lock lock(prospero::uuid_lines_mutex());
-            const auto trusted = prospero::read_uuid_lines(platf::appdata() / "web_trusted.txt");
+            const auto trusted = prospero::read_uuid_lines(prospero::data_location::folder() / "web_trusted.txt");
             marked = std::find(trusted.begin(), trusted.end(), uuid) != trusted.end();
         }
-        const auto profiles = prospero::DeviceProfiles(platf::appdata() / "device_profiles.txt").get(uuid);
+        const auto profiles = prospero::DeviceProfiles(prospero::data_location::folder() / "device_profiles.txt").get(uuid);
         return prospero::trusted_with_apps(marked, profiles.has_value(), profiles && profiles->free);
     }
     return false;
@@ -519,7 +520,8 @@ std::optional<ScreenProfiles> screen_profiles(const std::string &cert) {
         if (uuid.empty() || nvhttp::get_cert_by_uuid(uuid) != cert) continue;
         prospero::ProfileSet free;
         free.free = true;
-        return ScreenProfiles{uuid, prospero::DeviceProfiles(platf::appdata() / "device_profiles.txt").get(uuid).value_or(free)};
+        const prospero::DeviceProfiles profiles(prospero::data_location::folder() / "device_profiles.txt");
+        return ScreenProfiles{uuid, profiles.get(uuid).value_or(free)};
     }
     return std::nullopt;
 }
@@ -536,7 +538,7 @@ bool lists_profile(const prospero::ProfileSet &profiles, uint32_t user) {
 }
 
 std::optional<prospero::MenuProfiles> screen_menu_profiles() {
-    return prospero::read_menu_profiles(platf::appdata() / "menu_profiles.txt");
+    return prospero::read_menu_profiles(prospero::data_location::folder() / "menu_profiles.txt");
 }
 
 int fixed_screen_target(const std::string &cert, const prospero::ProfileSet &profiles) {

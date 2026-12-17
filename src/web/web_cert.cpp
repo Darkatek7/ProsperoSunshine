@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "web/web_cert.hpp"
+#include "control/data_location_host.hpp"
 #include "src/platform/common.h"
 #include <algorithm>
 #include <cstdio>
@@ -138,8 +139,8 @@ std::string make(const std::filesystem::path &cert_path, const std::filesystem::
 }  // namespace
 
 std::optional<Files> ensure(std::string &problem) {
-    const auto cert_path = platf::appdata() / "web_cert.pem";
-    const auto key_path = platf::appdata() / "web_key.pem";
+    const auto cert_path = prospero::data_location::folder() / "web_cert.pem";
+    const auto key_path = prospero::data_location::folder() / "web_key.pem";
     const auto ips = addresses();
     if (!still_good(cert_path, key_path, ips)) {
         problem = make(cert_path, key_path, ips);

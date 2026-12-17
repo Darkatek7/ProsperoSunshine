@@ -7,8 +7,9 @@
 //             devices (Cross: a list to rename or remove them);
 //   Settings  one tile per sunshine.conf option in captioned groups, Host, Playing, Network and Experimental
 //             (settings_layout.hpp; Cross opens its editor or flips a switch, Square puts it back to the
-//             host's default), then Save, Save and restart, Revert, and the host's web page (a sheet with its
-//             address, to turn it on or off, set or change its login, or forget it);
+//             host's default), then Save, Save and restart, Revert, the host's data location (a sheet to move its data
+//             to a drive or use data there) and the host's web page (a sheet with its address, to turn it on or off,
+//             set or change its login, or forget it);
 //   Diagnostics the report for a bug report, to read here, as a file and over the network.
 // Editors and the PIN come up as a sheet over the page: a list for choices, a stepper for numbers,
 // the on-screen keyboard for text and the PIN (R2 or Options: Done; R1 the symbols, L2 shift; R3 shows
@@ -72,6 +73,8 @@ class Screen
         deny_pairing, // asks before a pending request is denied
         web,          // the web page: its state and address, Turn on or off, Set login, Forget login
         forget_web,   // asks before the web page's login is removed
+        data,         // where the host's data lives (issue 89): its state, Move, Use, Cancel
+        data_confirm, // asks before the host moves its data or switches to other data
     };
     enum class Action
     {
@@ -81,7 +84,8 @@ class Screen
         save,
         save_restart,
         revert,
-        web, // opens the web page's sheet
+        data, // opens the data location's sheet
+        web,  // opens the web page's sheet
     };
     // The web page's sheet: its rows, and which step of setting a login the text sheet is at.
     enum class WebRow
@@ -113,6 +117,16 @@ class Screen
     void open_web();
     void handle_web(const hui::InputFrame &input, hui::ui::Feedback &feedback);
     bool web_row_enabled(WebRow row) const;
+    void open_data();
+    void handle_data(const hui::InputFrame &input, hui::ui::Feedback &feedback);
+    void handle_data_confirm(const hui::InputFrame &input, hui::ui::Feedback &feedback);
+    bool data_row_enabled(int index) const;
+    std::string data_hint() const; // why the rows can't act now, empty when they can
+    // The host waits for its data folder (the home page says so, and the host does not stream).
+    bool data_held() const
+    {
+        return snap_.polled && snap_.running && (snap_.data_held || snap_.data.held());
+    }
     std::string web_address() const; // https://<console>:<port>, or a line saying where when the address is unknown
 
     // State helpers.
@@ -139,6 +153,7 @@ class Screen
     hui::gfx::Rect tile_rect(int index) const;
     hui::gfx::Rect settings_action_rect(int index) const;
     hui::gfx::Rect web_row_rect(int index) const;
+    hui::gfx::Rect data_row_rect(int index) const;
     int visible_pairings() const;
     // The home page's lower row: the pairing cards, the streams card while someone streams, the paired devices.
     bool streams_shown() const
@@ -158,6 +173,8 @@ class Screen
     void draw_settings(hui::gfx::DrawList &list, std::uint32_t glass) const;
     void draw_diagnostics(hui::gfx::DrawList &list, std::uint32_t glass) const;
     void draw_web(hui::gfx::DrawList &list, const hui::gfx::Rect &card) const;
+    void draw_data(hui::gfx::DrawList &list, const hui::gfx::Rect &card) const;
+    void draw_data_confirm(hui::gfx::DrawList &list, const hui::gfx::Rect &card) const;
     void draw_button(hui::gfx::DrawList &list, std::uint32_t glass, const hui::gfx::Rect &r, int icon,
                      const std::string &label, bool primary, float focus, bool enabled) const;
     void draw_footer(hui::gfx::DrawList &list, std::uint32_t glass) const;
@@ -188,7 +205,7 @@ class Screen
     int home_row_ = 0; // 0 the actions, 1 the pairing cards and the paired devices
     int home_action_ = 0;
     int home_card_ = 0; // the pairing cards, then the streams card (while someone streams), then the paired devices
-    int tile_ = 0; // the option tiles (option_specs()'s order), then the four actions under them
+    int tile_ = 0; // the option tiles (option_specs()'s order), then the five actions under them
     std::vector<float> tile_amount_; // the settings page's tiles' and actions' focus (settings_layout.hpp)
     float action_amount_[3] = {};
     float card_amount_[2] = {};
@@ -227,6 +244,8 @@ class Screen
     std::string web_user_;             // the user name while the password is asked after it
     bool show_password_ = false;       // R3: the password in clear while it is typed; off with every new sheet
     int web_row_ = 0;                  // the focused row of the web page's sheet
+    int data_row_ = 0;                 // the focused row of the data location's sheet
+    data_location::Row data_pick_;     // the row the confirmation is about
     int device_row_ = 0;          // the focused row of the device list or the stream list
     int device_top_ = 0;          // the first row in view
     int choice_ = 0; // the focused row of a choice sheet (0: the default)

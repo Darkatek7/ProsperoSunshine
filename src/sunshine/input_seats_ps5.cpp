@@ -3,6 +3,7 @@
 // device's pads are seated in (signed in and out by the host, kept in front, seated back), the profile a game starts
 // for, the welcome screen over it, profile switches and a device whose profiles changed.
 #include "sunshine/input_ps5_internal.hpp"
+#include "control/data_location_host.hpp"
 #include "control/device_profiles.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/profile_rules.hpp"
@@ -129,11 +130,11 @@ std::string profile_name(uint32_t user) {
 
 std::optional<prospero::ProfileSet> profiles_of(const std::string &uuid) {
     if (uuid.empty()) return std::nullopt;
-    return prospero::DeviceProfiles(platf::appdata() / "device_profiles.txt").get(uuid);
+    return prospero::DeviceProfiles(prospero::data_location::folder() / "device_profiles.txt").get(uuid);
 }
 
 namespace {
-prospero::DeviceSeats seats() { return prospero::DeviceSeats(platf::appdata() / "device_seats.txt"); }
+prospero::DeviceSeats seats() { return prospero::DeviceSeats(prospero::data_location::folder() / "device_seats.txt"); }
 
 // Whether another of the host's pads sits in this profile, of any device: binding a second pad to it would take it away
 // from that one.

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- The host's identity, pairings and settings can live on the M.2 SSD or a USB drive, which may survive a console reset
+  ([issue 89](https://github.com/Darkatek7/ProsperoSunshine/issues/89)). Use the app's Settings → Data location to move
+  them there or back. The host copies the files, reads each one back and compares it, then switches. You can also take
+  over a drive's folder after a reset. The one-line file `/data/prosperosunshine/data_location` points the host and the
+  app at the folder; the logs, the host ELF and the console's own markers stay on the console. If the drive isn't there
+  at start, the host waits, warns and offers only the control socket. It doesn't start with a new identity. README,
+  "Data on an M.2 or USB drive".
+
 ### Fixed
 
 - The app starts on firmware 13.42: it asks for 512 MiB of flexible memory instead of 1 GiB, which 13.42 refused with

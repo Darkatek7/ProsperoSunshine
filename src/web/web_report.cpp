@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "web/web_report.hpp"
+#include "control/data_location_host.hpp"
 #include "control/control_server.hpp"
 #include "web/web_lines.hpp"
 #include "app/psapp/conf.hpp"
@@ -168,9 +169,12 @@ std::string build_report(ControlServer &control) {
     line("Ports", "ELF loader " + port(loader_port) + ", control " + port(ControlServer::port) + ", stream " +
                       port(config::sunshine.port));
     line("Web page", "on");
+    line("Data folder", prospero::data_location::folder() == platf::appdata()
+                            ? std::string("the console's (") + platf::appdata().string() + ")"
+                            : prospero::data_location::folder().string() + " (on a drive, data_location)");
 
     out += "\nPaths (the host's view, uid " + std::to_string(::getuid()) + "):\n";
-    for (const std::filesystem::path &path : {data, conf_path, elf_path, diag_path, log_path})
+    for (const std::filesystem::path &path : {data, prospero::data_location::folder(), conf_path, elf_path, diag_path, log_path})
         out += "  " + path.string() + ": " + describe_path(path) + "\n";
 
     out += "\nSettings changed from the defaults:\n";

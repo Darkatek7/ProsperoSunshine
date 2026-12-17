@@ -3,6 +3,7 @@
 // them), going, and what their clients send (buttons, sticks, touchpad, motion), with the console's menus deciding
 // PS, Create and whether a pad's input waits.
 #include "sunshine/input_ps5_internal.hpp"
+#include "control/data_location_host.hpp"
 #include "control/client_app.hpp"
 #include "control/menu_access.hpp"
 #include "input/gamepad_map.hpp"
@@ -278,7 +279,9 @@ void free_gamepad(input_t &input, int nr) {
     release_profile(*input, seated);
 }
 
-std::optional<prospero::MenuProfiles> menu_profiles() { return prospero::read_menu_profiles(platf::appdata() / "menu_profiles.txt"); }
+std::optional<prospero::MenuProfiles> menu_profiles() {
+    return prospero::read_menu_profiles(prospero::data_location::folder() / "menu_profiles.txt");
+}
 
 // Whether a paired device gets "PS5 Screen" (control/menu_access.hpp).
 bool screen_offered_to(const std::string &cert) {

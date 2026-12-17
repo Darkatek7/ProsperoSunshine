@@ -30,6 +30,8 @@ constexpr std::array readable{
     "/data/prosperosunshine/sunshine.log"sv,
     "/data/prosperosunshine/diagnostics.txt"sv,
     "/data/prosperosunshine/pad_log"sv,
+    "/data/prosperosunshine/data_location"sv,
+    "/data/prosperosunshine/data_location.result"sv,
     host_elf,
     "/data/pldmgr"sv,
     "/data/pldmgr/autoload.txt"sv,
@@ -50,6 +52,18 @@ fs::path under(const fs::path &root, std::string_view path) {
     return root.empty() ? fs::path(path) : root / path.substr(1);
 }
 
+// The files that are where the data is (data_location.hpp), which may be a drive's folder.
+constexpr std::array with_data{"/data/prosperosunshine/sunshine.conf"sv, "/data/prosperosunshine/sunshine_state.json"sv};
+
+bool redirected(const fs::path &data, std::string_view path) {
+    return !data.empty() && data != "/data/prosperosunshine" && listed(with_data, path);
+}
+
+fs::path located(const fs::path &root, const fs::path &data, std::string_view path) {
+    if (!redirected(data, path)) return under(root, path);
+    return under(root, (data / fs::path(path).filename()).string());
+}
+
 bool read_file(const fs::path &path, std::string &out) {
     std::ifstream file(path, std::ios::binary);
     if (!file) return false;
@@ -57,8 +71,9 @@ bool read_file(const fs::path &path, std::string &out) {
     return !file.bad();
 }
 
-// Through a temporary file, as the app writes it.
-bool replace_file(const fs::path &path, std::string_view bytes, fs::perms mode) {
+// Through a temporary file, as the app writes it. `exact_mode`: a mode that can't be set fails the write (a drive's file
+// system may not keep modes).
+bool replace_file(const fs::path &path, std::string_view bytes, fs::perms mode, bool exact_mode = true) {
     fs::path temporary = path;
     temporary += ".tmp";
     {
@@ -72,6 +87,7 @@ bool replace_file(const fs::path &path, std::string_view bytes, fs::perms mode) 
     // A rename that works clears ec, so a failed chmod is checked before it.
     std::error_code ec;
     fs::permissions(temporary, mode, ec);
+    if (!exact_mode) ec.clear();
     if (!ec) fs::rename(temporary, path, ec);
     if (ec) std::remove(temporary.c_str());
     return !ec;
@@ -151,7 +167,7 @@ std::string path_key(const std::string &conf) {
     return {};
 }
 
-std::string file(const std::string &request, const fs::path &root) {
+std::string file(const std::string &request, const fs::path &root, const fs::path &data) {
     std::istringstream in(request);
     std::string action, path;
     in >> action >> path;
@@ -164,11 +180,11 @@ std::string file(const std::string &request, const fs::path &root) {
             if (const std::string key = path_key(bytes); !key.empty()) return "ERR not allowed: " + key;
         constexpr auto everyone = fs::perms::owner_read | fs::perms::owner_write | fs::perms::group_read | fs::perms::group_write |
                                   fs::perms::others_read | fs::perms::others_write;
-        return replace_file(under(root, path), bytes, everyone) ? "OK" : "ERR cannot write";
+        return replace_file(located(root, data, path), bytes, everyone, !redirected(data, path)) ? "OK" : "ERR cannot write";
     }
     if (action != "STAT" && action != "GET") return "ERR usage: FILE STAT|GET|PUT <path>";
     if (!listed(readable, path)) return "ERR denied";
-    const fs::path real = under(root, path);
+    const fs::path real = located(root, data, path);
     if (action == "STAT") return stat_line(real);
     std::size_t limit = largest_read;
     in >> limit;

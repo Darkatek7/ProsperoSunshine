@@ -152,6 +152,12 @@ Rect Screen::web_row_rect(int index) const
     return {660.0f, top + kWebRowsTop + static_cast<float>(index) * kWebRowStep, 600.0f, 60.0f};
 }
 
+Rect Screen::data_row_rect(int index) const
+{
+    const float top = 540.0f - kDataSheetHeight / 2.0f + 10.0f;
+    return {660.0f, top + kDataRowsTop + static_cast<float>(index) * kDataRowStep, 600.0f, 60.0f};
+}
+
 Rect Screen::focus_rect() const
 {
     if (page_ == Page::home)
@@ -298,7 +304,8 @@ void Screen::update(const hui::InputFrame &input, float dt, hui::ui::Feedback &f
     if (live())
         pulse_ += dt;
     keyboard_.update(dt);
-    if (sheet_ == Sheet::choice || sheet_ == Sheet::devices || sheet_ == Sheet::streams || sheet_ == Sheet::web)
+    if (sheet_ == Sheet::choice || sheet_ == Sheet::devices || sheet_ == Sheet::streams || sheet_ == Sheet::web ||
+        sheet_ == Sheet::data)
     {
         sheet_highlight_.update(dt, style_);
     }
@@ -513,6 +520,12 @@ void Screen::run(Action action, hui::ui::Feedback &feedback)
         feedback.play(hui::audio::Cue::back);
         return;
     }
+    if (action == Action::data)
+    {
+        open_data();
+        feedback.play(hui::audio::Cue::modal_open);
+        return;
+    }
     if (action == Action::web)
     {
         open_web();
@@ -558,6 +571,7 @@ void Screen::run(Action action, hui::ui::Feedback &feedback)
         reload_edits_ = true;
         break;
     case Action::revert:
+    case Action::data:
     case Action::web:
         break;
     }

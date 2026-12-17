@@ -39,7 +39,7 @@ inline const Rect kPairedDevices{1220.0f, 740.0f, 604.0f, 172.0f};
 inline constexpr int kReportVisible = 19; // lines of the report on screen
 
 // The settings page's tiles, one per option_specs() entry, and its actions under them (settings_layout.hpp): Save, Save
-// and restart, Revert, and at the right end the web page. The focus counts the tiles first, then the actions.
+// and restart, Revert, the data location, and at the right end the web page. The focus counts the tiles first, then the actions.
 namespace layout = settings_layout;
 inline int settings_tiles()
 {
@@ -54,6 +54,11 @@ inline constexpr float kWebSheetHeight = 770.0f;
 inline constexpr float kWebRowsTop = 474.0f;
 inline constexpr float kWebRowStep = 68.0f;
 inline constexpr int kWebRows = 4;
+// The data location's sheet: the state lines at the top, then up to kDataRows rows (data_location::sheet_rows).
+inline constexpr float kDataSheetHeight = 800.0f;
+inline constexpr float kDataRowsTop = 372.0f;
+inline constexpr float kDataRowStep = 68.0f;
+inline constexpr int kDataRows = 6;
 
 inline float ease_out(float t)
 {

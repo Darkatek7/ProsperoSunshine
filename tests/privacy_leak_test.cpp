@@ -123,6 +123,9 @@ std::vector<Sample> samples() {
                    "[2026-11-22 18:01:13.081]: Warning: PS5 haptics: read faulted, signal 11 at 00000008000A1B2C, address 0000000000010000; "
                    "the channel stays closed until /data/prosperosunshine/haptic_blocked is deleted",
                    {}, {}, {}, {"signal 11", "/data/prosperosunshine/haptic_blocked"}});
+    out.push_back({"host_diag.log and sunshine.log: the data location names a drive's folder and the change, nobody's address",
+                   "ProsperoSunshine: data change done: moved the data from /data/prosperosunshine to /mnt/ext1/prosperosunshine",
+                   {}, {}, {}, {"/data/prosperosunshine", "/mnt/ext1/prosperosunshine"}});
     out.push_back({"host_diag.log: the ports a bind waits on", "ProsperoSunshine: -> bind the RTSP port TCP 48010", {}, {}, {}, {"48010"}});
     out.push_back({"sunshine.log: the stats line of a stream", "Stream stats: stream=1 role=capture channel=0 codec=H.264 hdr=0 mode=1920x1080@60 kbps=20000 sent_kbps=18300 rtt_ms=4 recoveries=0(+0) missing_frames=0(+0) pads=1 secs=25",
                    {}, {}, {}, {"mode=1920x1080@60", "rtt_ms=4", "pads=1"}});

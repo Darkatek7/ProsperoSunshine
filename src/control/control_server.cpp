@@ -3,6 +3,7 @@
 #include "control/autoload_host.hpp"
 #include "apps/app_access.hpp"
 #include "apps/titles.hpp"
+#include "control/data_location_host.hpp"
 #include "control/file_bridge.hpp"
 #include "control/menu_access.hpp"
 #include "control/stream_history.hpp"
@@ -108,12 +109,13 @@ std::vector<CaptureFacts> capture_facts(std::map<std::string, int> *interruption
     return captures;
 }
 
-std::filesystem::path history_file() { return platf::appdata() / "stream_history.txt"; }
+std::filesystem::path history_file() { return prospero::data_location::folder() / "stream_history.txt"; }
 }
 
 ControlServer::ControlServer(std::shared_ptr<safe::event_t<bool>> shutdown)
-    : shutdown_(std::move(shutdown)), modes_(platf::appdata() / "device_modes.txt"),
-      profiles_(platf::appdata() / "device_profiles.txt"), follow_size_(platf::appdata() / "device_follow_size.txt") {
+    : shutdown_(std::move(shutdown)), modes_(prospero::data_location::folder() / "device_modes.txt"),
+      profiles_(prospero::data_location::folder() / "device_profiles.txt"),
+      follow_size_(prospero::data_location::folder() / "device_follow_size.txt") {
     nvhttp::set_launch_listener([this](const nvhttp::launch_client_t &client) {
         modes_.remember(client.uuid, format_mode(client.width, client.height, client.fps));
     });
@@ -210,7 +212,7 @@ void ControlServer::note_streams(bool stopping) {
 void ControlServer::migrate_profiles() {
     if (profiles_migrated_) return;
     profiles_migrated_ = true;
-    const auto marker = platf::appdata() / "device_profiles.migrated";
+    const auto marker = prospero::data_location::folder() / "device_profiles.migrated";
     std::error_code ec;
     if (std::filesystem::exists(marker, ec)) return;
     if (!profiles_.readable()) {
@@ -418,9 +420,9 @@ std::string ControlServer::handle_locked(const std::string &line, Caller caller)
         profiles_.forget(uuid);
         follow_size_.forget(uuid);
         // The web page names devices by uuid in its lists too.
-        prospero::change_uuid_lines(platf::appdata() / "web_trusted.txt", {uuid}, false);
-        prospero::change_uuid_lines(platf::appdata() / "web_risk_ack.txt", {uuid}, false);
-        DeviceSeats(platf::appdata() / "device_seats.txt").forget(uuid);
+        prospero::change_uuid_lines(prospero::data_location::folder() / "web_trusted.txt", {uuid}, false);
+        prospero::change_uuid_lines(prospero::data_location::folder() / "web_risk_ack.txt", {uuid}, false);
+        DeviceSeats(prospero::data_location::folder() / "device_seats.txt").forget(uuid);
         BOOST_LOG(info) << "Control: a paired device was removed"sv;
         return "OK removed";
     }
@@ -514,7 +516,7 @@ std::string ControlServer::handle_locked(const std::string &line, Caller caller)
         std::vector<std::string> hidden;
         {
             std::scoped_lock lock(uuid_lines_mutex());
-            hidden = read_uuid_lines(platf::appdata() / "hidden_apps.txt");
+            hidden = read_uuid_lines(prospero::data_location::folder() / "hidden_apps.txt");
         }
         const auto is_hidden = [&hidden](const std::string &id) { return std::find(hidden.begin(), hidden.end(), id) != hidden.end(); };
         std::string out;
@@ -533,7 +535,8 @@ std::string ControlServer::handle_locked(const std::string &line, Caller caller)
         in >> id >> state;
         if (!title_id_valid(id) || (state != "hidden" && state != "shown") || (in >> extra))
             return "ERR usage: SETAPPS <title id> <hidden|shown>";
-        if (!change_uuid_lines(platf::appdata() / "hidden_apps.txt", {id}, state == "hidden")) return "ERR the list could not be saved";
+        if (!change_uuid_lines(prospero::data_location::folder() / "hidden_apps.txt", {id}, state == "hidden"))
+            return "ERR the list could not be saved";
         // No title in the log: it goes into the report people post.
         BOOST_LOG(info) << "Control: an app was "sv << (state == "hidden" ? "hidden from"sv : "shown again to"sv) << " devices that aren't trusted"sv;
         return "OK saved";
@@ -609,7 +612,7 @@ std::string ControlServer::handle_locked(const std::string &line, Caller caller)
         return "OK saved";
     }
     if (command == "MENUS") {
-        const auto menus = read_menu_profiles(platf::appdata() / "menu_profiles.txt");
+        const auto menus = read_menu_profiles(prospero::data_location::folder() / "menu_profiles.txt");
         return "OK " + (menus ? format_menu_profiles(*menus) : "unset"s);
     }
     if (command == "SETMENUS") {
@@ -630,7 +633,8 @@ std::string ControlServer::handle_locked(const std::string &line, Caller caller)
                     return "ERR no profile " + format_user_id(id) + " on this console";
             }
         }
-        if (!write_menu_profiles(platf::appdata() / "menu_profiles.txt", menus)) return "ERR menu_profiles.txt could not be written";
+        if (!write_menu_profiles(prospero::data_location::folder() / "menu_profiles.txt", menus))
+            return "ERR menu_profiles.txt could not be written";
         // No ids or names in the log: it goes into the report people post.
         BOOST_LOG(info) << "Control: the console's menus "sv
                         << (!menus ? "are no longer chosen, the host's role decides PS and Create"s
@@ -656,7 +660,13 @@ std::string ControlServer::handle_locked(const std::string &line, Caller caller)
         if (!file_bridge::allowed(caller == Caller::web, client_local_)) return "ERR local clients only";
         std::string rest;
         std::getline(in >> std::ws, rest);
-        return command == "FILE" ? file_bridge::file(rest) : file_bridge::install(rest == "CHECK");
+        return command == "FILE" ? file_bridge::file(rest, {}, data_location::folder()) : file_bridge::install(rest == "CHECK");
+    }
+    if (command == "DATALOCATION") {
+        // Where the data is may be asked by anyone; a change only by the app on this console, as FILE.
+        std::string rest;
+        std::getline(in >> std::ws, rest);
+        return data_location::command(rest, file_bridge::allowed(caller == Caller::web, client_local_));
     }
     if (command == "RELISTEN") {
         ps_diag_trace("RELISTEN from the control socket: the services start anew\n");

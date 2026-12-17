@@ -6,6 +6,7 @@
 #include "app/psapp/flavor.hpp"
 
 #include <arpa/inet.h>
+#include <atomic>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -133,9 +134,17 @@ bool forced_by_file()
     return kDebugBuild && here("/data/prosperosunshine/app_through_host");
 }
 
+// Set while the host's data lives on a drive this title can't see (issue 89): the two files the host serves from there.
+std::atomic<bool> g_bridge_data_files{false};
+
 bool through_host(const std::string &path)
 {
-    return path.rfind("/data/", 0) == 0 && sandboxed();
+    if (path.rfind("/data/", 0) != 0)
+        return false;
+    if (sandboxed())
+        return true;
+    return g_bridge_data_files.load() && (path == "/data/prosperosunshine/sunshine.conf" ||
+                                          path == "/data/prosperosunshine/sunshine_state.json");
 }
 
 // The host's one-line answer, or what stood in its way.
@@ -162,6 +171,23 @@ bool host_stat(const std::string &path, bool *folder, long long *size, std::stri
 }
 
 } // namespace
+
+void bridge_data_files(bool on)
+{
+    g_bridge_data_files = on;
+}
+
+bool writable_here(const std::string &folder)
+{
+    // Seeing the folder is not enough (data_folder_usable): a file is made and removed in it.
+    const std::string probe = folder + "/.prospero_write_test";
+    const int fd = ::open(probe.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd < 0)
+        return false;
+    ::close(fd);
+    ::unlink(probe.c_str());
+    return true;
+}
 
 bool through_host_forced()
 {

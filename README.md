@@ -111,6 +111,43 @@ This installs the standalone host. The catalog pins its download and SHA-256 to 
 Keep only one autoload entry. If you already use the app to manage the host, update through the app to keep its
 bundled copy in sync.
 
+### Data on an M.2 or USB drive
+
+A console reset can wipe `/data`, and with it the host's identity and every pairing. The host's data can live on the M.2
+SSD or a USB drive instead, which may survive the reset
+([issue 89](https://github.com/Darkatek7/ProsperoSunshine/issues/89)). In the app, open **Settings → Data location**:
+
+- **Move to …** copies the data to `prosperosunshine` on that drive. The host reads each copied file back and
+  compares it with the original, switches over, removes the console's copy and restarts. A folder that already holds other
+  files is not used.
+- **Use the data on …** switches to a folder that already holds the host's data. Use it after a reset or a new install of
+  the app. The app asks before it switches, and the folder is used as it is: nothing in it is overwritten. Data still on the
+  console stays there unused.
+- **Move back to the console** copies the data back to `/data/prosperosunshine` the same way. Data left there by an
+  earlier switch is moved to `earlier_data.<n>` there first, not overwritten.
+
+**The folder holds the host's private keys.** Anyone with a copy can pose as this host to your Moonlight devices. Keep the
+drive with the console, and don't share the folder.
+
+The one-line file `/data/prosperosunshine/data_location` names the folder, for the host and the app. This includes a host
+started at boot by the Payload Manager. The folder holds the identity and pairings (`sunshine_state.json`,
+`credentials/`), `sunshine.conf`, `apps.json`, the web page's login and certificate, and the per-device and per-title
+settings (`device_*.txt`, `keyboard_profiles.txt`, `menu_profiles.txt`, `hidden_apps.txt`, `button_remap.txt`,
+`web_trusted.txt`, `web_risk_ack.txt`, `stream_history.txt`). Some files stay in `/data/prosperosunshine`: those that must
+work without the drive, and those that belong to this console. These are the host ELF the app, the ELF loader and the
+autoload start, the logs and the diagnostic report, `control_lan`, `haptic_blocked` and the other crash markers, and
+`upnp_permanent.txt`.
+
+If the drive isn't there when the host starts, the host waits for it. Meanwhile only the control socket answers, so the app
+shows the warning and offers the choices above. After two minutes the host writes a warning to `host_diag.log`, but it
+keeps waiting, and it starts as soon as the drive is there. It never starts with a new identity on its own: that would
+make your devices pair again. To give up on the drive, choose **Use the console's folder** in the app. Without data there,
+the host then makes a new identity.
+
+The data must be in a folder directly on the drive: `/mnt/ext1` (M.2 SSD), `/mnt/ext0` (USB extended storage) or
+`/mnt/usb0` to `/mnt/usb7`. The host takes a drive as there only when the folder holds its data: a drive that isn't
+mounted can leave an empty folder at the same place. This was tested on a PC only, not yet on a console.
+
 ## Pairing
 
 1. In Moonlight, pick the console, or add it by its IP address (`<console-ip>`), and start pairing. Moonlight shows a PIN.
