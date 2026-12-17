@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Fixed
+
+- Paired devices could get lost when `sunshine_state.json` couldn't be read for a moment at start (issue 88): the host
+  moved the valid file aside as if it were broken and started over with a new identity. It now tells a missing file, a
+  failed open or read (logged with the error) and content that isn't JSON apart, and reads again for close to two seconds
+  before deciding. A file it can't read stays where it is and nothing is saved over it until the next start. Only content
+  that isn't JSON is moved aside, to the first free `.corrupt`, `.corrupt.1`, ... name, so an earlier backup is never
+  replaced. When the file is missing, the log names a backup that still holds the host's identity and how to take it back
+  (README, Troubleshooting).
+
 ### Changed
 
 - The virtual controller's short insert request (firmware 4.x) is tried only on 4.x. On 13.00 and 10.20 a failed first

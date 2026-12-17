@@ -34,6 +34,16 @@ patches/sunshine/0020-state-file-atomic.patch|BOOST_LOG(error) << "Couldn't move
 patches/sunshine/0020-state-file-atomic.patch|BOOST_LOG(error) << "Couldn't read "sv << config::nvhttp.file_state << ", writing it anew: "sv << e.what();
 patches/sunshine/0020-state-file-atomic.patch|BOOST_LOG(error) << "Couldn't read user credentials, writing them anew: "sv << e.what();
 patches/sunshine/0020-state-file-atomic.patch|BOOST_LOG(warning) << "Moved the unreadable " << path << " to " << path << ".corrupt";
+patches/sunshine/0056-state-file-io-errors.patch|BOOST_LOG(error) << "Couldn't read "sv << config::nvhttp.file_state << " after "sv << read.tries << " tries ("sv << state_file::describe(read) << "). It is kept as it is; until the host starts again, paired devices "sv << "aren't known and new pairings aren't saved"sv;
+patches/sunshine/0056-state-file-io-errors.patch|BOOST_LOG(error) << "Couldn't read "sv << config::nvhttp.file_state << ", writing it anew: "sv << state_file::describe(read);
+patches/sunshine/0056-state-file-io-errors.patch|BOOST_LOG(error) << "Couldn't read "sv << config::nvhttp.file_state << ": "sv << state_file::describe(read);
+patches/sunshine/0056-state-file-io-errors.patch|BOOST_LOG(error) << "Couldn't read user credentials, writing them anew: "sv << prospero::state_file::describe(read);
+patches/sunshine/0056-state-file-io-errors.patch|BOOST_LOG(error) << "Not saving the paired devices: couldn't read "sv << config::nvhttp.file_state << " ("sv << state_file::describe(read) << ')';
+patches/sunshine/0056-state-file-io-errors.patch|BOOST_LOG(error) << "Not saving the user credentials: couldn't read "sv << file << " ("sv << prospero::state_file::describe(read) << ')';
+patches/sunshine/0056-state-file-io-errors.patch|BOOST_LOG(error) << "Not writing over " << path << ": it couldn't be read at start and is kept for the next one";
+patches/sunshine/0056-state-file-io-errors.patch|BOOST_LOG(warning) << "Moved the broken " << path << " to " << name;
+patches/sunshine/0056-state-file-io-errors.patch|BOOST_LOG(warning) << "Not moving the broken " << path << " aside: the backups already there are kept";
+patches/sunshine/0056-state-file-io-errors.patch|BOOST_LOG(warning) << name << " holds an earlier host identity with "sv << (devices ? devices->size() : 0) << " paired devices. To use them again, stop the host and rename it to "sv << config::nvhttp.file_state;
 patches/sunshine/0029-request-limits.patch|BOOST_LOG(fatal) << "HTTP server on port "sv << web_server->config.port << " failed: "sv << err.what();
 patches/sunshine/0026-paced-video.patch|BOOST_LOG(error) << "Broadcast video failed "sv << e.what();
 patches/sunshine/0032-serve-on-and-no-content.patch|BOOST_LOG(error) << "HTTP server on port "sv << web_server->config.port << ": "sv << again.what() << ", serving on"sv;
