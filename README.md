@@ -891,6 +891,13 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
 - **The TV switches to the PS5 when a stream starts:** the console sends HDMI-CEC One-Touch Play when the host adds the
   stream's controller, as it does for a real controller turning on (issue 41). Turn off Settings → System → HDMI →
   **Enable One-Touch Play**; HDMI Device Link can stay on. A real controller then won't switch the TV either.
+- **Paired devices are gone and Moonlight asks for a PIN again:** the host keeps its identity and the paired devices in
+  `/data/prosperosunshine/sunshine_state.json`. If it can't read that file at start, it leaves the file as it is, saves no
+  new pairing until the next start, and says so in `sunshine.log`; restart the host. A file that isn't valid JSON is moved to
+  `sunshine_state.json.corrupt` (then `.corrupt.1`, `.corrupt.2`, ...; an older backup is never replaced). When the file is
+  missing and such a backup still holds the devices, `sunshine.log` names it. To use it again, stop the host (`QUIT` on the
+  control socket), rename the backup to `sunshine_state.json` and start the host. Devices removed after the backup was
+  made are paired again by that, so remove them once more afterwards. A pairing made in between is in the new file only.
 - **Other firmware:** 13.00 and 10.20 are tested. On other versions capture is refused if the system-library lookups fail;
   if they succeed it runs, untested. The kernel log says which case applies. See [Testing other firmware](#testing-other-firmware).
 - **Diagnosis:** the app's **Diagnostics** page collects a report for a bug report, without addresses, device names, ids or

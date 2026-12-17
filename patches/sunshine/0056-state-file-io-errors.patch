@@ -1,0 +1,312 @@
+ProsperoSunshine: keep a state file that can't be read, set aside only one that isn't JSON (issue 88)
+
+Boost's read_json(path) throws the same for a file it couldn't open as for one that isn't JSON, and patch 0020 moved
+sunshine_state.json aside on either. One failed open at start was enough: the file went to .corrupt, a new uniqueid was
+made, and when its write failed too the next starts found no file and every paired device was gone, while .corrupt still
+held all of them.
+
+The file is now read with open/read (src/control/state_file.hpp, tested in tests/state_file_test.cpp) and parsed apart,
+again after 0.25, 0.5 and 1 s while it can't be read or doesn't parse:
+- missing (ENOENT, in a folder that is there): as before, a new uniqueid; files that hold an earlier identity
+  (<file>.tmp, <file>.corrupt, <file>.corrupt.<n>) are named in the log with how to take them back, but not taken back
+  on their own, as that could let in a device that was removed since.
+- unreadable (open or read failed every time, or the bytes changed between reads): logged with the call and its error.
+  The file stays as it is and nothing replaces it until the host starts again; the host runs with a new uniqueid in
+  memory. A save whose own read fails writes nothing.
+- not JSON (read whole, the same bytes every time): set aside as before, but under the first free name of <file>.corrupt,
+  <file>.corrupt.1 ... .20, so no backup is ever written over.
+save_user_creds, which writes the same file, follows the same rules.
+
+--- a/src/file_handler.cpp
++++ b/src/file_handler.cpp
+@@ -5,8 +5,13 @@
+ 
+ // standard includes
+ #include <cerrno>
++#include <chrono>
+ #include <filesystem>
+ #include <fstream>
++#include <mutex>
++#include <set>
++#include <sstream>
++#include <thread>
+ 
+ #ifndef _WIN32
+   // platform includes
+@@ -18,6 +23,9 @@
+ #include "file_handler.h"
+ #include "logging.h"
+ 
++// lib includes
++#include <boost/property_tree/json_parser.hpp>
++
+ namespace file_handler {
+   std::string get_parent_directory(const std::string &path) {
+     // remove any trailing path separators
+@@ -62,6 +70,10 @@ namespace file_handler {
+   }
+ 
+   int write_file_atomically(const char *path, const std::string_view &contents) {
++    if (held_unreadable(path)) {
++      BOOST_LOG(error) << "Not writing over " << path << ": it couldn't be read at start and is kept for the next one";
++      return -1;
++    }
+     const std::string temp = std::string {path} + ".tmp";
+     std::error_code ec;
+ #ifdef _WIN32
+@@ -107,12 +119,58 @@ namespace file_handler {
+   }
+ 
+   void set_aside_corrupt(const std::string &path) {
++    const auto name = prospero::state_file::set_aside_name(path, [](const std::string &candidate) {
++      std::error_code ec;
++      return std::filesystem::exists(candidate, ec) || ec;
++    });
++    if (name.empty()) {
++      BOOST_LOG(warning) << "Not moving the broken " << path << " aside: the backups already there are kept";
++      return;
++    }
+     std::error_code ec;
+-    std::filesystem::rename(path, path + ".corrupt", ec);
++    std::filesystem::rename(path, name, ec);
+     if (ec) {
+       BOOST_LOG(error) << "Couldn't move " << path << " aside: " << ec.message();
+       return;
+     }
+-    BOOST_LOG(warning) << "Moved the unreadable " << path << " to " << path << ".corrupt";
++    BOOST_LOG(warning) << "Moved the broken " << path << " to " << name;
++  }
++
++  prospero::state_file::read_result read_json_file(const std::string &path, boost::property_tree::ptree &tree) {
++    namespace state_file = prospero::state_file;
++    const auto parses = [&tree](const std::string &text) {
++      std::istringstream in {text};
++      boost::property_tree::ptree parsed;
++      try {
++        boost::property_tree::read_json(in, parsed);
++      } catch (const std::exception &) {
++        return false;
++      }
++      tree = std::move(parsed);
++      return true;
++    };
++    // After 0.25, 0.5 and 1 s: long enough for a file system that is still busy at boot.
++    const auto pause = [](int n) {
++      std::this_thread::sleep_for(std::chrono::milliseconds {125 << n});
++    };
++    const auto read = [&path] {
++      return state_file::read_once(path);
++    };
++    return state_file::read_settled(read, parses, pause, 4);
++  }
++
++  namespace {
++    std::mutex held_mutex;
++    std::set<std::string> held;
++  }  // namespace
++
++  void hold_unreadable(const std::string &path) {
++    std::lock_guard lock {held_mutex};
++    held.insert(path);
++  }
++
++  bool held_unreadable(const std::string &path) {
++    std::lock_guard lock {held_mutex};
++    return held.count(path) != 0;
+   }
+ }  // namespace file_handler
+--- a/src/file_handler.h
++++ b/src/file_handler.h
+@@ -7,6 +7,12 @@
+ // standard includes
+ #include <string>
+ 
++// lib includes
++#include <boost/property_tree/ptree.hpp>
++
++// local includes
++#include "control/state_file.hpp"
++
+ /**
+  * @brief Responsible for file handling functions.
+  */
+@@ -54,7 +60,8 @@ namespace file_handler {
+ 
+   /**
+    * @brief Write a file so that a crash or a power cut leaves either the old or the new contents, never a mix.
+-   * @details The contents go to `<path>.tmp`, are synced to disk and then renamed over the file.
++   * @details The contents go to `<path>.tmp`, are synced to disk and then renamed over the file. A file held by
++   * hold_unreadable() is not replaced.
+    * @param path The path of the file.
+    * @param contents The contents to write.
+    * @return ``0`` on success, ``-1`` on failure.
+@@ -62,8 +69,32 @@ namespace file_handler {
+   int write_file_atomically(const char *path, const std::string_view &contents);
+ 
+   /**
+-   * @brief Move a file that can't be read to `<path>.corrupt`, replacing an older one, so it is kept for a look.
++   * @brief Move a file that isn't valid JSON to `<path>.corrupt`, or `<path>.corrupt.<n>` when that is taken, so it is kept.
++   * @details An earlier backup is never replaced: it may be the only good copy. Once every name is taken the file stays.
+    * @param path The path of the file.
+    */
+   void set_aside_corrupt(const std::string &path);
++
++  /**
++   * @brief Read a JSON file and tell a missing file, one that can't be read and one that isn't JSON apart.
++   * @details While it can't be read or doesn't parse, it is read again for close to two seconds: a failed open is no reason
++   * to take the file for broken.
++   * @param path The path of the file.
++   * @param tree Gets the contents when the result is `ok`.
++   * @return What was found; for `unreadable`, `call` and `error` name the open or read that failed.
++   */
++  prospero::state_file::read_result read_json_file(const std::string &path, boost::property_tree::ptree &tree);
++
++  /**
++   * @brief Keep a file that couldn't be read as it is for the rest of the run, so that the next start can read it.
++   * @param path The path of the file.
++   */
++  void hold_unreadable(const std::string &path);
++
++  /**
++   * @brief Whether hold_unreadable() was called for the file.
++   * @param path The path of the file.
++   * @return ``true`` if nothing may replace it in this run.
++   */
++  bool held_unreadable(const std::string &path);
+ }  // namespace file_handler
+--- a/src/httpcommon.cpp
++++ b/src/httpcommon.cpp
+@@ -89,15 +89,18 @@ namespace http {
+   int save_user_creds(const std::string &file, const std::string &username, const std::string &password, bool run_our_mouth) {
+     pt::ptree outputTree;
+ 
+-    if (fs::exists(file)) {
+-      try {
+-        pt::read_json(file, outputTree);
+-      } catch (std::exception &e) {
+-        // The file may also hold the paired clients; nvhttp writes them again on their next change.
+-        BOOST_LOG(error) << "Couldn't read user credentials, writing them anew: "sv << e.what();
+-        file_handler::set_aside_corrupt(file);
+-        outputTree.clear();
+-      }
++    const auto read = file_handler::read_json_file(file, outputTree);
++    if (read.state == prospero::state_file::status::unreadable) {
++      // The file also holds the host's identity and the paired devices: keep it as it is.
++      BOOST_LOG(error) << "Not saving the user credentials: couldn't read "sv << file << " ("sv
++                       << prospero::state_file::describe(read) << ')';
++      return -1;
++    }
++    if (read.state == prospero::state_file::status::invalid) {
++      // The file may also hold the paired clients; nvhttp writes them again on their next change.
++      BOOST_LOG(error) << "Couldn't read user credentials, writing them anew: "sv << prospero::state_file::describe(read);
++      file_handler::set_aside_corrupt(file);
++      outputTree.clear();
+     }
+ 
+     auto salt = crypto::rand_alphabet(16);
+--- a/src/nvhttp.cpp
++++ b/src/nvhttp.cpp
+@@ -53,6 +53,7 @@ namespace nvhttp {
+ 
+   namespace fs = std::filesystem;
+   namespace pt = boost::property_tree;
++  namespace state_file = prospero::state_file;
+ 
+ #ifdef __SCE__
+   namespace {
+@@ -323,15 +324,23 @@ namespace nvhttp {
+   void save_state() {
+     pt::ptree root;
+ 
+-    if (fs::exists(config::nvhttp.file_state)) {
+-      try {
+-        pt::read_json(config::nvhttp.file_state, root);
+-      } catch (std::exception &e) {
+-        // Refusing to save here would lose every pairing from now on; write what is in memory instead.
+-        BOOST_LOG(error) << "Couldn't read "sv << config::nvhttp.file_state << ", writing it anew: "sv << e.what();
+-        file_handler::set_aside_corrupt(config::nvhttp.file_state);
+-        root.clear();
+-      }
++    if (file_handler::held_unreadable(config::nvhttp.file_state)) {
++      // What is in memory lacks the pairings in the file; writing it would lose them.
++      BOOST_LOG(error) << "Not saving the paired devices: "sv << config::nvhttp.file_state << " couldn't be read at start"sv;
++      return;
++    }
++    const auto read = file_handler::read_json_file(config::nvhttp.file_state, root);
++    if (read.state == state_file::status::unreadable) {
++      // Writing now would replace the web login and whatever else the file holds.
++      BOOST_LOG(error) << "Not saving the paired devices: couldn't read "sv << config::nvhttp.file_state << " ("sv
++                       << state_file::describe(read) << ')';
++      return;
++    }
++    if (read.state == state_file::status::invalid) {
++      // Refusing to save here would lose every pairing from now on; write what is in memory instead.
++      BOOST_LOG(error) << "Couldn't read "sv << config::nvhttp.file_state << ", writing it anew: "sv << state_file::describe(read);
++      file_handler::set_aside_corrupt(config::nvhttp.file_state);
++      root.clear();
+     }
+ 
+     root.erase("root"s);
+@@ -432,21 +441,55 @@ namespace nvhttp {
+     return is_client_enabled(certificate) ? nullptr : "Client certificate identity is not enabled";
+   }
+ 
++  /**
++   * @brief Name the files that may hold the state a missing state file had; they are left as they are.
++   * @details Taking one back on its own could let in a device that was removed since, so the log says how to do it.
++   */
++  void warn_of_state_backups() {
++    for (const auto &name : state_file::backup_names(config::nvhttp.file_state)) {
++      const auto found = state_file::read_once(name);
++      if (found.state != state_file::status::ok) {
++        continue;
++      }
++      pt::ptree tree;
++      try {
++        std::istringstream in {found.text};
++        pt::read_json(in, tree);
++      } catch (const std::exception &) {
++        continue;
++      }
++      if (!tree.get_optional<std::string>("root.uniqueid")) {
++        continue;
++      }
++      const auto devices = tree.get_child_optional("root.named_devices");
++      BOOST_LOG(warning) << name << " holds an earlier host identity with "sv << (devices ? devices->size() : 0)
++                         << " paired devices. To use them again, stop the host and rename it to "sv << config::nvhttp.file_state;
++    }
++  }
++
+   /**
+    * @brief Load state from its backing store.
+    */
+   void load_state() {
+-    if (!fs::exists(config::nvhttp.file_state)) {
++    pt::ptree tree;
++    const auto read = file_handler::read_json_file(config::nvhttp.file_state, tree);
++    if (read.state == state_file::status::missing) {
+       BOOST_LOG(info) << "File "sv << config::nvhttp.file_state << " doesn't exist"sv;
++      warn_of_state_backups();
+       http::unique_id = uuid_util::uuid_t::generate().string();
+       return;
+     }
+-
+-    pt::ptree tree;
+-    try {
+-      pt::read_json(config::nvhttp.file_state, tree);
+-    } catch (std::exception &e) {
+-      BOOST_LOG(error) << "Couldn't read "sv << config::nvhttp.file_state << ": "sv << e.what();
++    if (read.state == state_file::status::unreadable) {
++      // Moving it aside or saving over it would lose the host's identity and every pairing for good; the next start may read it.
++      BOOST_LOG(error) << "Couldn't read "sv << config::nvhttp.file_state << " after "sv << read.tries << " tries ("sv
++                       << state_file::describe(read) << "). It is kept as it is; until the host starts again, paired devices "sv
++                       << "aren't known and new pairings aren't saved"sv;
++      file_handler::hold_unreadable(config::nvhttp.file_state);
++      http::unique_id = uuid_util::uuid_t::generate().string();
++      return;
++    }
++    if (read.state == state_file::status::invalid) {
++      BOOST_LOG(error) << "Couldn't read "sv << config::nvhttp.file_state << ": "sv << state_file::describe(read);
+ 
+       // Start over as without a file: a host without a uniqueid advertises an empty one, and the pairings are lost
+       // anyway. The new identity is written right away so that it stays the same from now on.
