@@ -210,6 +210,10 @@ void Host::web_login_forget()
 {
     push({Kind::web_forget, {}, {}, {}, {}, false});
 }
+void Host::change_data_location(const std::string &verb, const std::string &to)
+{
+    push({Kind::data_change, verb, to, {}, {}, false});
+}
 void Host::start_host()
 {
     push({Kind::start, {}, {}, {}, {}, false});
@@ -327,6 +331,9 @@ void Host::run()
             case Kind::restart:
                 do_restart();
                 break;
+            case Kind::data_change:
+                do_data_change(job);
+                break;
             case Kind::save:
                 do_save(job);
                 break;
@@ -412,13 +419,65 @@ void Host::prepare_through_host()
     }
 }
 
+// The pointer file says where the host's data is. A drive folder this title can write itself is used directly; one it can't
+// (the console's mount is not in every title's view) is reached through the host, which serves the two names from there.
+void Host::resolve_data_location()
+{
+    std::string text;
+    errno = 0;
+    const bool have = io::read_text(data_location::kPointerPath, &text, 4096);
+    if (!have && errno != ENOENT)
+        return; // says nothing (no /data and no host): what was resolved before stays
+    const data_location::Pointer pointer = data_location::parse_pointer(have ? text : std::string());
+    std::string pointer_text, access;
+    switch (pointer.kind)
+    {
+    case data_location::Pointer::Kind::none:
+        pointer_text = "none";
+        access = "the console's folder";
+        conf_path_ = kConfPath;
+        state_path_ = kStatePath;
+        io::bridge_data_files(false);
+        break;
+    case data_location::Pointer::Kind::folder:
+        pointer_text = pointer.folder;
+        if (io::writable_here(pointer.folder))
+        {
+            access = "directly";
+            conf_path_ = data_location::file_in(pointer.folder, "sunshine.conf");
+            state_path_ = data_location::file_in(pointer.folder, "sunshine_state.json");
+            io::bridge_data_files(false);
+        }
+        else
+        {
+            access = io::sandboxed() ? "through the host" : "through the host (this title does not see the folder)";
+            conf_path_ = kConfPath;
+            state_path_ = kStatePath;
+            io::bridge_data_files(true);
+        }
+        break;
+    default:
+        pointer_text = "invalid: " + pointer.problem;
+        access = "through the host";
+        conf_path_ = kConfPath;
+        state_path_ = kStatePath;
+        io::bridge_data_files(true);
+        break;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    state_.data_pointer = pointer_text;
+    state_.data_access = access;
+    state_.data_pointer_read = true;
+}
+
 void Host::read_files()
 {
+    resolve_data_location();
     Values values;
     std::string error;
     std::string text;
     errno = 0;
-    const bool have_config = io::read_text(kConfPath, &text);
+    const bool have_config = io::read_text(conf_path_, &text);
     // A missing file holds only defaults. Any other failure says nothing about the file (without /data: the host is down),
     // and the settings page keeps what it read before (Snapshot::config_read).
     const bool config_read = have_config || errno == ENOENT;
@@ -439,12 +498,12 @@ void Host::read_files()
             values[spec.key] = std::nullopt;
         for (const OptionSpec &spec : web_option_specs())
             values[spec.key] = std::nullopt;
-        if (io::exists(kConfPath))
+        if (io::exists(conf_path_))
             error = "sunshine.conf could not be read";
     }
     std::string state;
     std::vector<std::string> paired;
-    if (io::read_text(kStatePath, &state))
+    if (io::read_text(state_path_, &state))
         paired = paired_names(state);
     const std::string address = io::local_ipv4();
     std::string list, manager;
@@ -504,7 +563,7 @@ void Host::read_files()
 void Host::poll()
 {
     const io::Exchange reply = io::exchange(kControlPort, "STATUS\nPAIRINGS\n", is_end, 3000);
-    bool running = false, streaming = false, control_lan = false;
+    bool running = false, streaming = false, control_lan = false, data_held = false;
     std::string app, client, client_address, error;
     bool client_known = false;
     std::vector<Pairing> pairings;
@@ -536,6 +595,7 @@ void Host::poll()
                 client_address = status_field(line, "address");
                 client_known = line.find(" client=") != std::string::npos;
                 control_lan = status_field(line, "lan") == "1";
+                data_held = status_field(line, "data") == "held";
                 continue;
             }
             if (line == "END" || line.rfind("OK ", 0) != 0)
@@ -631,6 +691,13 @@ void Host::poll()
             }
         }
     }
+    // Where its data lives: an older host answers "ERR unknown command".
+    data_location::Report data;
+    if (running && error.empty())
+    {
+        const io::Exchange reply = io::exchange(kControlPort, "DATALOCATION\n", is_end, 3000);
+        data_location::parse_report(reply.lines, &data);
+    }
     // The host offers the report for some seconds after each of these.
     bool served = false;
     if (serve_ && running)
@@ -650,6 +717,8 @@ void Host::poll()
     state_.client_address = client_address;
     state_.client_known = client_known;
     state_.control_lan = control_lan;
+    state_.data = data;
+    state_.data_held = data_held;
     state_.pairings = pairings;
     state_.poll_error = error;
     state_.devices_known = devices_known;
@@ -695,7 +764,7 @@ std::string Host::quit_and_wait()
     // Also the file as it is now, for a host started elsewhere with UPnP on. Without /data the file would come through the
     // host, which may not answer: the reads before (host_upnp_) have to do.
     std::string text;
-    const bool upnp_on = host_upnp_ || (!io::sandboxed() && io::read_text(kConfPath, &text) && upnp_enabled(text));
+    const bool upnp_on = host_upnp_ || (!io::sandboxed() && io::read_text(conf_path_, &text) && upnp_enabled(text));
     const io::Exchange reply = io::exchange(kControlPort, "QUIT\n", any_line, 3000);
     if (reply.connect_refused)
         return {}; // not running
@@ -909,6 +978,55 @@ void Host::do_restart()
            error.empty());
 }
 
+// DATALOCATION MOVE|USE|CANCEL: the host does it when it starts next, so a MOVE or USE the host accepted ends in a restart.
+void Host::do_data_change(const Job &job)
+{
+    const std::string &verb = job.a;
+    const std::string &to = job.b;
+    set_busy(verb == "CANCEL" ? "Dropping the change..." : "Asking the host...");
+    const std::string request = "DATALOCATION " + verb + (to.empty() ? "" : " " + to) + "\n";
+    const io::Exchange reply = io::exchange(kControlPort, request, any_line, 10000);
+    if (reply.connect_refused)
+    {
+        finish("Start the host to change where its data lives", false);
+        return;
+    }
+    const std::string answer = reply.lines.empty() ? std::string() : reply.lines.front();
+    if (answer.rfind("OK", 0) != 0)
+    {
+        if (answer.empty())
+            finish("Data location: " + (reply.error.empty() ? std::string("no answer") : reply.error), false);
+        else if (answer.find("unknown command") != std::string::npos)
+            finish("The running host can't move its data. Restart it to use this app's host.", false);
+        else
+            finish("Data location: " + (answer.rfind("ERR ", 0) == 0 ? answer.substr(4) : answer), false);
+        return;
+    }
+    if (verb == "CANCEL")
+    {
+        finish("The change is dropped", true);
+        return;
+    }
+    const std::string drive = data_location::drive_of(to);
+    const std::string place = to == "internal" ? "the console" : drive.empty() ? to : "the " + data_location::drive_label(drive);
+    const std::string done = verb == "MOVE" ? "The host restarted and moved its data to " + place
+                                            : "The host restarted and uses the data on " + place;
+    set_busy("Restarting the host...");
+    std::string error = quit_and_wait();
+    if (error.empty())
+    {
+        error = launch();
+        // Copying and checking the data happens before the host answers: more time than a normal start.
+        if (!error.empty() && error.rfind("the host did not come up", 0) == 0 && wait_control(true, 90000))
+            error.clear();
+        read_files();
+    }
+    if (!error.empty())
+        finish("Restart failed: " + error + ". The change happens when the host starts.", false);
+    else
+        finish(done + (verb == "USE" && to == "internal" ? ". Without data there it made a new identity: pair again" : ""), true);
+}
+
 void Host::do_save(const Job &job)
 {
     set_busy("Saving...");
@@ -919,7 +1037,8 @@ void Host::do_save(const Job &job)
     }
     std::string text;
     // A file that can't be read now must not be replaced by one with only these settings.
-    if (!io::read_text(kConfPath, &text) && errno != ENOENT)
+    resolve_data_location();
+    if (!io::read_text(conf_path_, &text) && errno != ENOENT)
     {
         finish("Saving failed: sunshine.conf could not be read", false);
         return;
@@ -948,7 +1067,7 @@ void Host::do_save(const Job &job)
         finish(cannot_use(kDataDir, errno), false);
         return;
     }
-    const std::string error = io::write_text(kConfPath, config.text());
+    const std::string error = io::write_text(conf_path_, config.text());
     read_files();
     if (!error.empty())
     {
@@ -1075,6 +1194,26 @@ std::string Host::build_report()
                           : snap.boot_start == autoload::BootStart::off ? "off"
                                                                         : "unknown (autoload.txt is not readable here, and no host answered)");
 
+    out += "\nData location:\n";
+    out += "  pointer file " + std::string(data_location::kPointerPath) + ": " +
+           (snap.data_pointer_read ? snap.data_pointer : std::string("not read")) + "\n";
+    out += "  this title reaches sunshine.conf: " + (snap.data_access.empty() ? std::string("unknown") : snap.data_access) + "\n";
+    if (snap.data.known)
+    {
+        out += "  host: " + snap.data.state + ", folder " + snap.data.folder + "\n";
+        for (const data_location::Drive &drive : snap.data.drives)
+            out += "  drive " + drive.root + ": " + drive.has + "\n";
+        if (!snap.data.next.empty())
+            out += "  change asked for: " + snap.data.next + " " + snap.data.next_to + "\n";
+        if (!snap.data.last.empty())
+            out += "  last change: " + snap.data.last + ": " + snap.data.last_text + "\n";
+    }
+    else
+    {
+        out += std::string("  host: ") + (snap.running ? "does not answer DATALOCATION (an older host)" : "not running") + "\n";
+    }
+    if (snap.data_held)
+        out += "  the host waits for its data folder (data=held) and does not stream\n";
     out += "\nPaths (this title's view, uid " + std::to_string(::getuid()) + "):\n";
     // First what this title sees itself: whether it can use the data folder decides whether it goes through the host.
     out += std::string("  files through the host: ") +
@@ -1084,9 +1223,10 @@ std::string Host::build_report()
            "\n";
     for (const char *path : {"/data", "/data/homebrew", kDataDir})
         out += std::string("  ") + path + " here: " + io::describe_here(path) + "\n";
-    for (const char *path : {kDataDir, kConfPath, kHostElf, kHostDiagPath, kHostLogPath, "/data/pldmgr", autoload::kListPath,
+    for (const char *path : {kDataDir, kHostElf, kHostDiagPath, kHostLogPath, "/data/pldmgr", autoload::kListPath,
                              autoload::kConfigPath, autoload::kSlotDir, autoload::kSlotElf})
         out += std::string("  ") + path + ": " + io::describe_path(path) + "\n";
+    out += "  sunshine.conf (" + conf_path_ + "): " + io::describe_path(conf_path_) + "\n";
     {
         // The slot keeps its own copy of the host, which only the app's start or a running host bring up to date: after an update
         // with the host stopped, Start at boot still runs the older build. The bytes only where this title reads both itself.

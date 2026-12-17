@@ -4,6 +4,7 @@
 // development (ROADMAP P2.3): pairing PIN, status and shutdown.
 #include "apps/titles.hpp"
 #include "control/control_server.hpp"
+#include "control/data_location_host.hpp"
 #include "control/listener_watch.hpp"
 #include "control/power_state.hpp"
 #include "control/stream_list.hpp"
@@ -42,6 +43,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <sstream>
 #include <boost/core/null_deleter.hpp>
 #include <boost/log/core.hpp>
 #include <boost/log/expressions.hpp>
@@ -285,16 +287,31 @@ int main(int argc, char *argv[]) {
                   PROJECT_VERSION_COMMIT, firmware,
                   ps_ra_find_known(firmware) != nullptr);
     ps_diag_open((platf::appdata() / "host_diag.log").c_str(), header);
+    if (name_rc != 0) ps_diag_log("ProsperoSunshine: host process name not set rc=%#x\n", name_rc);
+    // Where the identity, pairings and settings are (issue 89): /data/prosperosunshine or a drive's folder. A drive that isn't
+    // there keeps the host here, with only the control socket, rather than let Sunshine make a new identity.
+    if (!prospero::data_location::start()) {
+        ps_diag_log("ProsperoSunshine: host stopped\n");
+        return 0;
+    }
+    {
+        // Sunshine's defaults are paths under appdata(), set before main(); its relative paths in sunshine.conf stay there.
+        const auto &data = prospero::data_location::folder();
+        config::sunshine.config_file = (data / "sunshine.conf").string();
+        config::nvhttp.file_state = (data / "sunshine_state.json").string();
+        config::nvhttp.pkey = (data / "credentials" / "cakey.pem").string();
+        config::nvhttp.cert = (data / "credentials" / "cacert.pem").string();
+        config::stream.file_apps = (data / "apps.json").string();
+    }
     ps_diag_log("ProsperoSunshine: host appdata=%s mkdir_ec=%d config=%s\n", platf::appdata().c_str(), ec.value(),
                 config::sunshine.config_file.c_str());
-    if (name_rc != 0) ps_diag_log("ProsperoSunshine: host process name not set rc=%#x\n", name_rc);
     if (kDebugBuild) {
         // Debug unless sunshine.conf sets min_log_level (verbose is too much for a long session).
         config::sunshine.min_log_level = 1;
     }
     // config::parse copies a template apps.json from Sunshine's assets when none exists; there are
     // no assets on the console, and the app list is fixed in process_ps5.cpp anyway.
-    if (const auto apps = platf::appdata() / "apps.json"; !std::filesystem::exists(apps, ec))
+    if (const auto apps = prospero::data_location::folder() / "apps.json"; !std::filesystem::exists(apps, ec))
         std::ofstream(apps) << R"({"env":{},"apps":[{"name":"PS5 Screen"}]})" << '\n';
     // Held controller input stays active until a dead client is detected. Moonlight pings the
     // control stream every 100 ms, so 2 s (upstream default 10 s) still tolerates 20 lost pings while
@@ -337,7 +354,14 @@ int main(int argc, char *argv[]) {
     auto log_guard = logging::init(config::sunshine.min_log_level, config::sunshine.log_file);
     if (!log_guard) ps_diag_log("ProsperoSunshine: host logging failed to initialize\n");
     BOOST_LOG(info) << "ProsperoSunshine host "sv << PROJECT_VERSION << " (commit "sv << PROJECT_VERSION_COMMIT
-                    << ") starting, data in "sv << platf::appdata().string();
+                    << ") starting, data in "sv << prospero::data_location::folder().string();
+    std::istringstream notes(prospero::data_location::start_notes());
+    for (std::string line; std::getline(notes, line);) {
+        if (line.starts_with("change failed") || line.starts_with("WARNING"))
+            BOOST_LOG(warning) << "Data location: "sv << line;
+        else
+            BOOST_LOG(info) << "Data location: "sv << line;
+    }
     if (kDebugBuild) {
         BOOST_LOG(info) << "Debug build: debug log level unless sunshine.conf sets min_log_level, a \"->\" line in host_diag.log "
                            "before each call that may hang, a self-check at start, addresses masked in the logs. Not meant "

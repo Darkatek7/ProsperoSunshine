@@ -12,6 +12,7 @@
 
 #include "app/psapp/autoload.hpp"
 #include "app/psapp/conf.hpp"
+#include "app/psapp/data_location.hpp"
 #include "app/psapp/diag.hpp"
 
 #include <atomic>
@@ -70,6 +71,13 @@ struct Snapshot
     std::string web_user;             // the stored login's user, also while the page is off; empty: no login
     bool web_enabled = false;         // the page is on
     bool web_switchable = false;      // the host keeps the login while the page is off (ON, OFF, FORGET)
+    // Where the host's data lives (issue 89): DATALOCATION, polled while the host runs.
+    data_location::Report data;       // known = false while the host is stopped or an older one doesn't answer
+    bool data_held = false;           // STATUS data=held: the host waits for its data folder and does not stream
+    std::string data_pointer;         // the pointer file as read: "none", the folder, or "invalid: <why>"
+    // How this title reaches sunshine.conf: "the console's folder", "directly" or "through the host".
+    std::string data_access;
+    bool data_pointer_read = false;   // the pointer file was read at least once
     // Files.
     bool files_read = false;
     Values config;            // the keys of option_specs()
@@ -116,6 +124,9 @@ class Host
     void web_login_on();                                                       // with the stored login
     void web_login_off();                                                      // keeps the login (an older host removes it)
     void web_login_forget();                                                   // removes the login
+    // verb: MOVE, USE or CANCEL; to: a drive folder or "internal" (empty for CANCEL). The host does it at its next start, so
+    // after "OK pending" the host is restarted, as by restart_host.
+    void change_data_location(const std::string &verb, const std::string &to);
     void start_host();
     void stop_host();
     void restart_host();
@@ -142,6 +153,7 @@ class Host
         start,
         stop,
         restart,
+        data_change,
         save,
         autoload_on,
         autoload_off,
@@ -168,6 +180,10 @@ class Host
     bool bridged_ = false; // no /data here: a host answered, so its files were read. Worker thread only.
     bool host_seen_ = false; // the last poll found a host. Worker thread only.
     void read_files();
+    // Follows the pointer file to where sunshine.conf and sunshine_state.json are (issue 89): conf_path_ and state_path_.
+    void resolve_data_location();
+    std::string conf_path_ = kConfPath;   // worker thread only
+    std::string state_path_ = kStatePath; // worker thread only
     std::string build_report();
     void poll();
     bool wait_control(bool open, int timeout_ms);
@@ -189,6 +205,7 @@ class Host
     void do_start();
     void do_stop();
     void do_restart();
+    void do_data_change(const Job &job);
     void do_save(const Job &job);
     void do_autoload(bool on);
     std::string autoload_direct(bool on);

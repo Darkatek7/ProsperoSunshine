@@ -4,6 +4,7 @@
 // the profiles the host signed in, and the client sessions that keep the keyboard and mouse. Seats in
 // input_seats_ps5.cpp, pads in input_pads_ps5.cpp, keyboard and mouse in input_kbm_ps5.cpp.
 #include "audio/audio_diagnostics.hpp"
+#include "control/data_location_host.hpp"
 #include "sunshine/input_ps5_internal.hpp"
 #include "apps/titles.hpp"
 #include "control/menu_access.hpp"
@@ -191,7 +192,7 @@ public:
 
 private:
     using stamp_t = std::pair<std::filesystem::file_time_type, std::uintmax_t>;
-    static std::filesystem::path path() { return appdata() / "button_remap.txt"; }
+    static std::filesystem::path path() { return prospero::data_location::folder() / "button_remap.txt"; }
     static std::optional<stamp_t> stamp() {
         std::error_code ec;
         const auto written = std::filesystem::last_write_time(path(), ec);
@@ -653,7 +654,7 @@ input_t input() {
     BOOST_LOG(info) << (raw->ps_all_players ? "PS5 input: every player can press PS and Create"sv
                                             : "PS5 input: only the host can press PS and Create"sv);
     // No profile names or ids: this log goes into the report people post.
-    if (const auto menus = prospero::read_menu_profiles(appdata() / "menu_profiles.txt"))
+    if (const auto menus = prospero::read_menu_profiles(prospero::data_location::folder() / "menu_profiles.txt"))
         BOOST_LOG(info) << "PS5 input: the console's menus are for "sv << menus->users.size()
                         << " profile(s); on a device with profiles of its own, that decides PS and Create"sv;
     raw->game_in_front = game_in_front();

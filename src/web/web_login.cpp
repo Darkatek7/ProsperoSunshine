@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "web/web_login.hpp"
+#include "control/data_location_host.hpp"
 #include "web/web_auth.hpp"
 #include "src/platform/common.h"
 #include <atomic>
@@ -28,8 +29,8 @@ std::atomic<unsigned> changes{0};
 bool loaded = false;
 std::optional<web::Login> current;
 
-std::filesystem::path file() { return platf::appdata() / "web_login"; }
-std::filesystem::path remembered_file() { return platf::appdata() / "web_remembered"; }
+std::filesystem::path file() { return prospero::data_location::folder() / "web_login"; }
+std::filesystem::path remembered_file() { return prospero::data_location::folder() / "web_remembered"; }
 
 std::string hex(const unsigned char *data, size_t size) {
     static const char digits[] = "0123456789abcdef";

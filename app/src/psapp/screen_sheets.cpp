@@ -3,6 +3,7 @@
 // page's) and their input. They are drawn in screen_sheets_draw.cpp.
 #include "app/psapp/screen.hpp"
 
+#include "app/psapp/data_location.hpp"
 #include "app/psapp/screen_internal.hpp"
 #include "app/psapp/web.hpp"
 
@@ -206,8 +207,131 @@ void Screen::handle_web(const hui::InputFrame &input, hui::ui::Feedback &feedbac
     feedback.play(hui::audio::Cue::select);
 }
 
+void Screen::open_data()
+{
+    renaming_ = false;
+    pair_pin_.clear();
+    target_.clear();
+    open_sheet(Sheet::data, "Data location", "Where the host keeps its identity, pairings and settings.", "");
+    const int count = static_cast<int>(data_location::sheet_rows(snap_.data, kDataRows).size());
+    data_row_ = 0;
+    while (data_row_ < count - 1 && !data_row_enabled(data_row_))
+        ++data_row_;
+    sheet_highlight_.snap(data_row_rect(data_row_));
+}
+
+bool Screen::data_row_enabled(int index) const
+{
+    const std::vector<data_location::Row> rows = data_location::sheet_rows(snap_.data, kDataRows);
+    if (index < 0 || index >= static_cast<int>(rows.size()))
+        return false;
+    if (rows[static_cast<std::size_t>(index)].kind == data_location::Row::Kind::close)
+        return true;
+    return snap_.polled && snap_.running && snap_.data.known;
+}
+
+std::string Screen::data_hint() const
+{
+    if (!snap_.polled)
+        return "Checking the host...";
+    if (!snap_.running)
+        return "Start the host to change where its data lives";
+    if (!snap_.data.known)
+        return "The running host can't move its data. Restart it to use this app's host.";
+    return {};
+}
+
+void Screen::handle_data(const hui::InputFrame &input, hui::ui::Feedback &feedback)
+{
+    const std::vector<data_location::Row> rows = data_location::sheet_rows(snap_.data, kDataRows);
+    const int count = static_cast<int>(rows.size());
+    // The rows follow the host's report: the focus stays on a row that is still there and can act.
+    data_row_ = std::clamp(data_row_, 0, count - 1);
+    if (!data_row_enabled(data_row_))
+        data_row_ = count - 1;
+    if (input.nav == Direction::up || input.nav == Direction::down)
+    {
+        const int step = input.nav == Direction::up ? -1 : 1;
+        int next = data_row_ + step;
+        while (next >= 0 && next < count && !data_row_enabled(next))
+            next += step;
+        if (next >= 0 && next < count)
+        {
+            data_row_ = next;
+            feedback.play(hui::audio::Cue::focus);
+        }
+        else if (!input.nav_repeat)
+        {
+            feedback.play(hui::audio::Cue::error, 1.0f, 0.0f, 0.4f);
+        }
+    }
+    sheet_highlight_.target(data_row_rect(data_row_));
+    if (input.is_pressed(InputAction::back))
+    {
+        feedback.play(hui::audio::Cue::modal_close);
+        close_sheet();
+        return;
+    }
+    if (!input.is_pressed(InputAction::confirm))
+        return;
+    const data_location::Row row = rows[static_cast<std::size_t>(data_row_)];
+    if (row.kind == data_location::Row::Kind::close)
+    {
+        feedback.play(hui::audio::Cue::modal_close);
+        close_sheet();
+        return;
+    }
+    if (busy() || !data_row_enabled(data_row_))
+    {
+        feedback.play(hui::audio::Cue::error);
+        return;
+    }
+    if (row.kind == data_location::Row::Kind::cancel)
+    {
+        host_.change_data_location("CANCEL", "");
+        feedback.play(hui::audio::Cue::select);
+        return;
+    }
+    data_pick_ = row;
+    open_sheet(Sheet::data_confirm, row.label + "?", "", "");
+    feedback.play(hui::audio::Cue::modal_open);
+}
+
+void Screen::handle_data_confirm(const hui::InputFrame &input, hui::ui::Feedback &feedback)
+{
+    if (input.is_pressed(InputAction::confirm))
+    {
+        if (busy())
+        {
+            feedback.play(hui::audio::Cue::error);
+            return;
+        }
+        const bool move = data_pick_.kind == data_location::Row::Kind::move_to ||
+                          data_pick_.kind == data_location::Row::Kind::move_back;
+        host_.change_data_location(move ? "MOVE" : "USE", data_pick_.folder);
+        reload_edits_ = true; // the settings page follows the files of the new place
+        feedback.play(hui::audio::Cue::select);
+        open_data();
+    }
+    else if (input.is_pressed(InputAction::back))
+    {
+        feedback.play(hui::audio::Cue::modal_close);
+        open_data();
+    }
+}
+
 void Screen::handle_sheet(const hui::InputFrame &input, hui::ui::Feedback &feedback)
 {
+    if (sheet_ == Sheet::data)
+    {
+        handle_data(input, feedback);
+        return;
+    }
+    if (sheet_ == Sheet::data_confirm)
+    {
+        handle_data_confirm(input, feedback);
+        return;
+    }
     if (sheet_ == Sheet::web)
     {
         handle_web(input, feedback);

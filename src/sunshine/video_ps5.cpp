@@ -2,6 +2,7 @@
 // Replaces Sunshine's video.cpp. Avcap2 already delivers H.264 or HEVC, so there is no encoder, display or
 // colour conversion: frames from CaptureSession go straight into the stream's packet queue.
 #include "sunshine/capture_status_ps5.hpp"
+#include "control/data_location_host.hpp"
 #include "sunshine/video_ps5.hpp"
 #include "capture/capture_session.hpp"
 #include "capture/output_mode.h"
@@ -250,7 +251,7 @@ void log_capture_stuck() {
 // each device follows the output's size (device_follow_size.txt, else follow_output_size in sunshine.conf). Read anew at
 // each reopen, so a change on the web page counts from the next one. Called without captures.mutex.
 std::vector<prospero::SizeFollower> size_followers(const std::vector<std::pair<std::string, int>> &streams) {
-    const prospero::DeviceFollowSize settings(platf::appdata() / "device_follow_size.txt");
+    const prospero::DeviceFollowSize settings(prospero::data_location::folder() / "device_follow_size.txt");
     const auto clients = nvhttp::get_all_clients();
     std::vector<prospero::SizeFollower> followers;
     for (const auto &[cert, height] : streams) {

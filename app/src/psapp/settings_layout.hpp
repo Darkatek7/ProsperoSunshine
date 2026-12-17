@@ -4,9 +4,10 @@
 // here or in screen_draw.cpp; the app's tests check that it still fits. Pure code, tested on the PC (app/tests), which
 // also draws it as an SVG for a look without the console.
 //
-// The page, top to bottom: a band with Host, Playing and Error correction side by side, a band with Network in rows of three and Controller
-// in rows of two beside it, the Experimental switches in one row, then Save, Save and restart, Revert and (at the right end) the web page, and the help bar. Each group has
-// a caption line over its tiles, as the Experimental row had alone before.
+// The page, top to bottom: a band with Host, Playing and Error correction side by side, a band with Network in rows of three
+// and Controller in rows of two beside it, the Experimental switches in one row, then Save, Save and restart, Revert, the
+// data location and (at the right end) the web page, and the help bar. Each group has a caption line over its tiles, as
+// the Experimental row had alone before.
 #pragma once
 
 #include "app/psapp/conf.hpp"
@@ -58,8 +59,8 @@ inline constexpr float kTextX = 66.0f;
 inline constexpr float kTextRight = 16.0f;
 inline constexpr float kLabelSize = 26.0f;
 inline constexpr float kValueSize = 24.0f;
-// Under the tiles: the four actions, then the bar with the focused part's help.
-inline constexpr int kActions = 4;
+// Under the tiles: the five actions, then the bar with the focused part's help.
+inline constexpr int kActions = 5;
 inline constexpr float kActionsTop = 780.0f;
 inline constexpr Box kHelpBar{96.0f, 874.0f, 1728.0f, 58.0f};
 inline constexpr float kHelpSize = 24.0f;      // the help's text, 22 when it and the default don't fit side by side
@@ -75,7 +76,7 @@ struct Caption
 struct Layout
 {
     std::vector<Box> tiles;   // one per option, in the order of the list it was built from
-    std::vector<Box> actions; // Save, Save and restart, Revert, the web page
+    std::vector<Box> actions; // Save, Save and restart, Revert, the data location, the web page
     std::vector<Caption> captions;
     std::string error; // which option has no place; empty when all have one
 

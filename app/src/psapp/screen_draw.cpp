@@ -261,7 +261,12 @@ void Screen::draw_footer(hui::gfx::DrawList &list, std::uint32_t glass) const
         const hui::ui::Hint hints[] = {{hui::ui::Button::cross, "End stream"}, {hui::ui::Button::circle, "Keep it"}};
         hui::ui::draw_hints(list, fonts_, glyphs, hints, 2, 1824.0f, true, layout);
     }
-    else if (sheet_ == Sheet::web)
+    else if (sheet_ == Sheet::data_confirm)
+    {
+        const hui::ui::Hint hints[] = {{hui::ui::Button::cross, "Do it"}, {hui::ui::Button::circle, "Back"}};
+        hui::ui::draw_hints(list, fonts_, glyphs, hints, 2, 1824.0f, true, layout);
+    }
+    else if (sheet_ == Sheet::web || sheet_ == Sheet::data)
     {
         const hui::ui::Hint hints[] = {{hui::ui::Button::cross, "Select"}, {hui::ui::Button::circle, "Close"}};
         hui::ui::draw_hints(list, fonts_, glyphs, hints, 2, 1824.0f, true, layout);
@@ -330,6 +335,11 @@ void Screen::draw_home(hui::gfx::DrawList &list, std::uint32_t glass) const
                  : snap_.client.empty()    ? "Moonlight is playing \"" + snap_.app + "\"."
                                       : snap_.client + (snap_.client_address.empty() ? "" : " (" + snap_.client_address + ")") +
                                             " is playing \"" + snap_.app + "\".";
+    }
+    else if (running && data_held())
+    {
+        state = "Waiting for its data";
+        detail = "The host's data folder is not there. Connect the drive, or choose in Settings.";
     }
     else if (running)
     {
@@ -400,7 +410,9 @@ void Screen::draw_home(hui::gfx::DrawList &list, std::uint32_t glass) const
     }
     // What the firmware or the last capture attempt means for streaming, above the boot hint; first the control socket's
     // development switch while it is on.
-    const diag::Notice notice = diag::with_control_lan(snap_.notice, snap_.running && snap_.control_lan);
+    diag::Notice notice = diag::with_control_lan(snap_.notice, snap_.running && snap_.control_lan);
+    if (data_held())
+        notice = {data_location::held_text(snap_.data), true};
     if (!notice.text.empty())
         hui::ui::text(list, fonts_.semibold, shorten(fonts_.semibold, notice.text, 22.0f, 1728.0f), 96.0f, 660.0f, 22.0f,
                       notice.bad ? kBad : kAccent);
@@ -686,9 +698,10 @@ void Screen::draw_settings(hui::gfx::DrawList &list, std::uint32_t glass) const
                 action_focus(1), enabled);
     draw_button(list, glass, settings_action_rect(2), static_cast<int>(Icon::undo), "Revert changes", false,
                 action_focus(2), dirty());
+    draw_button(list, glass, settings_action_rect(3), static_cast<int>(Icon::plug), "Data location", false, action_focus(3), true);
     const bool web_on = snap_.web_known && snap_.web_enabled;
-    draw_button(list, glass, settings_action_rect(3), static_cast<int>(Icon::globe),
-                !snap_.web_known ? "Web page" : web_on ? "Web page: on" : "Web page: off", false, action_focus(3), true);
+    draw_button(list, glass, settings_action_rect(4), static_cast<int>(Icon::globe),
+                !snap_.web_known ? "Web page" : web_on ? "Web page: on" : "Web page: off", false, action_focus(4), true);
 
     // What the focused part does.
     std::string help;
@@ -713,6 +726,13 @@ void Screen::draw_settings(hui::gfx::DrawList &list, std::uint32_t glass) const
         help = "Writes the changes and restarts the host, which ends a running stream.";
     else if (tile_ == tiles + 2)
         help = "Puts back what sunshine.conf holds now.";
+    else if (tile_ == tiles + 3)
+    {
+        help = "Where the host keeps its identity, pairings and settings: move them to a drive, or use data there.";
+        extra = !snap_.data.known ? std::string() : snap_.data.state == "internal" ? std::string("On the console")
+                                  : snap_.data.state == "drive"                    ? std::string("On a drive")
+                                                                                   : std::string("Waiting for a drive");
+    }
     else
     {
         help = "The host's page for a browser on your network: " + web_address();

@@ -24,8 +24,8 @@ using psapp_test::text_width;
 namespace
 {
 
-const char *const kActionNames[kActions] = {"save", "save_restart", "revert", "web"};
-const char *const kActionLabels[kActions] = {"Save", "Save and restart host", "Revert changes", "Web page: off"};
+const char *const kActionNames[kActions] = {"save", "save_restart", "revert", "data", "web"};
+const char *const kActionLabels[kActions] = {"Save", "Save and restart host", "Revert changes", "Data location", "Web page: off"};
 
 // An item's name: the option's key, or the action's.
 std::string name_of(const Layout &layout, int item)
@@ -52,9 +52,8 @@ const std::set<std::pair<std::string, std::string>> kOneWay = {
     {"min_log_level", "down"}, // to upnp, whose up is quit closes game
     // Network's three and Controller's two over the Experimental six.
     {"experimental_large_modes", "up"}, // to wan_encryption_mode, whose down is HDR
-    // The Experimental six over the four actions.
+    // The Experimental six over the five actions.
     {"experimental_high_bitrate", "down"}, // to revert, whose up is 1440p and 4K
-    {"experimental_small_modes", "down"},  // to web, whose up is surround
 };
 
 bool in_rows(const Box &box)
@@ -258,12 +257,13 @@ void navigation_tests(const Layout &layout)
         return spec != nullptr ? static_cast<int>(spec - option_specs().data()) : -1;
     };
     const int tiles = static_cast<int>(layout.tiles.size());
-    CHECK(next(layout, index_of("surround_sound"), Move::down) == tiles + 3);
+    CHECK(next(layout, index_of("surround_sound"), Move::down) == tiles + 4);
     CHECK(next(layout, tiles, Move::up) == index_of("experimental_hevc"));
-    CHECK(next(layout, tiles + 3, Move::up) == index_of("surround_sound"));
+    CHECK(next(layout, tiles + 4, Move::up) == index_of("surround_sound"));
     CHECK(next(layout, index_of("min_log_level"), Move::right) == index_of("close_game_on_quit"));
     CHECK(next(layout, index_of("close_game_on_quit"), Move::left) == index_of("min_log_level"));
     CHECK(next(layout, tiles + 2, Move::right) == tiles + 3);
+    CHECK(next(layout, tiles + 3, Move::right) == tiles + 4);
     CHECK(next(layout, -1, Move::up) < 0 && next(layout, items, Move::up) < 0);
 }
 

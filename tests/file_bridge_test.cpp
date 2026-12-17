@@ -96,6 +96,25 @@ int main() {
     assert(install(false, root) == "OK installed" && get(data / "prospero_sunshine.elf") == "new host");
     assert(install(false, root) == "OK same" && install(true, root) == "OK same");
 
+    // The data on a drive (issue 89): sunshine.conf and sunshine_state.json under their /data names are the drive's, the
+    // rest stays the console's; the pointer and the last change's outcome can be read.
+    const fs::path drive = root / "mnt/ext1/prosperosunshine";
+    const fs::path moved = "/mnt/ext1/prosperosunshine";
+    put(drive / "sunshine.conf", "drive");
+    put(drive / "sunshine_state.json", "{}");
+    put(data / "sunshine.conf", "console");
+    assert(file("GET /data/prosperosunshine/sunshine.conf 100", root, moved) == "OK " + to_hex("drive"));
+    assert(file("GET /data/prosperosunshine/sunshine_state.json 100", root, moved) == "OK " + to_hex("{}"));
+    assert(file("GET /data/prosperosunshine/sunshine.conf 100", root, "/data/prosperosunshine") == "OK " + to_hex("console"));
+    assert(file("PUT /data/prosperosunshine/sunshine.conf " + to_hex("new"), root, moved) == "OK");
+    assert(get(drive / "sunshine.conf") == "new" && get(data / "sunshine.conf") == "console");
+    assert(file("GET /data/prosperosunshine/host_diag.log 100", root, moved) == "OK ");
+    assert(file("GET /mnt/ext1/prosperosunshine/sunshine.conf 100", root, moved) == "ERR denied");
+    assert(file("GET /data/prosperosunshine/data_location 100", root) == "ERR missing");
+    put(data / "data_location", "/mnt/ext1/prosperosunshine\n");
+    assert(file("GET /data/prosperosunshine/data_location 100", root) == "OK " + to_hex("/mnt/ext1/prosperosunshine\n"));
+    assert(file("PUT /data/prosperosunshine/data_location " + to_hex("x"), root) == "ERR denied");
+
     fs::remove_all(root);
     puts("PASS: the host's files for the app (listed files only, writes through a temporary file, the app's host)");
     return 0;

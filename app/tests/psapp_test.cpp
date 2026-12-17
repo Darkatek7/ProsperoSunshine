@@ -3,6 +3,7 @@
 // diagnostic report, the web page's login and (settings_layout_test.cpp) the settings page's layout.
 #include "app/psapp/autoload.hpp"
 #include "app/psapp/conf.hpp"
+#include "app/psapp/data_location.hpp"
 #include "app/psapp/diag.hpp"
 #include "app/psapp/experimental_list.h"
 #include "app/psapp/io.hpp"
@@ -12,6 +13,7 @@
 #include <cstdlib>
 #include <string>
 #include <unistd.h>
+#include <vector>
 
 #include "check.hpp"
 #include "inter_metrics.hpp"
@@ -1057,6 +1059,151 @@ static void tail_tests()
 }
 
 // With --svg <file>, also writes the settings page's layout as an SVG picture.
+static void data_location_tests()
+{
+    namespace dl = psapp::data_location;
+    using Kind = dl::Pointer::Kind;
+    // The pointer file.
+    CHECK(dl::parse_pointer("").kind == Kind::none);
+    CHECK(dl::parse_pointer("\n").kind == Kind::none);
+    CHECK(dl::parse_pointer("  \r\n").kind == Kind::none);
+    const dl::Pointer ok = dl::parse_pointer("/mnt/ext1/prosperosunshine\n");
+    CHECK(ok.kind == Kind::folder && ok.folder == "/mnt/ext1/prosperosunshine" && ok.problem.empty());
+    CHECK(dl::parse_pointer("/mnt/ext1/prosperosunshine\r\n").folder == "/mnt/ext1/prosperosunshine");
+    CHECK(dl::parse_pointer("  /mnt/usb3/data_1.x-y ").kind == Kind::folder);
+    CHECK(dl::parse_pointer("/mnt/ext0/ps").kind == Kind::folder);
+    CHECK(dl::parse_pointer("/mnt/ext1/a\n/mnt/ext1/b\n").kind == Kind::invalid);
+    CHECK(dl::parse_pointer("/mnt/ext1/..").kind == Kind::invalid);
+    CHECK(dl::parse_pointer("/mnt/ext1/.").kind == Kind::invalid);
+    CHECK(dl::parse_pointer("/mnt/ext1/a/b").kind == Kind::invalid);   // a subfolder
+    CHECK(dl::parse_pointer("/mnt/ext1/a/../b").kind == Kind::invalid);
+    CHECK(dl::parse_pointer("/mnt/ext1/").kind == Kind::invalid);
+    CHECK(dl::parse_pointer("/mnt/ext1").kind == Kind::invalid);
+    CHECK(dl::parse_pointer("/mnt/usb8/x").kind == Kind::invalid);      // not one of the roots
+    CHECK(dl::parse_pointer("/data/other").kind == Kind::invalid);
+    CHECK(dl::parse_pointer("/mnt/ext1/a b").kind == Kind::invalid);
+    CHECK(dl::parse_pointer("relative").kind == Kind::invalid);
+    CHECK(!dl::parse_pointer("/data/other").problem.empty());
+    CHECK(dl::parse_pointer(std::string("/mnt/ext1/") + std::string(65, 'a')).kind == Kind::invalid);
+    CHECK(dl::parse_pointer(std::string("/mnt/ext1/") + std::string(64, 'a')).kind == Kind::folder);
+    CHECK(dl::pointer_text("/mnt/ext1/x") == "/mnt/ext1/x\n");
+    // The drives.
+    CHECK(dl::drive_of("/mnt/ext1/prosperosunshine") == "/mnt/ext1");
+    CHECK(dl::drive_of("/mnt/usb7/x") == "/mnt/usb7");
+    CHECK(dl::drive_of("/mnt/ext1") == "");
+    CHECK(dl::drive_of("/mnt/ext10/x") == "");
+    CHECK(dl::drive_of("/data/prosperosunshine") == "");
+    CHECK(dl::drive_label("/mnt/ext1") == "M.2 SSD");
+    CHECK(dl::drive_label("/mnt/ext0") == "USB extended storage");
+    CHECK(dl::drive_label("/mnt/usb0") == "USB drive 1");
+    CHECK(dl::drive_label("/mnt/usb7") == "USB drive 8");
+    CHECK(dl::drive_label("/elsewhere") == "/elsewhere");
+    CHECK(dl::folder_problem("/mnt/ext1/prosperosunshine").empty());
+    CHECK(!dl::folder_problem("/mnt/ext1/prosperosunshine/x").empty());
+    CHECK(dl::file_in("", "sunshine.conf") == "/data/prosperosunshine/sunshine.conf");
+    CHECK(dl::file_in("/mnt/ext1/p", "sunshine.conf") == "/mnt/ext1/p/sunshine.conf");
+
+    // The control socket's lines.
+    dl::Report report;
+    report.known = true;
+    report.folder = "/mnt/ext1/prosperosunshine";
+    report.state = "drive";
+    report.drives = {{"/mnt/ext1", "data"}, {"/mnt/usb0", "empty"}};
+    report.next = "move";
+    report.next_to = "internal";
+    report.last = "failed";
+    report.last_text = "the copy had a different size";
+    const std::string text = dl::format_report(report);
+    CHECK(text == "OK folder=/mnt/ext1/prosperosunshine state=drive\nOK drive=/mnt/ext1 has=data\nOK drive=/mnt/usb0 has=empty\n"
+                  "OK next=move to=internal\nOK last=failed text=the copy had a different size\nEND");
+    std::vector<std::string> lines;
+    for (std::size_t at = 0; at < text.size();)
+    {
+        const std::size_t end = text.find('\n', at);
+        lines.push_back(text.substr(at, end == std::string::npos ? std::string::npos : end - at));
+        at = end == std::string::npos ? text.size() : end + 1;
+    }
+    dl::Report back;
+    CHECK(dl::parse_report(lines, &back));
+    CHECK(back.known && back.folder == report.folder && back.state == "drive" && back.drives.size() == 2);
+    CHECK(back.drives[1].root == "/mnt/usb0" && back.drives[1].has == "empty");
+    CHECK(back.next == "move" && back.next_to == "internal");
+    CHECK(back.last == "failed" && back.last_text == "the copy had a different size");
+    CHECK(dl::format_report(back) == text);
+    CHECK(!back.held());
+    dl::Report plain;
+    CHECK(dl::parse_report({"OK folder=/data/prosperosunshine state=internal", "END"}, &plain));
+    CHECK(plain.state == "internal" && plain.drives.empty() && plain.next.empty() && plain.last.empty());
+    // An older host, or something that isn't an answer.
+    dl::Report none;
+    CHECK(!dl::parse_report({"ERR unknown command"}, &none) && !none.known);
+    CHECK(!dl::parse_report({"ERR unknown command", "END"}, &none));
+    CHECK(!dl::parse_report({}, &none));
+    CHECK(!dl::parse_report({"OK folder=/x state=drive"}, &none)); // no END
+    CHECK(!dl::parse_report({"END"}, &none));                      // no state
+    dl::Report missing;
+    CHECK(dl::parse_report({"OK folder=/mnt/usb0/prosperosunshine state=missing", "END"}, &missing) && missing.held());
+    dl::Report invalid;
+    CHECK(dl::parse_report({"OK folder=junk state=invalid", "END"}, &invalid) && invalid.held());
+
+    // The sheet's text and rows.
+    CHECK(dl::state_text(plain) == "On the console's SSD (/data/prosperosunshine)");
+    CHECK(dl::state_text(report) == "On the M.2 SSD: /mnt/ext1/prosperosunshine");
+    CHECK(dl::state_text(missing) == "Waiting for /mnt/usb0/prosperosunshine: connect the drive");
+    CHECK(dl::state_text(dl::Report{}).empty());
+    CHECK(dl::pending_text(plain).empty());
+    CHECK(dl::pending_text(report).find("console") != std::string::npos);
+    CHECK(dl::held_text(missing).find("USB drive 1") != std::string::npos);
+    CHECK(dl::held_text(dl::Report{}).find("Settings > Data location") != std::string::npos);
+    using Row = dl::Row;
+    // On the console with two drives: move to the empty one, use the one with data, then Close.
+    dl::Report home = plain;
+    home.drives = {{"/mnt/ext1", "empty"}, {"/mnt/usb0", "data"}, {"/mnt/usb1", "other"}};
+    std::vector<Row> rows = dl::sheet_rows(home);
+    REQUIRE(rows.size() == 3);
+    CHECK(rows[0].kind == Row::Kind::move_to && rows[0].folder == "/mnt/ext1/prosperosunshine");
+    CHECK(rows[0].label == "Move to the M.2 SSD");
+    CHECK(rows[1].kind == Row::Kind::use_on && rows[1].folder == "/mnt/usb0/prosperosunshine");
+    CHECK(rows[2].kind == Row::Kind::close);
+    // On a drive: no row for that drive, a way back, Cancel with a change asked for.
+    rows = dl::sheet_rows(report);
+    REQUIRE(rows.size() == 4);
+    CHECK(rows[0].kind == Row::Kind::move_to && rows[0].folder == "/mnt/usb0/prosperosunshine");
+    CHECK(rows[1].kind == Row::Kind::cancel && rows[1].folder.empty());
+    CHECK(rows[2].kind == Row::Kind::move_back && rows[2].folder == "internal");
+    CHECK(rows[3].kind == Row::Kind::close);
+    // The drive is missing: the console's folder, no other change asked for.
+    rows = dl::sheet_rows(missing);
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0].kind == Row::Kind::use_internal && rows[0].folder == "internal" && rows[1].kind == Row::Kind::close);
+    // Nothing to copy while it is missing: another drive's data may be used, an empty drive isn't offered.
+    dl::Report held = missing;
+    held.drives = {{"/mnt/ext1", "empty"}, {"/mnt/usb1", "data"}};
+    rows = dl::sheet_rows(held);
+    REQUIRE(rows.size() == 3);
+    CHECK(rows[0].kind == Row::Kind::use_on && rows[0].folder == "/mnt/usb1/prosperosunshine");
+    CHECK(rows[1].kind == Row::Kind::use_internal && rows[2].kind == Row::Kind::close);
+    // An unknown report offers only Close.
+    rows = dl::sheet_rows(dl::Report{});
+    CHECK(rows.size() == 1 && rows[0].kind == Row::Kind::close);
+    // Bounded: the first drives only, the fixed rows and Close always there.
+    dl::Report many = report;
+    many.drives.clear();
+    for (const char *drive : dl::kDrives)
+        many.drives.push_back({drive, "empty"});
+    rows = dl::sheet_rows(many, 6);
+    CHECK(rows.size() == 6);
+    CHECK(rows.back().kind == Row::Kind::close && rows[3].kind == Row::Kind::cancel && rows[4].kind == Row::Kind::move_back);
+    CHECK(rows[0].folder == "/mnt/ext0/prosperosunshine"); // /mnt/ext1 is where the data is
+    CHECK(dl::sheet_rows(many, 2).back().kind == Row::Kind::close);
+    // The confirmations say what happens.
+    CHECK(dl::confirm_text(Row::Kind::move_to).find("private keys") != std::string::npos);
+    CHECK(dl::confirm_text(Row::Kind::use_on).find("private keys") != std::string::npos);
+    CHECK(dl::confirm_text(Row::Kind::move_back).find("back") != std::string::npos);
+    CHECK(dl::confirm_text(Row::Kind::use_internal).find("pair again") != std::string::npos);
+    CHECK(dl::confirm_text(Row::Kind::cancel).empty() && dl::confirm_text(Row::Kind::close).empty());
+}
+
 int main(int argc, char **argv)
 {
     conf_tests();
@@ -1064,6 +1211,7 @@ int main(int argc, char **argv)
     diag_tests();
     web_tests();
     tail_tests();
+    data_location_tests();
     settings_layout_tests();
     if (argc == 3 && std::string(argv[1]) == "--svg" && !write_settings_svg(argv[2]))
     {

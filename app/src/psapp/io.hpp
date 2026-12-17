@@ -17,6 +17,11 @@ bool sandboxed();
 // Whether app_through_host in the data folder made sandboxed() true in the debug flavor (README, "Debug build"), to try the
 // way through the host on a console that doesn't need it. Always false in the normal app.
 bool through_host_forced();
+// Whether this title itself can make a file in the folder (never through the host): for a data folder on a drive.
+bool writable_here(const std::string &folder);
+// While on, /data/prosperosunshine/sunshine.conf and sunshine_state.json go through the host although this title can use /data:
+// the host's data lives on a drive this title can't see, and the host serves those two names from there (issue 89).
+void bridge_data_files(bool on);
 bool read_text(const std::string &path, std::string *out, std::size_t max_bytes = 1u << 20);
 // The file's last `max_bytes` at most, from the first whole line on (all of a smaller file), without reading the rest: for
 // a log that grows for as long as the host runs. This title's own view only, never through the host. In io_tail.cpp, which

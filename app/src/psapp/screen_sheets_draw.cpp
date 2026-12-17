@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <vector>
 
 namespace psapp
 {
@@ -77,6 +78,90 @@ void Screen::draw_web(hui::gfx::DrawList &list, const Rect &card) const
     }
 }
 
+void Screen::draw_data(hui::gfx::DrawList &list, const Rect &card) const
+{
+    const float width = card.w - 80.0f;
+    const std::string state = !snap_.polled ? std::string("Checking the host...")
+                              : snap_.data.known ? data_location::state_text(snap_.data)
+                              : snap_.running    ? std::string("Not known: the running host is an older one")
+                                                 : std::string("Not known: the host is stopped");
+    const bool held = snap_.data.held();
+    hui::ui::text(list, fonts_.semibold, shorten(fonts_.semibold, state, 26.0f, width), card.cx(), card.y + 252.0f, 26.0f,
+                  held ? kAccent : kInk, Align::center);
+    const std::string pending = data_location::pending_text(snap_.data);
+    if (!pending.empty())
+        hui::ui::text(list, fonts_.regular, shorten(fonts_.regular, pending, 22.0f, width), card.cx(), card.y + 288.0f, 22.0f,
+                      kAccent, Align::center);
+    if (!snap_.data.last.empty())
+    {
+        const bool ok = snap_.data.last == "ok";
+        const std::string last = std::string("Last change ") + (ok ? "worked: " : "failed: ") + snap_.data.last_text;
+        hui::ui::text(list, fonts_.regular, shorten(fonts_.regular, last, 22.0f, width), card.cx(), card.y + 322.0f, 22.0f,
+                      ok ? kMuted : kBad, Align::center);
+    }
+    const std::string hint = data_hint();
+    if (!hint.empty())
+        hui::ui::text(list, fonts_.regular, shorten(fonts_.regular, hint, 22.0f, width), card.cx(), card.y + 346.0f, 22.0f, kBad,
+                      Align::center);
+
+    // The rows, at the same place as in handle_data.
+    const Rect h = sheet_highlight_.rect(time_);
+    list.rounded_rect(h, 18.0f, kAccent.with_alpha(0.18f));
+    list.bordered_rect(h, 18.0f, kClear, 2.5f, kAccent);
+    const std::vector<data_location::Row> rows = data_location::sheet_rows(snap_.data, kDataRows);
+    for (int i = 0; i < static_cast<int>(rows.size()); ++i)
+    {
+        const data_location::Row &entry = rows[static_cast<std::size_t>(i)];
+        const Rect row = data_row_rect(i);
+        const bool enabled = data_row_enabled(i);
+        const Color ink = !enabled ? kFaint : i == data_row_ ? kInk : kMuted;
+        const Icon icon = entry.kind == data_location::Row::Kind::cancel  ? Icon::undo
+                          : entry.kind == data_location::Row::Kind::close ? Icon::check
+                                                                          : Icon::save;
+        icons::draw(list, icon, row.x + 40.0f, row.cy(), 28.0f, enabled ? kAccent : kFaint);
+        hui::ui::text(list, fonts_.semibold, shorten(fonts_.semibold, entry.label, 26.0f, row.w - 100.0f), row.x + 76.0f,
+                      row.cy() + 9.0f, 26.0f, ink);
+    }
+}
+
+// The text cut into lines that fit `width`, at spaces.
+static std::vector<std::string> wrap_text(const hui::ui::FontRef &font, const std::string &text, float size, float width)
+{
+    std::vector<std::string> lines;
+    std::string line;
+    std::size_t at = 0;
+    while (at < text.size())
+    {
+        std::size_t end = text.find(' ', at);
+        if (end == std::string::npos)
+            end = text.size();
+        const std::string word = text.substr(at, end - at);
+        const std::string tried = line.empty() ? word : line + " " + word;
+        if (!line.empty() && font.measure(tried, size) > width)
+        {
+            lines.push_back(line);
+            line = word;
+        }
+        else
+        {
+            line = tried;
+        }
+        at = end + 1;
+    }
+    if (!line.empty())
+        lines.push_back(line);
+    return lines;
+}
+
+void Screen::draw_data_confirm(hui::gfx::DrawList &list, const Rect &card) const
+{
+    const std::vector<std::string> lines =
+        wrap_text(fonts_.regular, data_location::confirm_text(data_pick_.kind), 24.0f, card.w - 100.0f);
+    for (std::size_t i = 0; i < lines.size(); ++i)
+        hui::ui::text(list, fonts_.regular, lines[i], card.cx(), card.y + 250.0f + static_cast<float>(i) * 34.0f, 24.0f, kInk,
+                      Align::center);
+}
+
 void Screen::draw_sheet(hui::gfx::DrawList &list, std::uint32_t glass) const
 {
     if (sheet_drawn_ == Sheet::none)
@@ -92,6 +177,13 @@ void Screen::draw_sheet(hui::gfx::DrawList &list, std::uint32_t glass) const
     if (sheet_drawn_ == Sheet::remove_device || sheet_drawn_ == Sheet::end_stream || sheet_drawn_ == Sheet::deny_pairing ||
         sheet_drawn_ == Sheet::forget_web)
         height = 270.0f;
+    if (sheet_drawn_ == Sheet::data)
+        height = kDataSheetHeight;
+    if (sheet_drawn_ == Sheet::data_confirm)
+    {
+        const std::string text = data_location::confirm_text(data_pick_.kind);
+        height = 330.0f + 34.0f * static_cast<float>(wrap_text(fonts_.regular, text, 24.0f, 780.0f).size());
+    }
     if (sheet_drawn_ == Sheet::web)
         height = kWebSheetHeight;
     const float width = sheet_drawn_ == Sheet::text ? 1120.0f : 880.0f;
@@ -110,6 +202,7 @@ void Screen::draw_sheet(hui::gfx::DrawList &list, std::uint32_t glass) const
     const bool web_sheet = sheet_drawn_ == Sheet::web || sheet_drawn_ == Sheet::forget_web || web_step_ != WebStep::none;
     const Icon icon = sheet_drawn_ == Sheet::pin || sheet_drawn_ == Sheet::deny_pairing ? Icon::link
                       : web_sheet                ? Icon::globe
+                      : sheet_drawn_ == Sheet::data || sheet_drawn_ == Sheet::data_confirm ? Icon::plug
                       : device_sheet             ? Icon::monitor
                       : spec != nullptr          ? spec->icon
                                                  : Icon::link; // the device's name when pairing
@@ -223,6 +316,10 @@ void Screen::draw_sheet(hui::gfx::DrawList &list, std::uint32_t glass) const
     }
     if (sheet_drawn_ == Sheet::web)
         draw_web(list, card);
+    if (sheet_drawn_ == Sheet::data)
+        draw_data(list, card);
+    if (sheet_drawn_ == Sheet::data_confirm)
+        draw_data_confirm(list, card);
     if (sheet_drawn_ == Sheet::devices)
     {
         const int count = static_cast<int>(snap_.devices.size());
