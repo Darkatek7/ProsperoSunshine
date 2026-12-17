@@ -148,6 +148,23 @@ inline bool exists_here(const fs::path &path) {
     return fs::exists(fs::symlink_status(path, ec));
 }
 
+// Removes a file or a folder with all in it. std::filesystem::remove_all removed nothing on the PS5 (13.00) while
+// remove, rename and the directory iterators work, so this takes the folder apart with those and plain unlink/rmdir.
+inline void remove_tree(const fs::path &path) {
+    struct stat st;
+    if (::lstat(path.c_str(), &st) != 0) return;
+    if (S_ISDIR(st.st_mode)) {
+        std::error_code ec;
+        std::vector<fs::path> inside;
+        for (fs::directory_iterator it(path, ec); !ec && it != fs::directory_iterator(); it.increment(ec))
+            inside.push_back(it->path());
+        for (const fs::path &entry : inside) remove_tree(entry);
+        ::rmdir(path.c_str());
+    } else {
+        ::unlink(path.c_str());
+    }
+}
+
 // A drive's folder holds the data: the marker a move wrote, or the host's state (a folder copied by hand).
 inline bool data_present(const Env &env, std::string_view folder) {
     const fs::path path = real(env, folder);
@@ -359,7 +376,7 @@ inline Outcome move(const Env &env, std::string to) {
     std::error_code ec;
     if (!to_internal) {
         target += kPartialSuffix;
-        fs::remove_all(target, ec);
+        remove_tree(target);
         if (exists_here(target)) return {false, "cannot remove the unfinished copy " + target.string()};
     }
     std::vector<std::string> made;  // in `target`, taken back on a failure
@@ -384,8 +401,8 @@ inline Outcome move(const Env &env, std::string to) {
         made_folder = true;
     }
     const auto take_back = [&](const std::string &why) {
-        for (const std::string &name : made) fs::remove_all(target / name, ec);
-        if (made_folder) fs::remove_all(target, ec);
+        for (const std::string &name : made) remove_tree(target / name);
+        if (made_folder) remove_tree(target);
         if (!set_aside.empty()) {
             for (const std::string &name : data_entries(target / set_aside))
                 fs::rename(target / set_aside / name, target / name, ec);
@@ -422,7 +439,7 @@ inline Outcome move(const Env &env, std::string to) {
         sync_folder(source);
     }
     for (const std::string &name : data_entries(source)) {
-        fs::remove_all(source / name, ec);
+        remove_tree(source / name);
         if (exists_here(source / name)) left += (left.empty() ? "" : ", ") + name;
     }
     if (from != kInternal) fs::remove(source, ec);  // only when nothing else is in it
