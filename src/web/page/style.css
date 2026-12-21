@@ -356,7 +356,7 @@ button.inline-link {
 .metrics dd { font-size: clamp(1rem, 2vw, 1.25rem); font-weight: 650; margin: .15rem 0 0; }
 .monitor .link-row { margin-top: 1rem; }
 .monitor .spark-box { max-width: none; }
-#capture-alert { margin: 1rem 0 0; border-left: 3px solid; padding-left: 1rem; color: var(--warn); }
+#capture-alert, #haptic-block { margin: 1rem 0 0; border-left: 3px solid; padding-left: 1rem; color: var(--warn); }
 .pad-reading { display: grid; gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
 .trigger { display: grid; align-items: center; grid-template-columns: 2rem 1fr 5rem 8rem; gap: .5rem; }
 .trigger progress { width: 100%; accent-color: var(--accent); min-width: 0; }

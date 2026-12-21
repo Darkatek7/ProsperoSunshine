@@ -895,10 +895,15 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
   fork (Windows and Linux). On 13.00 the waveform reached our test client in full, about 184 blocks a second; we haven't
   felt it with a real client, the contributor who added it uses it daily with Delos and Nightjar. If the host stops while
   the channel is open, or a call into it crashes, the host leaves `haptic_blocked` in `/data/prosperosunshine/` and keeps
-  the channel closed from then on; delete that file to let it try again.
+  the channel closed from then on. The app's home page and the web page's overview say so while Vibration is on. To let it
+  try again, use **Clear the block and try again** (in the app under Settings → Vibration, on the web page in the overview)
+  or delete the file. If the channel crashes again, the running stream ends and the block comes back.
 - Moonlight can't wake the console. It wakes a host with a Wake-on-LAN packet, and the PS5 ignores those: it only wakes for
   Remote Play's own wake message. The host can't help either, because the console stops it in rest mode. To wake the console
   from your phone, use a Remote Play client that can wake it, such as chiaki-ng, then start Moonlight.
+  A console that is fully off needs extra hardware: the separate project
+  [PS5 Remote](https://github.com/cosmicflow2512/ps5-remote-esp32) uses an ESP32 to turn it on over Bluetooth and to run
+  menu macros, such as signing in and starting the jailbreak. We haven't tested it, and the host doesn't talk to it.
 - Starting or quitting a game briefly takes the capture resource away: video and audio pause for about 2 seconds
   and then resume on their own.
 - After a hard network drop, held controller input is released after about 2 seconds.

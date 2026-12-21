@@ -153,10 +153,9 @@ static std::vector<std::string> wrap_text(const hui::ui::FontRef &font, const st
     return lines;
 }
 
-void Screen::draw_data_confirm(hui::gfx::DrawList &list, const Rect &card) const
+void Screen::draw_confirm_text(hui::gfx::DrawList &list, const Rect &card, const std::string &text) const
 {
-    const std::vector<std::string> lines =
-        wrap_text(fonts_.regular, data_location::confirm_text(data_pick_.kind), 24.0f, card.w - 100.0f);
+    const std::vector<std::string> lines = wrap_text(fonts_.regular, text, 24.0f, card.w - 100.0f);
     for (std::size_t i = 0; i < lines.size(); ++i)
         hui::ui::text(list, fonts_.regular, lines[i], card.cx(), card.y + 250.0f + static_cast<float>(i) * 34.0f, 24.0f, kInk,
                       Align::center);
@@ -173,7 +172,7 @@ void Screen::draw_sheet(hui::gfx::DrawList &list, std::uint32_t glass) const
     const OptionSpec *spec = find_option(target_);
     float height = keys ? 780.0f : 640.0f;
     if (sheet_drawn_ == Sheet::choice && spec != nullptr)
-        height = 300.0f + static_cast<float>(spec->choices.size() + 1) * 76.0f;
+        height = 300.0f + static_cast<float>(spec->choices.size() + (clear_row_ ? 2 : 1)) * 76.0f;
     if (sheet_drawn_ == Sheet::remove_device || sheet_drawn_ == Sheet::end_stream || sheet_drawn_ == Sheet::deny_pairing ||
         sheet_drawn_ == Sheet::forget_web)
         height = 270.0f;
@@ -182,6 +181,11 @@ void Screen::draw_sheet(hui::gfx::DrawList &list, std::uint32_t glass) const
     if (sheet_drawn_ == Sheet::data_confirm)
     {
         const std::string text = data_location::confirm_text(data_pick_.kind);
+        height = 330.0f + 34.0f * static_cast<float>(wrap_text(fonts_.regular, text, 24.0f, 780.0f).size());
+    }
+    if (sheet_drawn_ == Sheet::haptics_clear)
+    {
+        const std::string text = haptics::confirm_text(snap_.haptic_block);
         height = 330.0f + 34.0f * static_cast<float>(wrap_text(fonts_.regular, text, 24.0f, 780.0f).size());
     }
     if (sheet_drawn_ == Sheet::web)
@@ -312,6 +316,14 @@ void Screen::draw_sheet(hui::gfx::DrawList &list, std::uint32_t glass) const
                 list.circle(row.x + 40.0f, row.cy(), 6.5f, kAccent);
             hui::ui::text(list, fonts_.semibold, label, row.x + 72.0f, row.cy() + 9.0f, 26.0f, i == choice_ ? kInk : kMuted);
         }
+        if (clear_row_)
+        {
+            const int i = static_cast<int>(spec->choices.size()) + 1;
+            const Rect row{660.0f, 400.0f + static_cast<float>(i) * 76.0f, 600.0f, 64.0f};
+            icons::draw(list, Icon::restart, row.x + 40.0f, row.cy(), 28.0f, kAccent);
+            hui::ui::text(list, fonts_.semibold, haptics::kClearLabel, row.x + 72.0f, row.cy() + 9.0f, 26.0f,
+                          i == choice_ ? kInk : kMuted);
+        }
         list.pop_transform();
     }
     if (sheet_drawn_ == Sheet::web)
@@ -319,7 +331,9 @@ void Screen::draw_sheet(hui::gfx::DrawList &list, std::uint32_t glass) const
     if (sheet_drawn_ == Sheet::data)
         draw_data(list, card);
     if (sheet_drawn_ == Sheet::data_confirm)
-        draw_data_confirm(list, card);
+        draw_confirm_text(list, card, data_location::confirm_text(data_pick_.kind));
+    if (sheet_drawn_ == Sheet::haptics_clear)
+        draw_confirm_text(list, card, haptics::confirm_text(snap_.haptic_block));
     if (sheet_drawn_ == Sheet::devices)
     {
         const int count = static_cast<int>(snap_.devices.size());

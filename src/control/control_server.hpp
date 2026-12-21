@@ -83,6 +83,9 @@
 //   FILE <request>, INSTALL     -> the host's files for an app that has no /data, from this console only (file_bridge.hpp)
 //   DATALOCATION [MOVE|USE <folder|internal> | CANCEL] -> where the host's data is, the drives it may go to, and a change
 //                                  for the next start, from this console only (app/src/psapp/data_location.hpp, issue 89)
+//   HAPTICS [CLEAR]             -> whether the haptic channel is blocked (haptic_blocked) and why, "OK blocked=<0|1>
+//                                  reason=<-|stopped|fault|unknown> restart=<0|1>"; CLEAR removes the block ("OK cleared
+//                                  restart=<0|1>", input/haptic_block.hpp). For the app and the web page (issue 91).
 //   QUIT                        -> raises the host's shutdown event
 // It has no authentication, so it listens on 127.0.0.1 only (the PS5 app); the empty file
 // <appdata>/control_lan opens it to the LAN for development on trusted networks (ROADMAP P9.1). Then anyone in the network

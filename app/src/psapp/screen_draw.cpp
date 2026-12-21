@@ -261,6 +261,11 @@ void Screen::draw_footer(hui::gfx::DrawList &list, std::uint32_t glass) const
         const hui::ui::Hint hints[] = {{hui::ui::Button::cross, "End stream"}, {hui::ui::Button::circle, "Keep it"}};
         hui::ui::draw_hints(list, fonts_, glyphs, hints, 2, 1824.0f, true, layout);
     }
+    else if (sheet_ == Sheet::haptics_clear)
+    {
+        const hui::ui::Hint hints[] = {{hui::ui::Button::cross, "Clear it"}, {hui::ui::Button::circle, "Keep it"}};
+        hui::ui::draw_hints(list, fonts_, glyphs, hints, 2, 1824.0f, true, layout);
+    }
     else if (sheet_ == Sheet::data_confirm)
     {
         const hui::ui::Hint hints[] = {{hui::ui::Button::cross, "Do it"}, {hui::ui::Button::circle, "Back"}};
@@ -413,6 +418,11 @@ void Screen::draw_home(hui::gfx::DrawList &list, std::uint32_t glass) const
     diag::Notice notice = diag::with_control_lan(snap_.notice, snap_.running && snap_.control_lan);
     if (data_held())
         notice = {data_location::held_text(snap_.data), true};
+    if (notice.text.empty())
+    {
+        const std::string mode = saved("haptic_mode", "off");
+        notice.text = haptics::notice(snap_.haptic_block, mode == "rumble" || mode == "native");
+    }
     if (!notice.text.empty())
         hui::ui::text(list, fonts_.semibold, shorten(fonts_.semibold, notice.text, 22.0f, 1728.0f), 96.0f, 660.0f, 22.0f,
                       notice.bad ? kBad : kAccent);

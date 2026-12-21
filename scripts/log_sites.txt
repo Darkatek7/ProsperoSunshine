@@ -74,7 +74,7 @@ src/web/web_server.cpp|BOOST_LOG(warning) << "Web page: remembered sign-ins not 
 src/sunshine/input_ps5.cpp|BOOST_LOG(info) << "PS5 input: button swaps "sv << swaps->describe() << " ("sv << (remap_title.empty() ? "the system's screen"sv : std::string_view(remap_title)) << ')';
 
 # A fault in a call into the haptic channel: the signal, the instruction and the memory address it touched, numbers of the host's own process, not anyone's network address ('a fault in the haptic channel').
-src/sunshine/input_ps5.cpp|BOOST_LOG(warning) << "PS5 haptics: "sv << call << " faulted, signal "sv << fault.signal << " at "sv << util::hex(fault.instruction).to_string_view() << ", address "sv << util::hex(fault.address).to_string_view() << "; the channel stays closed until "sv << haptic_blocked().string() << " is deleted"sv;
+src/sunshine/input_ps5.cpp|BOOST_LOG(warning) << "PS5 haptics: "sv << call << " faulted, signal "sv << fault.signal << " at "sv << util::hex(fault.instruction).to_string_view() << ", address "sv << util::hex(fault.address).to_string_view() << "; the channel stays closed until "sv << haptic_blocked().string() << " is cleared (the app's Settings > Vibration, or the web page) and the host restarts"sv;
 
 # Ownership cleanup messages contain only the port, fixed reason and UPnP error text; no endpoint or client values.
 src/net/upnp_client.cpp|for (const auto &line : unmap(stale, {}, nullptr, false, stop)) BOOST_LOG(warning) << "UPnP: "sv << line;

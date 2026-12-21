@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+
+- A blocked haptic channel (`haptic_blocked`) can be cleared without a file manager ([issue
+  91](https://github.com/Darkatek7/ProsperoSunshine/issues/91)): in the app under Settings → Vibration and in the web page's
+  overview. Both say why vibration is gone; the app's diagnostic report names the reason too. On the control socket it is
+  `HAPTICS [CLEAR]`.
+
 ### Fixed
 
 - Vibration from the haptic channel comes back after the console took the capture away ([issue
@@ -11,6 +18,11 @@
 - A host that stopped shortly after such a loss, with the haptic channel already closed, no longer leaves `haptic_blocked`
   behind, which kept the channel closed from then on (part of [issue
   91](https://github.com/Darkatek7/ProsperoSunshine/issues/91)).
+
+### Documentation
+
+- README names PS5 Remote, a separate ESP32 project that turns on a console that is fully off ([issue
+  93](https://github.com/Darkatek7/ProsperoSunshine/issues/93)).
 
 ## 1.0.0-rc.3 (2026-12-17, pre-release)
 

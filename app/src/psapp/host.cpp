@@ -214,6 +214,10 @@ void Host::change_data_location(const std::string &verb, const std::string &to)
 {
     push({Kind::data_change, verb, to, {}, {}, false});
 }
+void Host::clear_haptic_block()
+{
+    push({Kind::haptics_clear, {}, {}, {}, {}, false});
+}
 void Host::start_host()
 {
     push({Kind::start, {}, {}, {}, {}, false});
@@ -333,6 +337,9 @@ void Host::run()
                 break;
             case Kind::data_change:
                 do_data_change(job);
+                break;
+            case Kind::haptics_clear:
+                do_haptics_clear();
                 break;
             case Kind::save:
                 do_save(job);
@@ -698,6 +705,13 @@ void Host::poll()
         const io::Exchange reply = io::exchange(kControlPort, "DATALOCATION\n", is_end, 3000);
         data_location::parse_report(reply.lines, &data);
     }
+    haptics::Block haptic_block;
+    if (running && error.empty())
+    {
+        const io::Exchange reply = io::exchange(kControlPort, haptics::kQuery, any_line, 3000);
+        if (!reply.lines.empty())
+            haptic_block = haptics::parse(reply.lines.front());
+    }
     // The host offers the report for some seconds after each of these.
     bool served = false;
     if (serve_ && running)
@@ -719,6 +733,7 @@ void Host::poll()
     state_.control_lan = control_lan;
     state_.data = data;
     state_.data_held = data_held;
+    state_.haptic_block = haptic_block;
     state_.pairings = pairings;
     state_.poll_error = error;
     state_.devices_known = devices_known;
@@ -1027,6 +1042,24 @@ void Host::do_data_change(const Job &job)
         finish(done + (verb == "USE" && to == "internal" ? ". Without data there it made a new identity: pair again" : ""), true);
 }
 
+void Host::do_haptics_clear()
+{
+    set_busy("Clearing the block...");
+    const io::Exchange reply = io::exchange(kControlPort, haptics::kClear, any_line, 5000);
+    const std::string answer = reply.lines.empty() ? std::string() : reply.lines.front();
+    if (reply.connect_refused)
+        finish("Start the host to clear the block", false);
+    else if (answer.rfind("OK", 0) != 0)
+        finish("Vibration: " + (answer.rfind("ERR ", 0) == 0 ? answer.substr(4)
+                                : reply.error.empty()        ? std::string("no answer")
+                                                             : reply.error),
+               false);
+    else if (answer.find(" restart=1") != std::string::npos)
+        finish("The block is cleared. Restart the host for the vibration to come back", true);
+    else
+        finish("The block is cleared, the host tries the vibration again", true);
+}
+
 void Host::do_save(const Job &job)
 {
     set_busy("Saving...");
@@ -1214,6 +1247,9 @@ std::string Host::build_report()
     }
     if (snap.data_held)
         out += "  the host waits for its data folder (data=held) and does not stream\n";
+    if (snap.haptic_block.known && snap.haptic_block.blocked)
+        out += "\nHaptic channel: blocked, reason " + snap.haptic_block.reason +
+               (snap.haptic_block.restart ? ", until the host restarts" : "") + "\n";
     out += "\nPaths (this title's view, uid " + std::to_string(::getuid()) + "):\n";
     // First what this title sees itself: whether it can use the data folder decides whether it goes through the host.
     out += std::string("  files through the host: ") +

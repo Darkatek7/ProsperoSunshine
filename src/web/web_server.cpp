@@ -710,6 +710,12 @@ void routes(Server &server, State &state, ControlServer &control, const std::sha
         result["capture_unstable"] = video::capture_unstable();
         const auto audio = audio_capture_status();
         const auto haptics = haptic_diagnostics.status(HapticDiagnostics::Clock::now());
+        // The channel's block (input/haptic_block.hpp): null without one.
+        json block = nullptr;
+        if (const auto answer = control.handle("HAPTICS", ControlServer::Caller::web); answer.starts_with("OK blocked=1")) {
+            const Record record = fields(std::string_view(answer).substr(3), {});
+            block = {{"reason", record.at("reason")}, {"restart", record.at("restart") == "1"}};
+        }
         const char *mode = "off";
         switch (haptics.mode) {
         case HapticMode::off: break;
@@ -732,6 +738,7 @@ void routes(Server &server, State &state, ControlServer &control, const std::sha
                            {"haptics",
                             {{"mode", mode},
                              {"state", state},
+                             {"block", block},
                              {"packets", haptics.packets},
                              {"active_packets", haptics.active_packets},
                              {"blocks_sent", haptics.blocks_sent},
@@ -996,6 +1003,11 @@ void routes(Server &server, State &state, ControlServer &control, const std::sha
         if (word_of == words.end() || !word(uuid, 64))
             return send_error(response, SimpleWeb::StatusCode::client_error_bad_request, "check the action and device");
         send_answer(response, control.handle("PASS " + word_of->second + " " + uuid, ControlServer::Caller::web));
+    });
+
+    // Clears the block of the haptic channel (haptic_blocked, issue 91); the page asks first.
+    post("^/api/haptics/clear$", [&control](const Response &response, const json &) {
+        send_answer(response, control.handle("HAPTICS CLEAR", ControlServer::Caller::web));
     });
 
     // Settings: the app's list in the app's groups; the Experimental firmware switches are shown, not changed (save_settings

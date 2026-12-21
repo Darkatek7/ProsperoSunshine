@@ -12,6 +12,7 @@
 #include "control/link_trace.hpp"
 #include "control/seat_list.hpp"
 #include "control/uuid_lines.hpp"
+#include "input/haptic_block.hpp"
 #include "input/profile_list_edit.hpp"
 #include "host_control.hpp"
 #include "net/exposure.hpp"
@@ -667,6 +668,14 @@ std::string ControlServer::handle_locked(const std::string &line, Caller caller)
         std::string rest;
         std::getline(in >> std::ws, rest);
         return data_location::command(rest, file_bridge::allowed(caller == Caller::web, client_local_));
+    }
+    if (command == "HAPTICS") {
+        std::string action, extra;
+        in >> action;
+        if (in >> extra) return "ERR usage: HAPTICS [CLEAR]";
+        const std::string answer = haptic_block::command(platf::appdata() / "haptic_blocked", action, haptic_block::faulted);
+        if (answer.starts_with("OK cleared")) BOOST_LOG(info) << "Control: the block of the haptic channel was cleared"sv;
+        return answer;
     }
     if (command == "RELISTEN") {
         ps_diag_trace("RELISTEN from the control socket: the services start anew\n");

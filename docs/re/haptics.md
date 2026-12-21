@@ -104,8 +104,9 @@ im Log stand, ohne die Stelle zu zeigen.
 
 Seitdem laufen Öffnen und Lesen in `ps_haptic_guarded`, und `haptic_attempt` legt `haptic_blocked` an, wenn der Host mit offenem Kanal
 stirbt; ein Fehler im Aufruf legt sie direkt an. Beide Dateien liegen unter `platf::appdata()`, also in `/data/prosperosunshine/`. Solange
-`haptic_blocked` da ist, bleibt der Kanal zu; der Host sagt es einmal im Log, sobald er ihn öffnen würde. Wer die Datei löscht, lässt ihn es
-wieder versuchen.
+`haptic_blocked` da ist, bleibt der Kanal zu; der Host sagt es einmal im Log, sobald er ihn öffnen würde. Wer die Datei löscht oder
+die Sperre in der App oder auf der Webseite aufhebt (`HAPTICS CLEAR`), lässt ihn es wieder versuchen; nach einem Fehler im Aufruf erst nach
+einem Neustart des Hosts.
 
 Der Fehler war die Signatur. Der Code zeigt `sceAvcap2ReadHaptic(h, buffer, header, flags)`: Die Funktion ruft den gemeinsamen Ring-Reader
 mit `buffer + 8`, Kapazität `0x800`, `header`, Headergröße `0x18` und `flags`. Mit der Form von `ReadAudio` wurde die Kapazität `0x10000`

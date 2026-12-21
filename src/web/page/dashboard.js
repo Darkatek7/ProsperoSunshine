@@ -40,6 +40,18 @@ const monitorStrings = {
   unstable: ['Video capture stopped repeatedly. If the TV is in standby, try disabling HDMI-CEC on the TV or setting PS5 output to 1080p.',
     'Die Aufnahme ist mehrfach abgebrochen. Ist der Fernseher im Standby, versuche HDMI-CEC am Fernseher auszuschalten oder die PS5-Ausgabe auf 1080p zu stellen.',
     '视频采集多次中断。如果电视处于待机状态，请尝试关闭电视的 HDMI-CEC 或将 PS5 的输出设为 1080p。'],
+  hapticBlocked: ["Vibration is blocked: the host stopped or crashed with the console's haptic channel open. It keeps the channel closed since then.",
+    'Die Vibration ist gesperrt: Der Host wurde mit offenem Haptik-Kanal beendet oder ist abgestürzt. Seitdem bleibt der Kanal geschlossen.',
+    '振动已被阻止：主机在触觉通道打开时停止或崩溃，此后该通道保持关闭。'],
+  hapticFault: ["Vibration is blocked: a call into the console's haptic channel crashed. The host keeps the channel closed since then.",
+    'Die Vibration ist gesperrt: Ein Aufruf des Haptik-Kanals der Konsole ist abgestürzt. Seitdem hält der Host den Kanal geschlossen.',
+    '振动已被阻止：调用主机的触觉通道时发生崩溃，此后该通道保持关闭。'],
+  hapticRestart: ['Vibration comes back when the host restarts.', 'Die Vibration kommt nach einem Neustart des Hosts zurück.', '主机程序重启后振动将恢复。'],
+  hapticClear: ['Clear the block and try again', 'Sperre löschen und erneut versuchen', '解除阻止并重试'],
+  hapticAsk: ['Clear the block? If the haptic channel crashes again, the running stream ends and the block comes back.',
+    'Sperre löschen? Stürzt der Haptik-Kanal erneut ab, endet der laufende Stream und die Sperre kommt zurück.',
+    '要解除阻止吗？如果触觉通道再次崩溃，正在进行的串流会结束，并会重新被阻止。'],
+  hapticCleared: ['The block was cleared.', 'Die Sperre wurde gelöscht.', '已解除阻止。'],
   open: ['Test controller', 'Controller testen', '测试控制器'],
   heading: ['Controller test', 'Controller-Test', '控制器测试'],
   help: ['Hold each button briefly. These samples show the last input sent to the virtual controller. The game still receives it.',
@@ -63,6 +75,7 @@ function monitorOffline() {
   $('monitor-title').textContent = '—';
   $('monitor-metrics').replaceChildren();
   $('capture-alert').hidden = true;
+  $('haptic-block').hidden = true;
 }
 
 function updateMonitor(data) {
@@ -115,6 +128,19 @@ function updateMonitor(data) {
   $('capture-alert').hidden = !data.status.capture_unstable;
   if (data.status.capture_unstable && $('capture-alert').textContent !== monitorText('unstable'))
     $('capture-alert').textContent = monitorText('unstable');
+  // Only while vibration is on: with it off, the block changes nothing. Without a reason the file is gone already, and only
+  // the restart is missing.
+  const haptics = (audio && audio.haptics) || {};
+  const block = haptics.mode !== 'off' && haptics.block;
+  $('haptic-block').hidden = !block;
+  if (block) {
+    const clearable = block.reason !== '-';
+    const text = (!clearable ? [] : [monitorText(block.reason === 'fault' ? 'hapticFault' : 'hapticBlocked')])
+      .concat(block.restart ? [monitorText('hapticRestart')] : []).join(' ');
+    if ($('haptic-block-text').textContent !== text) $('haptic-block-text').textContent = text;
+    $('haptic-clear').hidden = !clearable;
+    $('haptic-clear').textContent = monitorText('hapticClear');
+  }
   $('test-open').textContent = monitorText('open');
 }
 
@@ -168,6 +194,14 @@ async function samplePads(generation) {
   }
   testerTimer = setTimeout(() => samplePads(generation), delay);
 }
+document.getElementById('haptic-clear').addEventListener('click', async () => {
+  if (!confirm(monitorText('hapticAsk'))) return;
+  try {
+    await api('/api/haptics/clear', {});
+    notice(monitorText('hapticCleared'));
+    refreshAfterChange();
+  } catch (e) { failed(e); }
+});
 document.getElementById('test-open').addEventListener('click', () => {
   stopTester();
   $('tester').hidden = false;

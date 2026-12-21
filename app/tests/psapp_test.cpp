@@ -4,6 +4,7 @@
 #include "app/psapp/autoload.hpp"
 #include "app/psapp/conf.hpp"
 #include "app/psapp/data_location.hpp"
+#include "app/psapp/haptics.hpp"
 #include "app/psapp/diag.hpp"
 #include "app/psapp/experimental_list.h"
 #include "app/psapp/io.hpp"
@@ -1205,6 +1206,29 @@ static void data_location_tests()
     CHECK(dl::confirm_text(Row::Kind::cancel).empty() && dl::confirm_text(Row::Kind::close).empty());
 }
 
+static void haptics_tests()
+{
+    namespace h = psapp::haptics;
+    const h::Block none = h::parse("OK blocked=0 reason=- restart=0");
+    CHECK(none.known && !none.blocked && !none.clearable());
+    CHECK(h::notice(none, true).empty());
+    const h::Block stopped = h::parse("OK blocked=1 reason=stopped restart=0");
+    CHECK(stopped.clearable() && !stopped.restart && stopped.reason == "stopped");
+    CHECK(h::notice(stopped, true).find("Settings > Vibration") != std::string::npos);
+    CHECK(h::notice(stopped, false).empty());
+    CHECK(h::confirm_text(stopped).find("restarts") == std::string::npos);
+    const h::Block fault = h::parse("OK blocked=1 reason=fault restart=1");
+    CHECK(fault.clearable() && fault.restart);
+    CHECK(h::confirm_text(fault).find("crashed") != std::string::npos);
+    CHECK(h::confirm_text(fault).find("restarts") != std::string::npos);
+    // Cleared after a fault: only the restart is missing.
+    const h::Block waiting = h::parse("OK blocked=1 reason=- restart=1");
+    CHECK(!waiting.clearable());
+    CHECK(h::notice(waiting, true).find("restarts") != std::string::npos);
+    // An older host.
+    CHECK(!h::parse("ERR unknown command").known && !h::parse("").known);
+}
+
 int main(int argc, char **argv)
 {
     conf_tests();
@@ -1213,6 +1237,7 @@ int main(int argc, char **argv)
     web_tests();
     tail_tests();
     data_location_tests();
+    haptics_tests();
     settings_layout_tests();
     if (argc == 3 && std::string(argv[1]) == "--svg" && !write_settings_svg(argv[2]))
     {

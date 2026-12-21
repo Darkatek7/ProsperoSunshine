@@ -9,6 +9,7 @@
 #include "apps/titles.hpp"
 #include "control/menu_access.hpp"
 #include "input/gamepad_map.hpp"
+#include "input/haptic_block.hpp"
 #include "input/haptic_pcm.hpp"
 #include "input/haptic_retry.hpp"
 #include "input/pad_settings.hpp"
@@ -334,7 +335,7 @@ static void poll_pad_output(std::stop_token stop, input_raw_t *input) {
 }
 
 // While this file exists the channel stays closed, whatever sunshine.conf says: the host died with it open, or a call into it
-// faulted. Delete it to try again.
+// faulted. The app and the web page clear it (HAPTICS CLEAR, input/haptic_block.hpp), or delete it to try again.
 static std::filesystem::path haptic_blocked() { return appdata() / "haptic_blocked"; }
 // Exists from before the channel opens until it has run for a while. Found at the start, it means the host died with the channel
 // open: then the channel gets blocked, so that one bad try can't break every stream that follows.
@@ -385,8 +386,9 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
     std::error_code attempt_ec;
     if (std::filesystem::exists(haptic_attempt(), attempt_ec)) {
         BOOST_LOG(warning) << "PS5 haptics: the host stopped during the last try, the channel stays closed until "sv
-                           << haptic_blocked().string() << " is deleted"sv;
-        std::ofstream(haptic_blocked()).flush();
+                           << haptic_blocked().string()
+                           << " is cleared (the app's Settings > Vibration, or the web page) or deleted"sv;
+        prospero::haptic_block::write(haptic_blocked(), prospero::haptic_block::Reason::stopped);
         std::filesystem::remove(haptic_attempt(), attempt_ec);
         told_blocked = true;
     }
@@ -416,12 +418,14 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
         BOOST_LOG(warning) << "PS5 haptics: "sv << call << " faulted, signal "sv << fault.signal << " at "sv
                            << util::hex(fault.instruction).to_string_view() << ", address "sv
                            << util::hex(fault.address).to_string_view() << "; the channel stays closed until "sv
-                           << haptic_blocked().string() << " is deleted"sv;
-        std::ofstream(haptic_blocked()).flush();
+                           << haptic_blocked().string()
+                           << " is cleared (the app's Settings > Vibration, or the web page) and the host restarts"sv;
+        prospero::haptic_block::write(haptic_blocked(), prospero::haptic_block::Reason::fault);
         told_blocked = true;
         open = false;
         shared.reset();
         faulted = true;
+        prospero::haptic_block::faulted = true;
         diagnostics.state(HapticState::blocked);
         attempt_over();
     };
@@ -444,7 +448,9 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
         const bool blocked = !open && std::filesystem::exists(haptic_blocked(), ec);
         if (!blocked) told_blocked = false;
         if (blocked && pad && input->haptics_enabled && !told_blocked) {
-            BOOST_LOG(warning) << "PS5 haptics: "sv << haptic_blocked().string() << " is there, the channel stays closed; delete it to try again"sv;
+            BOOST_LOG(warning) << "PS5 haptics: "sv << haptic_blocked().string()
+                               << " is there, the channel stays closed; clear it in the app (Settings > Vibration) or on the "
+                                  "web page to try again"sv;
             told_blocked = true;
         }
         if (stopping || !pad || !input->haptics_enabled || blocked) {

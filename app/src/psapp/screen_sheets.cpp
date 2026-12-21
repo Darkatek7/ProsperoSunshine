@@ -32,6 +32,7 @@ void Screen::open_tile(int index)
             if (*value == spec.choices[i].value)
                 choice_ = static_cast<int>(i) + 1;
         }
+        clear_row_ = choice_clears_block(spec);
         open_sheet(Sheet::choice, spec.label, spec.help, "");
         break;
     case OptionKind::number:
@@ -42,6 +43,11 @@ void Screen::open_tile(int index)
     case OptionKind::toggle:
         break; // flips on the tile
     }
+}
+
+bool Screen::choice_clears_block(const OptionSpec &spec) const
+{
+    return std::string(spec.key) == "haptic_mode" && snap_.running && snap_.haptic_block.clearable();
 }
 
 void Screen::open_sheet(Sheet kind, const std::string &title, const std::string &help, const std::string &initial)
@@ -332,6 +338,26 @@ void Screen::handle_sheet(const hui::InputFrame &input, hui::ui::Feedback &feedb
         handle_data_confirm(input, feedback);
         return;
     }
+    if (sheet_ == Sheet::haptics_clear)
+    {
+        if (input.is_pressed(InputAction::confirm))
+        {
+            if (busy())
+            {
+                feedback.play(hui::audio::Cue::error);
+                return;
+            }
+            host_.clear_haptic_block();
+            feedback.play(hui::audio::Cue::select);
+            close_sheet();
+        }
+        else if (input.is_pressed(InputAction::back))
+        {
+            feedback.play(hui::audio::Cue::modal_close);
+            close_sheet();
+        }
+        return;
+    }
     if (sheet_ == Sheet::web)
     {
         handle_web(input, feedback);
@@ -518,7 +544,7 @@ void Screen::handle_sheet(const hui::InputFrame &input, hui::ui::Feedback &feedb
     const OptionSpec *spec = find_option(target_);
     if (sheet_ == Sheet::choice && spec != nullptr)
     {
-        const int count = static_cast<int>(spec->choices.size()) + 1;
+        const int count = static_cast<int>(spec->choices.size()) + 1 + (clear_row_ ? 1 : 0);
         if (input.nav == Direction::up || input.nav == Direction::down)
         {
             const int next = choice_ + (input.nav == Direction::up ? -1 : 1);
@@ -533,7 +559,12 @@ void Screen::handle_sheet(const hui::InputFrame &input, hui::ui::Feedback &feedb
             }
         }
         sheet_highlight_.target({660.0f, 400.0f + static_cast<float>(choice_) * 76.0f, 600.0f, 64.0f});
-        if (input.is_pressed(InputAction::confirm))
+        if (input.is_pressed(InputAction::confirm) && clear_row_ && choice_ == count - 1)
+        {
+            open_sheet(Sheet::haptics_clear, "Clear the block?", "", "");
+            feedback.play(hui::audio::Cue::modal_open);
+        }
+        else if (input.is_pressed(InputAction::confirm))
         {
             edits_[spec->key] = choice_ == 0 ? std::nullopt
                                              : std::optional<std::string>(

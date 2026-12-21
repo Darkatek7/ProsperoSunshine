@@ -275,6 +275,10 @@ def devices_now():
     ]
 
 
+# The block of the haptic channel, shown until the page clears it.
+HAPTIC_BLOCK = {"on": STATE == "quiet"}
+
+
 def overview():
     empty = STATE == "empty"
     streams = [stream(u) for u in live_streams()]
@@ -282,7 +286,8 @@ def overview():
         "host": {"version": "0.0.0", "commit": "mock", "firmware": "13.00", "name": "PS5", "port": 47989,
                  "settings_pending": False, "follow_size_default": False},
         "status": {"audio": {"source_channels": 12, "requested_channels": 6, "rms": [0.015, 0.023, 0, 0, 0, 0],
-                             "haptics": {"mode": "native", "state": "waveform", "packets": 234, "active_packets": 50, "blocks_sent": 181, "send_failures": 0}},
+                             "haptics": {"mode": "native", "state": "blocked" if HAPTIC_BLOCK["on"] else "waveform",
+                                         "block": {"reason": "stopped", "restart": False} if HAPTIC_BLOCK["on"] else None, "packets": 234, "active_packets": 50, "blocks_sent": 181, "send_failures": 0}},
                    "capture_unstable": False, "running": "1" if streams else "0", "app": "PS5 Screen" if streams else "",
                    "pending": "1" if BUSY else "0", "lan": "0", "address": "192.0.2.10" if streams else "",
                    "client": "Living room PC" if streams else ""},
@@ -442,6 +447,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path == "/api/keyboard/title":
             set_keyboard(body if isinstance(body, dict) else {})
+        if path == "/api/haptics/clear":
+            HAPTIC_BLOCK["on"] = False
         route = {"/api/streams/release-pads": release_pads, "/api/streams/end": end_stream, "/api/pass": pass_answer}.get(path)
         if route:  # those that change the mock, so the Players tab can be seen reacting
             code, answer = route(body if isinstance(body, dict) else {})

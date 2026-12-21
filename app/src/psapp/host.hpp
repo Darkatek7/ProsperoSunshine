@@ -13,6 +13,7 @@
 #include "app/psapp/autoload.hpp"
 #include "app/psapp/conf.hpp"
 #include "app/psapp/data_location.hpp"
+#include "app/psapp/haptics.hpp"
 #include "app/psapp/diag.hpp"
 
 #include <atomic>
@@ -74,6 +75,7 @@ struct Snapshot
     // Where the host's data lives (issue 89): DATALOCATION, polled while the host runs.
     data_location::Report data;       // known = false while the host is stopped or an older one doesn't answer
     bool data_held = false;           // STATUS data=held: the host waits for its data folder and does not stream
+    haptics::Block haptic_block;      // HAPTICS: whether the haptic channel is blocked (issue 91), and why
     std::string data_pointer;         // the pointer file as read: "none", the folder, or "invalid: <why>"
     // How this title reaches sunshine.conf: "the console's folder", "directly" or "through the host".
     std::string data_access;
@@ -127,6 +129,7 @@ class Host
     // verb: MOVE, USE or CANCEL; to: a drive folder or "internal" (empty for CANCEL). The host does it at its next start, so
     // after "OK pending" the host is restarted, as by restart_host.
     void change_data_location(const std::string &verb, const std::string &to);
+    void clear_haptic_block(); // the host tries the haptic channel again (issue 91)
     void start_host();
     void stop_host();
     void restart_host();
@@ -154,6 +157,7 @@ class Host
         stop,
         restart,
         data_change,
+        haptics_clear,
         save,
         autoload_on,
         autoload_off,
@@ -206,6 +210,7 @@ class Host
     void do_stop();
     void do_restart();
     void do_data_change(const Job &job);
+    void do_haptics_clear();
     void do_save(const Job &job);
     void do_autoload(bool on);
     std::string autoload_direct(bool on);

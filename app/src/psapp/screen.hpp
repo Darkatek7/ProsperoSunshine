@@ -75,6 +75,7 @@ class Screen
         forget_web,   // asks before the web page's login is removed
         data,         // where the host's data lives (issue 89): its state, Move, Use, Cancel
         data_confirm, // asks before the host moves its data or switches to other data
+        haptics_clear, // asks before the haptic channel's block is cleared (issue 91)
     };
     enum class Action
     {
@@ -120,6 +121,9 @@ class Screen
     void open_data();
     void handle_data(const hui::InputFrame &input, hui::ui::Feedback &feedback);
     void handle_data_confirm(const hui::InputFrame &input, hui::ui::Feedback &feedback);
+    // The Vibration sheet has one more row, under its choices, while the haptic channel is blocked.
+    bool choice_clears_block(const OptionSpec &spec) const;
+    bool clear_row_ = false; // the open choice sheet has that row
     bool data_row_enabled(int index) const;
     std::string data_hint() const; // why the rows can't act now, empty when they can
     // The host waits for its data folder (the home page says so, and the host does not stream).
@@ -174,7 +178,7 @@ class Screen
     void draw_diagnostics(hui::gfx::DrawList &list, std::uint32_t glass) const;
     void draw_web(hui::gfx::DrawList &list, const hui::gfx::Rect &card) const;
     void draw_data(hui::gfx::DrawList &list, const hui::gfx::Rect &card) const;
-    void draw_data_confirm(hui::gfx::DrawList &list, const hui::gfx::Rect &card) const;
+    void draw_confirm_text(hui::gfx::DrawList &list, const hui::gfx::Rect &card, const std::string &text) const;
     void draw_button(hui::gfx::DrawList &list, std::uint32_t glass, const hui::gfx::Rect &r, int icon,
                      const std::string &label, bool primary, float focus, bool enabled) const;
     void draw_footer(hui::gfx::DrawList &list, std::uint32_t glass) const;
