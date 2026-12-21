@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Vibration from the haptic channel comes back after the console took the capture away ([issue
+  92](https://github.com/Darkatek7/ProsperoSunshine/issues/92)). When the channel didn't open during such a loss, the host
+  gave up on it for the rest of the stream. It now tries again after 1, 2, 4 and 8 s, and starts anew once the capture has
+  reopened.
+- A host that stopped shortly after such a loss, with the haptic channel already closed, no longer leaves `haptic_blocked`
+  behind, which kept the channel closed from then on (part of [issue
+  91](https://github.com/Darkatek7/ProsperoSunshine/issues/91)).
+
 ## 1.0.0-rc.3 (2026-12-17, pre-release)
 
 ### Added

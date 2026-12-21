@@ -98,6 +98,7 @@ run_test data_location_test
 run_test haptic_envelope_test
 run_test pad_settings_test
 run_test haptic_pcm_test
+run_test haptic_retry_test
 run_test quit_policy_test
 run_test launch_refusal_test
 run_test running_view_test

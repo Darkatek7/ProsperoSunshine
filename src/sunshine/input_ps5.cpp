@@ -10,6 +10,7 @@
 #include "control/menu_access.hpp"
 #include "input/gamepad_map.hpp"
 #include "input/haptic_pcm.hpp"
+#include "input/haptic_retry.hpp"
 #include "input/pad_settings.hpp"
 #include "input/profile_rules.hpp"
 #include "platform/ps5/capture.h"
@@ -369,7 +370,7 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
     const auto shutdown_event = mail::man->event<bool>(mail::shutdown);
     std::shared_ptr<prospero::SharedCapture> shared;
     unsigned generation = 0;
-    bool open = false, gave_up = false, faulted = false, attempt_open = false, told_blocked = false;
+    bool open = false, faulted = false, attempt_open = false, told_blocked = false;
     std::vector<uint8_t> packet(0x10000);
     alignas(16) uint8_t header[0x400];  // only 0x18 are known; room in case the call writes more
     prospero::HapticSplitter splitter;
@@ -395,6 +396,7 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
         std::filesystem::remove(haptic_attempt(), ec);
         attempt_open = false;
     };
+    prospero::HapticRetry retry;
     ps_haptic_fault fault{};
     const auto try_open = [&](ps_capture *s) -> int {
         if (generation != shared->generation()) return PS_CAPTURE_ERROR;
@@ -419,7 +421,7 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
         told_blocked = true;
         open = false;
         shared.reset();
-        faulted = gave_up = true;
+        faulted = true;
         diagnostics.state(HapticState::blocked);
         attempt_over();
     };
@@ -449,23 +451,30 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
             diagnostics.state(blocked || faulted ? HapticState::blocked : HapticState::idle);
             release();
             attempt_over();
-            gave_up = faulted;
+            retry.reset();
             std::this_thread::sleep_for(500ms);
             continue;
         }
         if (!open) {
-            if (gave_up) {
-                diagnostics.state(faulted ? HapticState::blocked : HapticState::unavailable);
+            if (faulted) {
+                diagnostics.state(HapticState::blocked);
                 std::this_thread::sleep_for(500ms);
                 continue;
             }
-            diagnostics.state(HapticState::waiting);
             shared = prospero::SharedCapture::attach();
             if (!shared) {
+                diagnostics.state(HapticState::waiting);
                 std::this_thread::sleep_for(200ms);
                 continue;
             }
             generation = shared->generation();
+            if (!retry.may_open(shared.get(), generation, std::chrono::steady_clock::now())) {
+                diagnostics.state(retry.exhausted() ? HapticState::unavailable : HapticState::waiting);
+                shared.reset();  // not held while waiting: the last to let go closes the session
+                std::this_thread::sleep_for(200ms);
+                continue;
+            }
+            diagnostics.state(HapticState::waiting);
             std::ofstream(haptic_attempt()).flush();
             attempt_open = true;
             const int opened = shared->exclusive(try_open);
@@ -475,12 +484,14 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
             }
             open = opened == 0;
             if (!open) {
-                BOOST_LOG(warning) << "PS5 haptics: the channel didn't open, no more tries in this stream"sv;
+                retry.failed(std::chrono::steady_clock::now());
+                if (retry.exhausted())
+                    BOOST_LOG(warning) << "PS5 haptics: the channel didn't open, no more tries until the capture reopens or the next stream"sv;
                 shared.reset();
-                gave_up = true;
                 attempt_over();
                 continue;
             }
+            retry.opened();
             BOOST_LOG(info) << "PS5 haptics: channel open"sv;
             opened_at = std::chrono::steady_clock::now();
         }
@@ -488,6 +499,7 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
             diagnostics.state(HapticState::waiting);
             open = false;
             shared.reset();
+            attempt_over();  // the reopen closed the channel: a host that stops now didn't die with it open
             continue;
         }
         const int rc = shared->with_session([&](ps_capture *s) {
@@ -507,6 +519,7 @@ static void poll_haptics(std::stop_token stop, input_raw_t *input) {
             BOOST_LOG(warning) << "PS5 haptics: read failed: "sv << rc;
             diagnostics.state(HapticState::unavailable);
             release();
+            attempt_over();
             std::this_thread::sleep_for(1s);
             continue;
         }
