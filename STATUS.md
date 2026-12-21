@@ -18,6 +18,20 @@ hinzugefügt und entfernt; einmal 2,8 s nach einem Aufnahmeverlust gab die Konso
 Die Sonde lief in 144 s vollständig: Datensatz von 4.x öffnet und startet, Rate 3/20/50 verlangt, 3,9/11,1/34,1 geliefert, der
 Validator wies diesmal auch `0x170` ab. HEVC und HDR nicht versucht.
 
+## Nach 1.0.0-rc.3 lokal auf 13.00 (21. Dezember 2026)
+
+Lokaler Build `2f2f9d4e` (nur normal, `haptic_mode = native`), Testclient, 1080p60, je 30 s, keine fehlenden Frames:
+
+- **Ruhiger Stream:** H.264, 1793 Frames, Haptik-Kanal offen.
+- **Titelstart mitten im Stream** (HEVC, 1687 Frames): Aufnahme nach 1,7 s zurück, Haptik-Kanal 0,7 s danach wieder offen.
+  `haptic_attempt` und `haptic_blocked` blieben nicht liegen. Das Öffnen schlug dabei nicht von selbst fehl wie in Issue 92.
+- **Erzwungener Fehlschlag** (Testbuild, der nach dem Verlust zwei Öffnen-Aufrufe mit -1 beantwortet, H.264, 1681 Frames): neue
+  Versuche nach 1 und 2 s, der dritte öffnete den Kanal im selben Stream.
+- **Sperre löschen (Issue 91):** mit einer von Hand angelegten `haptic_blocked`. `HAPTICS` nennt den Grund, `HAPTICS CLEAR` löscht
+  sie. Die App zeigt den Hinweis auf der Startseite, der Knopf unter Settings > Vibration löscht die Sperre. Über die Web-API
+  ging es mit einem Testbuild und eigenem Login ebenso, ohne Login kam 401. Die Seite selbst nur mit `tools/web_mock.py` angesehen.
+- **Offen:** ein echter Absturz im Kanal und danach der Neustart des Hosts; ob die Vibration am Controller wieder zu spüren ist.
+
 ## 1.0.0-rc.3 auf 13.00
 
 Lokaler Build `1e20f8ad`: App installiert und neu registriert (`01.000.046`, 512 MiB Flexible Memory). Sie startete und
