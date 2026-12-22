@@ -288,6 +288,15 @@ Die zwei langen Spielsitzungen für den Release Candidate bleiben offen.
     - zuletzt die App, die eine chinesische Schrift im Paket braucht (Größe prüfen).
 
     Die Webtexte sind vorübersetzt. Die Rückmeldung der Melder steht noch aus.
+28. **Haptik und Controller-Lautsprecher über AudioOut2** (Issue 94, GTA 6): erst prüfen, vorerst nichts im Host (Besitzer,
+    22. Dezember 2026). Der Prototyp des Melders ändert den laufenden Spielprozess; das kommt nicht in den Host. Gesucht ist ein
+    Weg ohne Eingriff ins Spiel (`docs/re/haptics.md`, „AudioOut2-Ports“). Reihenfolge:
+    - Vergleich vom Melder: `output` der Ports und Signal im Haptik-Kanal mit unserem Pad und mit einem echten DualSense an der
+      Konsole, ohne Eingriff ins Spiel;
+    - eine eigene Testanwendung, die selbst Ports vom Typ 3 und 6 öffnet, ihren Zustand mit beiden Controllern liest und einen Ton
+      hineinschreibt, während der Host `ReadHaptic` liest. Dabei wird kein Spiel berührt;
+    - dieselbe Anwendung mit `sceAvcap2OpenPadSpk`, zusammen mit der Probe aus Punkt 24;
+    - erst danach entscheiden, ob sich am virtuellen Pad etwas ändern lässt.
 
 ## Bisherige Kriterien für 1.0
 

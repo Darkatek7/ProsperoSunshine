@@ -61,6 +61,21 @@ bekommt weder das eine noch das andere, der Kanal gehört der ganzen Konsole. Da
 Clients (Stand Dezember 2026, aus den Quellen): Nightjar (Android und macOS nur mit DualSense am USB-Kabel, ab Werk aus),
 Delos (Android, USB) und Nonarys moonlight-qt (Windows und Linux, USB und Bluetooth; auf macOS ohne Haptik).
 
+## AudioOut2-Ports (Bericht aus Issue 94, hier nicht gemessen)
+
+GTA 6 (PPSA38500, 01.002.001) gibt Haptik und Controller-Lautsprecher laut Melder über AudioOut2-Ports aus: Typ 3 Lautsprecher (256
+Frames Mono, Float, 48 kHz), Typ 6 Vibration (256 Frames Stereo). Das Spiel fragt `sceAudioOut2PortGetState` ab und füllt die Puffer
+mit Nullen, solange die Ports nicht `output = 4` (Controller) melden. Der Melder hat die Antwort im Spielprozess geändert, danach
+kamen echte Samples. Unser Kanal `ReadHaptic` blieb bei GTA 6 stumm.
+
+Offen, und davon hängt ab, ob der Host etwas tun kann:
+
+- Meldet die Konsole `output = 4` von selbst, wenn ein echter DualSense an ihr hängt? Dann läge es am virtuellen Pad, nicht am Spiel.
+- Trägt `ReadHaptic` die Samples, sobald das Spiel welche liefert? Vermutung: Der Kanal zeigt nur, was die Konsole an einen
+  Controller ausgäbe; ein stummes Spiel erklärte dann den stummen Kanal. Dagegen spräche, wenn er mit den geänderten Ports stumm bleibt.
+
+Astro's Playroom und Teardown füllen den Kanal auch mit dem virtuellen Pad (unten); sie fragen den Zustand vermutlich nicht ab.
+
 ## Gemessen auf 13.00
 
 Vom Maintainer mit `haptic_mode = rumble` (Review von PR 35): `OpenHaptic 0 2 2 <RA-Id> flag=0 rc=0`, `haptic Start rc=0`, etwa 0,3 s nach
