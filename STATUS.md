@@ -18,6 +18,14 @@ hinzugefügt und entfernt; einmal 2,8 s nach einem Aufnahmeverlust gab die Konso
 Die Sonde lief in 144 s vollständig: Datensatz von 4.x öffnet und startet, Rate 3/20/50 verlangt, 3,9/11,1/34,1 geliefert, der
 Validator wies diesmal auch `0x170` ab. HEVC und HDR nicht versucht.
 
+## Testbuild für 14.23 auf 13.00 (23. Dezember 2026, Issue 95)
+
+Debug-Build c09afc8e (Branch `fw1423`, Startcode des SDK aus Commit c733146e, `crt1.o`), aus dem Speicher gestartet, je 30 s
+1080p60 mit dem Testclient auf dem Startbildschirm: H.264 1795 und HEVC 1789 Bilder, keins fehlte, ffmpeg dekodierte beide ohne
+Fehler. Die Firmware-Sonde aus demselben Build lief in 173 s durch (Datensatz des Hosts bestätigt, alle Modi beider Codecs)
+und startete danach den installierten Host. Auf 14.x ist nichts davon geprüft; dort ist auch der Datensatz (+8, wie 13.60)
+eine Vermutung.
+
 ## Nach 1.0.0-rc.3 lokal auf 13.00 (21. Dezember 2026)
 
 Lokaler Build `2f2f9d4e` (nur normal, `haptic_mode = native`), Testclient, 1080p60, je 30 s, keine fehlenden Frames:
