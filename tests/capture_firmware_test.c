@@ -37,6 +37,7 @@ static const struct facts rows[] = {
     {0x13000040u, "13.00", "verified", 0x2e0, 0xe0, 0, 1, 0, {0}, 1, 1, 1, 1},
     {0x13400002u, "13.40", "report: OpenVideo 0 with 13.60's record (issue 14)", 0x2e8, 0xe8, 8, 1, 0, {0}, 0, 0, 0, 0},
     {0x13600007u, "13.60", "reports: streams with this record (issue 1)", 0x2e8, 0xe8, 8, 1, 0, {0}, 0, 0, 0, 0},
+    {0x14230000u, "14.23", "guess: 13.60's record; untested on 14.x (issue 95)", 0x2e8, 0xe8, 8, 1, 0, {0}, 0, 0, 0, 0},
 };
 
 static uint64_t at64(const uint8_t *p, size_t at) { uint64_t v; memcpy(&v, p + at, sizeof v); return v; }
@@ -307,10 +308,10 @@ int main(void)
             failures++;
         }
     }
-    // The boundaries between the records, so a new version lands where the rule says: 10.x's below 11, 13.60's from 13.40.
+    // The boundaries between the records, so a new version lands where the rule says: 10.x's below 11, 13.60's from 13.40 on.
     static const struct { uint32_t firmware; ptrdiff_t shift; } edges[] = {
         {0x09ffffffu, -0x20}, {0x10000000u, -0x18}, {0x10ffffffu, -0x18}, {0x11000000u, 0},
-        {0x133fffffu, 0}, {0x13400000u, 8}, {0x13420000u, 8}, {0x13ffffffu, 8}, {0x14000000u, 0},
+        {0x133fffffu, 0}, {0x13400000u, 8}, {0x13420000u, 8}, {0x13ffffffu, 8}, {0x14000000u, 8}, {0x14230000u, 8},
     };
     for (size_t i = 0; i < sizeof edges / sizeof edges[0]; i++) {
         fake_firmware = edges[i].firmware;

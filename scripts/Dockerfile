@@ -13,4 +13,14 @@ RUN apt-get update -qq && apt-get install -y --no-install-recommends libclang-rt
 # OpenSSL's Configure generates a Makefile; Boost ships as .tar.xz; patches/ is applied with patch.
 RUN apt-get update -qq && apt-get install -y --no-install-recommends make xz-utils patch \
     && rm -rf /var/lib/apt/lists/*
+# The start-up code linked into every payload (crt1.o), from a newer commit than the release: v0.45's knows firmware up to
+# 14.10 and ends the payload before main() on anything else, v0.50's stops at 14.22 (issue 95). The rest stays v0.45.
+ARG SDK_CRT_COMMIT=c733146e790f7f14aad2cc16e600fdce2ddedd90
+ARG SDK_CRT_SHA256=3604e24e9d58a49cc6aaa19cbcc6fb8e4e6caf0390e5089db6679a5d1d0fafb6
+RUN curl -fL "https://github.com/ps5-payload-dev/sdk/archive/${SDK_CRT_COMMIT}.tar.gz" -o /tmp/crt.tar.gz \
+    && echo "${SDK_CRT_SHA256}  /tmp/crt.tar.gz" | sha256sum -c - \
+    && mkdir /tmp/crt && tar -xzf /tmp/crt.tar.gz -C /tmp/crt --strip-components=1 \
+    && make -C /tmp/crt/crt LLVM_CONFIG=llvm-config-18 crt1.o \
+    && install -m 644 /tmp/crt/crt/crt1.o "$PS5_PAYLOAD_SDK/target/lib/crt1.o" \
+    && rm -rf /tmp/crt /tmp/crt.tar.gz
 WORKDIR /repo

@@ -18,6 +18,9 @@
 - A host that stopped shortly after such a loss, with the haptic channel already closed, no longer leaves `haptic_blocked`
   behind, which kept the channel closed from then on (part of [issue
   91](https://github.com/Darkatek7/ProsperoSunshine/issues/91)).
+- The host and the other payloads start on firmware 14.20, 14.22 and 14.23, as far as the SDK's start-up code goes ([issue
+  95](https://github.com/Darkatek7/ProsperoSunshine/issues/95)). The one they were built with ended them there without a
+  message. Not tested on 14.x yet; capture there takes 13.60's record as a guess.
 
 ### Documentation
 

@@ -35,7 +35,7 @@ licence text per component into `out/deps/licenses/`; the CI workflow copies tho
 | OpenSSL | 3.5.9 | Apache-2.0 | `LICENSE.txt`, `openssl.txt` | libcrypto and libssl, static. No `NOTICE` file in this release. |
 | Opus | 1.6.1 | BSD-3-Clause | `COPYING`, `opus.txt` | Static library. |
 | FFmpeg (avcodec, avutil, swscale) | 9.0.2 | LGPL-2.1-or-later | `COPYING.LGPLv2.1`, `ffmpeg.txt` | Static, no `--enable-gpl`, no codecs; 1 patch. Some FFmpeg files carry MIT/BSD-style licences, covered by the LGPL statement in FFmpeg's `LICENSE.md`. |
-| PS5 Payload SDK | v0.45 (zip SHA256 in `scripts/Dockerfile`) | GPL-3.0 (upstream `LICENSE` at v0.45); runtime: FreeBSD libc (BSD-2/3-Clause, various), LLVM libc++/libc++abi/libunwind (Apache-2.0 with LLVM exception) | `licenses/ps5-payload-sdk-runtime/` (finding 1) | Statically linked runtime; the SDK tools (clang wrappers, linker) are not part of the output. |
+| PS5 Payload SDK | v0.45, `crt1.o` built from a newer commit (both SHA256 in `scripts/Dockerfile`) | GPL-3.0 (upstream `LICENSE` at v0.45); runtime: FreeBSD libc (BSD-2/3-Clause, various), LLVM libc++/libc++abi/libunwind (Apache-2.0 with LLVM exception) | `licenses/ps5-payload-sdk-runtime/` (finding 1) | Statically linked runtime; the SDK tools (clang wrappers, linker) are not part of the output. |
 | LLVM 18 toolchain (Debian `clang-18`, `lld-18`, `libclang-rt-18-dev`) | Debian trixie packages | Apache-2.0 with LLVM exception | Not shipped | Build tools only. If the compiler-rt builtins archive is linked into the ELF, its licence (same terms) is covered by the same LLVM text. |
 | ProsperoSunshine's own code | this repository | GPL-3.0-only | `LICENSE` | Copied to `licenses/prosperosunshine.txt` by CI. |
 

@@ -30,7 +30,7 @@ The SDK zip (v0.45) ships no licence file, so the texts are kept in this reposit
 
 | File | Source | Covers |
 | --- | --- | --- |
-| `ps5-payload-sdk-LICENSE.txt` | `ps5-payload-dev/sdk`, tag v0.45, `LICENSE` (GPL-3.0) | the SDK |
+| `ps5-payload-sdk-LICENSE.txt` | `ps5-payload-dev/sdk`, tag v0.45, `LICENSE` (GPL-3.0) | the SDK, and the start-up code `crt1.o` built from a newer commit of it (`scripts/Dockerfile`) |
 | `freebsd-11.4-COPYRIGHT.txt` | `freebsd-src`, tag `release/11.4.0`, `COPYRIGHT`; the SDK headers report `__FreeBSD_version` 1104001 | FreeBSD-derived `libc.a`, `libpthread.a` and start files |
 | `llvm-18.1-libcxx-LICENSE.txt`, `-libcxxabi-`, `-libunwind-` | `llvm-project`, tag `llvmorg-18.1.0`; the SDK headers report `_LIBCPP_VERSION` 180100 | `libc++.a`, `libc++abi.a`, `libunwind.a` |
 | `llvm-18.1-compiler-rt-LICENSE.txt` | same tag | compiler-rt builtins, if linked (same terms; kept either way) |
