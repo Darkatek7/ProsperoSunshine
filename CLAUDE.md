@@ -178,7 +178,8 @@ Toolchain: PS5 Payload SDK v0.45 in the Docker image `prosperosunshine-sdk:v0.45
   Detach it (`ps5_detach`) before a stream test. After waking from rest mode the console waits on "Press the PS button"
   and the user selection.
 - Rest mode closes the host's listening sockets and stops its log files; `wait_or_ports_lost` in `main_ps5.cpp` notices
-  refused ports and starts the services anew in the same process.
+  refused ports and starts the services anew in the same process, once the console works again and the files they read are
+  there (`src/control/service_restart.hpp`).
 - Whether a game sends trigger effects: only some do (Teardown yes, GTA III not in the sessions measured), and among the official clients only
   Moonlight for PC passes them to a DualSense (a contributor reports R3VALATiON's Artemis fork on Android too, issue 30). See `docs/re/adaptive-triggers.md`.
 - The haptic channel (`haptic_mode = rumble`, `docs/re/haptics.md`) is one for the whole console. If the host stops while it is

@@ -502,14 +502,20 @@ struct SignOutFacts {
     Answer in_front = Answer::unknown;           // it is the profile in front on the console
     Answer owns_unseated_pad = Answer::unknown;  // a controller of the host that the console asked about belongs to it
     Answer owns_open_game = Answer::no;          // a game the host started for it (launch_sign_in) is still open
+    Answer signed_in = Answer::yes;              // the console has it signed in
 };
 
 // now: sign it out. later: ask again in a while. kept: it stays signed in, held for no device, and any device that may
-// play as it may join it again (HostProfiles). never: there is nothing to sign out, it isn't the host's or a controller of it sits in it.
-enum class SignOut { now, later, kept, never };
+// play as it may join it again (HostProfiles). gone: the console signed it out already, the host only forgets it. never:
+// there is nothing to sign out, it isn't the host's or a controller of it sits in it.
+enum class SignOut { now, later, kept, gone, never };
 
 inline SignOut sign_out(const SignOutFacts &facts) {
     if (!facts.host_signed_in || facts.seated) return SignOut::never;
+    // Rest mode signs everyone out. A sign-out for a profile that isn't signed in fails, and after one this process missed
+    // the console's next sign-out (11.40): from its second rest mode on, the profile still counted as signed in, so the
+    // host didn't sign it in again and no controller could be seated in it.
+    if (facts.signed_in == Answer::no) return SignOut::gone;
     // The profile in front stays: someone at the TV may play as it. Most often it is in front because the game its player
     // left is still open there, and that player wants to come back to it (GitHub issue 52).
     if (facts.in_front == Answer::yes) return SignOut::kept;

@@ -529,7 +529,14 @@ void sign_out_due(input_raw_t &input) {
                                                           : prospero::Answer::no;
         facts.owns_unseated_pad = unseated_pad_plays_as(input, user);
         facts.owns_open_game = launched_open(input, user);
+        const int signed_in = ps_profile_signed_in(user);
+        facts.signed_in = signed_in < 0 ? prospero::Answer::unknown : signed_in ? prospero::Answer::yes : prospero::Answer::no;
         switch (prospero::sign_out(facts)) {
+            case prospero::SignOut::gone:
+                BOOST_LOG(info) << "PS5 input: a profile the host signed in was signed out by the console"sv;
+                input.host_profiles.forget(user);
+                it = input.sign_out_at.erase(it);
+                break;
             case prospero::SignOut::now: {
                 const int rc = ps_profile_sign_out(user);
                 note_credential_restore();

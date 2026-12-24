@@ -344,6 +344,32 @@ Issue 36“) und ein Debug-Build in jedem Release („Debug-Build (PR 29) zusamm
 
 ## Neuere Nachweise
 
+### Ruhemodus: Dienste erst nach dem Aufwachen neu (11.40, Bericht des Mitwirkenden, 24. Dezember 2026)
+
+Der Mitwirkende von PR 78, dieselbe PS5 mit 11.40, jetzt am Kabel. Der Ruhemodus nahm hier jedes Mal die Ports, anders als im
+Abschnitt darunter. Moonlight in seinem Fork auf einem Mac, 1440p60 HEVC, ein Spiel offen. In den Ruhemodus kam die Konsole bis auf
+einmal mit `sceSystemStateMgrEnterStandby` aus einem Payload (einmal von selbst), geweckt hat sie die Weck-Nachricht von Remote
+Play. Die meisten Schläfe dauerten 40 s bis 2 Minuten. „0.9.4“ heißt sein Branch auf diesem Stand.
+
+| Build | Aufgewacht | Derselbe Prozess, `sunshine_state.json` unverändert | Dienste neu | Controller im Profil |
+| --- | --- | --- | --- | --- |
+| 0.9.4 ohne die Änderungen | 2 | 1 von 2 | beim Einschlafen | |
+| 0.9.4, nur die Dienste warten | 7 | 7 von 7 | 0,2 bis 1,0 s nach dem Aufwachen | ab dem zweiten Aufwachen nicht mehr |
+| 0.9.4, beide Änderungen | 9 | 9 von 9 | 0,1 bis 1,0 s danach | 7 von 7 versucht |
+| 1.0.0-rc.4, beide Änderungen | 7 | 7 von 7 | 0,4 bis 1,0 s danach | 6 von 6 versucht |
+
+- **Einschlafen ohne die Änderungen:** Etwa 16 s, nachdem die Konsole ihren Arbeitszustand verließ, waren die Ports weg, nach 22 s
+  starteten die Dienste neu, nach 25 s stand der Prozess. In einem der beiden Schläfe lag die vorher gültige `sunshine_state.json`
+  danach als `.corrupt` daneben, und der Prozess war weg. Dass ihn die Ausnahme beim Zertifikat beendete, ist eine Vermutung.
+- **Kein Controller ab dem zweiten Aufwachen:** Direkt nach dem Aufwachen rief der Host `sceUserServiceLogout` für ein Profil auf,
+  das der Ruhemodus schon abgemeldet hatte (`0x80960009`). Danach fehlte in seiner Ereignisliste die nächste Abmeldung, und
+  `sceUserServiceGetLoginUserIdList` nannte das Profil weiter. Ein zweites Payload, das den Aufruf nie machte, sah beides richtig
+  (aus dem Speicher beider Prozesse gelesen). Das Pad scheiterte dann mit `0x809b0081`.
+- **Längere Schläfe** mit beiden Änderungen: 8 Minuten, 18 Minuten und 2 Stunden, ohne Unterschied.
+- **Mit laufendem Stream** (rc.4, einmal): Stream nach 89 ms beendet, Aufnahme nach 95 ms frei, nach dem Aufwachen ein neuer Stream.
+- **Nicht geprüft:** andere Firmwares, WLAN, Ruhemodus über das Menü der Konsole, Daten auf einem Laufwerk, das nach dem Aufwachen
+  spät oder gar nicht mehr da ist (dafür nur der Unit-Test).
+
 ### Ruhemodus beendet die Streams, der Host bleibt (PR 78, gemergter Stand; 11.40, Bericht des Mitwirkenden, 7. Dezember 2026)
 
 Der Mitwirkende von PR 78 prüfte `2e9a8def`, die Fassung, die den Host weiterlaufen lässt, auf derselben PS5 mit 11.40 wie im
