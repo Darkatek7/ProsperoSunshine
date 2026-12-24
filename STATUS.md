@@ -23,8 +23,9 @@ Validator wies diesmal auch `0x170` ab. HEVC und HDR nicht versucht.
 Debug-Build c09afc8e (Branch `fw1423`, Startcode des SDK aus Commit c733146e, `crt1.o`), aus dem Speicher gestartet, je 30 s
 1080p60 mit dem Testclient auf dem Startbildschirm: H.264 1795 und HEVC 1789 Bilder, keins fehlte, ffmpeg dekodierte beide ohne
 Fehler. Die Firmware-Sonde aus demselben Build lief in 173 s durch (Datensatz des Hosts bestätigt, alle Modi beider Codecs)
-und startete danach den installierten Host. Auf 14.x ist nichts davon geprüft; dort ist auch der Datensatz (+8, wie 13.60)
-eine Vermutung.
+und startete danach den installierten Host. Hier nicht auf 14.x geprüft. Ein Nutzer
+meldet für 14.23 (PS5 Pro) mit diesem Build Streams bis HEVC 10 Bit 4K60 (Issue 95); 14.10 läuft laut Nutzer mit 1.0.0-rc.3, das
+dort den Datensatz von 13.00 nimmt. Der Code gibt deshalb 14.00 und 14.10 wieder `0x2e0`, ab 14.20 `0x2e8`.
 
 ## Nach 1.0.0-rc.3 lokal auf 13.00 (21. Dezember 2026)
 
