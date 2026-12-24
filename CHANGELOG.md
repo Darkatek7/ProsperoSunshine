@@ -18,6 +18,10 @@
 - A host that stopped shortly after such a loss, with the haptic channel already closed, no longer leaves `haptic_blocked`
   behind, which kept the channel closed from then on (part of [issue
   91](https://github.com/Darkatek7/ProsperoSunshine/issues/91)).
+- The host and the other payloads start on firmware 14.20, 14.22 and 14.23 ([issue
+  95](https://github.com/Darkatek7/ProsperoSunshine/issues/95)). The SDK's start-up code they were built with didn't know
+  these versions and ended them without a message. On 14.23 a user streamed H.264, HEVC and HDR up to 4K60 with a test
+  build; 14.20 and 14.22 have no report yet.
 
 ### Documentation
 

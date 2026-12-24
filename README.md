@@ -68,7 +68,9 @@ more by being a good one. Per function and with the sources: [`docs/firmware-mat
 | 13.60 | user reports with diagnostics | H.264, HEVC and HDR up to 4K at a 4K TV; sound is stereo |
 | 4.03 | [contributor tests](https://github.com/Darkatek7/ProsperoSunshine/pull/85), tested with 1.0.0-rc.2 by a contributor ([issue 75](https://github.com/Darkatek7/ProsperoSunshine/issues/75)) | H.264 at 1080p60 with game audio and virtual controller: ten streams without a missing frame. 1440p and 4K requests end as 1080p60; the 150 Mbit/s and below-1080p switches work. HEVC and HDR aren't offered. Not measured here. |
 | 4.00, 8.40 | user reports with logs | Earlier releases failed to open capture. The new 4.x path still needs a 4.00 test. |
-| 14.00 and newer | none | No report |
+| 14.10 | user report | 1.0.0-rc.3 works, without details |
+| 14.23 (PS5 Pro) | user report with numbers ([issue 95](https://github.com/Darkatek7/ProsperoSunshine/issues/95)) | Test build after 1.0.0-rc.3: H.264 at 1080p60; with the experimental switches HEVC and HDR up to 4K60, 150 Mbit/s asked for, no missing frames in 115 s. 1.0.0-rc.3 and older don't start there |
+| 14.00, 14.20, 14.22 | none | No report. 14.20 and 14.22 need a build after 1.0.0-rc.3 |
 
 | Client | Evidence | What is known |
 | --- | --- | --- |
@@ -1066,7 +1068,7 @@ access for development. Do this only on trusted networks.
 ## Building from source
 
 Requires Docker; development happens on Linux. The image contains LLVM 18 and the
-[PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk) v0.45 (hash-checked); all third-party sources are pinned
+[PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk) v0.45 (hash-checked), with its start-up code from a newer commit; all third-party sources are pinned
 with SHA256 in `deps.lock`. From the repository root:
 
 ```sh
