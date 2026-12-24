@@ -31,6 +31,15 @@ alle ohne Fehler:
 
 - **App:** 01.000.047 über rc.3 hochgeladen und neu registriert. Beim Start legte sie ihren Host in den Datenordner und in den
   Autoload-Platz (SHA-256 beider Kopien geprüft). Pairings und Einstellungen blieben.
+- **Zwei Stunden GTA VI (H.264, 1080p60, 24./25. Dezember 2026): kein Nachweis für die lange Spielsitzung.** Der Stream lief 7259 s
+  bis zum Ende, der Host zählte keinen Aufnahmeverlust und keinen fehlenden Frame. Das Spiel stand ohne Eingaben am Anfang der
+  Handlung und lief nur 28 Minuten: Um 23:01:55 endete sein Prozess (ShadowMountPlus-Log), ab da waren Bild und Ton leer. Warum es
+  endete, ist offen; einen Eintrag im Fehlerverlauf der Konsole gab es nicht. Danach wiederholte der Kernel ohne Ende das Aushängen
+  des Spiels (`ppr_pfs_unmount ... error = -2`, `sceSblPfsClearKey ret -2`).
+- **Beim Stream-Ende auf dieser hängenden Konsole** kam der Host nach `capture Stop rc=0` nicht weiter (kein `Close` im Log),
+  ein Screenshot schlug fehl, und Ausschalten per Payload wirkte zweimal nicht. Ob das Schließen nur daran hing, ist nicht geklärt.
+- **Beim Testclient fehlten 340 Frame-Nummern**, fast alle um Mitternacht: Da liefen seine eigenen Warteschlangen über, als der PC
+  seine täglichen Aufgaben startete. Ein Frame ging bei 632 s im Netz verloren.
 - **Nicht hier geprüft:** die Änderungen am Ruhemodus aus PR 96 (nur vom Mitwirkenden auf 11.40 gemessen) und Firmware 14.x.
 
 ## Testbuild für 14.23 auf 13.00 (23. Dezember 2026, Issue 95)
