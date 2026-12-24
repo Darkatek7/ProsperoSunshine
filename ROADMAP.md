@@ -291,8 +291,8 @@ Die zwei langen Spielsitzungen für den Release Candidate bleiben offen.
 28. **Haptik und Controller-Lautsprecher über AudioOut2** (Issue 94, GTA 6): erst prüfen, vorerst nichts im Host (Besitzer,
     22. Dezember 2026). Der Prototyp des Melders ändert den laufenden Spielprozess; das kommt nicht in den Host. Gesucht ist ein
     Weg ohne Eingriff ins Spiel (`docs/re/haptics.md`, „AudioOut2-Ports“). Reihenfolge:
-    - Vergleich vom Melder: `output` der Ports und Signal im Haptik-Kanal mit unserem Pad und mit einem echten DualSense an der
-      Konsole, ohne Eingriff ins Spiel;
+    - Vergleich vom Melder: da (23. Dezember 2026, 12.20). Unser Pad meldet sich den Ports wie kein Controller, ein echter DualSense
+      als Ausgabe; der Haptik-Kanal des Hosts trägt die Samples, sobald das Spiel welche liefert. Es liegt also am virtuellen Pad;
     - eine eigene Testanwendung, die selbst Ports vom Typ 3 und 6 öffnet, ihren Zustand mit beiden Controllern liest und einen Ton
       hineinschreibt, während der Host `ReadHaptic` liest. Dabei wird kein Spiel berührt;
     - dieselbe Anwendung mit `sceAvcap2OpenPadSpk`, zusammen mit der Probe aus Punkt 24;
@@ -309,7 +309,7 @@ Stand der vier Punkte am 29. November 2026:
 
 - **Liste geprüfter Firmwares und Clients:** steht (README „What is verified“, mit den Nachweisen in
   `docs/firmware-matrix.md`). Sie trennt, was hier gemessen ist, was ein Mitwirkender gemessen hat und was Nutzer melden.
-  Ohne Bericht sind 14.00 und neuer, Steam Deck, Shield, Apple TV und macOS.
+  Ohne Bericht sind 14.00, 14.20 und 14.22, Steam Deck, Shield, Apple TV und macOS.
 - **Mehrstündige Sitzung:** erfüllt nach dem Bericht des Besitzers (Punkt 8).
 - **Ruhemodus:** ausgeschlossen (Punkt 7).
 - **Neuinstallation ohne Vorwissen:** erfüllt nach dem Bericht des Besitzers: Mehrere Nutzer haben den Host ohne Hilfe aus

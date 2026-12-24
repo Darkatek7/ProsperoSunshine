@@ -68,11 +68,18 @@ Frames Mono, Float, 48 kHz), Typ 6 Vibration (256 Frames Stereo). Das Spiel frag
 mit Nullen, solange die Ports nicht `output = 4` (Controller) melden. Der Melder hat die Antwort im Spielprozess geändert, danach
 kamen echte Samples. Unser Kanal `ReadHaptic` blieb bei GTA 6 stumm.
 
-Offen, und davon hängt ab, ob der Host etwas tun kann:
+Vergleich des Melders vom 23. Dezember 2026 (Firmware 12.20, eine Konsole, nur GTA 6; `output` steht bei `+0`):
 
-- Meldet die Konsole `output = 4` von selbst, wenn ein echter DualSense an ihr hängt? Dann läge es am virtuellen Pad, nicht am Spiel.
-- Trägt `ReadHaptic` die Samples, sobald das Spiel welche liefert? Vermutung: Der Kanal zeigt nur, was die Konsole an einen
-  Controller ausgäbe; ein stummes Spiel erklärte dann den stummen Kanal. Dagegen spräche, wenn er mit den geänderten Ports stumm bleibt.
+| Controller | Typ 3 (Lautsprecher) | Typ 6 (Haptik) |
+|---|---|---|
+| keiner, kein Stream | `0x81` | `0` |
+| virtuelles Pad des Hosts, im Stream | `0x81` | `0` |
+| echter DualSense an der Konsole, kein Stream | `0x84` | `4` |
+
+- Für diese Ports sieht das virtuelle Pad aus wie kein Controller. Woran die Konsole das festmacht, ist offen.
+- `ReadHaptic` trägt die Samples, sobald das Spiel welche liefert: ohne den Eingriff 3096 Pakete in 66 s, keins mit Signal; mit ihm
+  1154 von 1154 Paketen in 24,6 s mit Signal, und der Host schickte sie über `0x5601`. Für Haptik braucht es also keinen zweiten Weg,
+  nur ein Pad, das die Konsole als Ausgabe für diese Ports nimmt. Für den Lautsprecher sagt das nichts.
 
 Astro's Playroom und Teardown füllen den Kanal auch mit dem virtuellen Pad (unten); sie fragen den Zustand vermutlich nicht ab.
 
