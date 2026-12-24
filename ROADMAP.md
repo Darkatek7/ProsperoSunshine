@@ -104,11 +104,12 @@ Die zwei langen Spielsitzungen für den Release Candidate bleiben offen.
 7. **Ruhemodus: ausgeschlossen** (Entscheidung des Besitzers, 29. November 2026). Er ist nicht unterstützt und gehört nicht
    zur Zusage für 1.0; die README sagt das unter „Known limits“. Seit PR 78 (nach 0.8.2) beendet der Host seine Streams,
    bevor die Konsole schläft, und bleibt. Nach dem Aufwachen startet er seine Dienste neu, wo der Ruhemodus die Ports
-   genommen hat (`wait_or_ports_lost`). Gemessen hat das nur der Mitwirkende auf 11.40 (STATUS, „Ruhemodus beendet die
-   Streams, der Host bleibt“). Auf der Konsole hier gibt es vorerst keine Ruhemodus-Tests (Besitzer, 7. Dezember 2026: mit
-   kstuff nicht stabil). Offen ist, warum `sunshine.log` dort nach sechs Zyklen 0 Byte hatte; der einmalige Hänger im
-   ersten Test hier ist ungeklärt. Wecken aus Moonlight geht nicht (`docs/status-archive.md`, „Wecken aus Moonlight“,
-   Issue #10).
+   genommen hat (`wait_or_ports_lost`), aber erst, wenn die Konsole wieder arbeitet. Gemessen hat das nur der
+   Mitwirkende auf 11.40 (STATUS, „Ruhemodus beendet die Streams, der Host bleibt“ und „Ruhemodus: Dienste erst nach dem
+   Aufwachen neu“). Auf der Konsole hier gibt es vorerst keine Ruhemodus-Tests (Besitzer, 7. Dezember 2026: mit kstuff
+   nicht stabil). Offen ist, warum `sunshine.log` dort nach sechs Zyklen 0 Byte hatte; der einmalige Hänger im ersten
+   Test hier ist ungeklärt. Wecken aus Moonlight geht nicht (`docs/status-archive.md`, „Wecken aus Moonlight“, Issue
+   #10).
 8. **Längere Spielsitzung** in 4K mit HEVC in Moonlight: Am 3. November 2026 lief sie beim Besitzer länger ohne Probleme
    (Bericht, Logs nicht ausgewertet). Am 29. November 2026 sagt der Besitzer, dass mehrstündige Sitzungen inzwischen
    ohne Ausfall liefen; das ist sein Bericht, kein ausgewertetes Log, und steht darum nicht in `STATUS.md`.

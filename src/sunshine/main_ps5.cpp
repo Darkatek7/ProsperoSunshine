@@ -7,6 +7,8 @@
 #include "control/data_location_host.hpp"
 #include "control/listener_watch.hpp"
 #include "control/power_state.hpp"
+#include "control/service_restart.hpp"
+#include "control/state_file.hpp"
 #include "control/stream_list.hpp"
 #include "diag/thread_load.hpp"
 #include "input/title_profile.hpp"
@@ -37,6 +39,7 @@
 #include "src/video.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -122,13 +125,30 @@ using Ports = std::array<uint16_t, 3>;
 // What the app waits for and Moonlight needs, by name for host_diag.log (prospero::ports_where).
 using ServicePorts = std::array<prospero::ServicePort, 4>;
 
+// False from the moment the console leaves its working state until it works again (PowerWatch, the power thread in main).
+std::atomic<bool> console_works{true};
+
+// The services read these files as they start. A certificate they can't read ends the host with an exception. A state file
+// that couldn't be read before is left alone (patch 0056) and doesn't hold them up.
+bool service_files_readable() {
+    namespace state_file = prospero::state_file;
+    for (const auto &file : {config::nvhttp.cert, config::nvhttp.pkey}) {
+        const auto read = state_file::read_once(file);
+        if (read.state != state_file::status::ok || read.text.empty()) return false;
+    }
+    return file_handler::held_unreadable(config::nvhttp.file_state) ||
+           state_file::read_once(config::nvhttp.file_state).state != state_file::status::unreadable;
+}
+
 // Returns false when the host was told to stop, true when rest mode has taken its ports: the process runs on, but
-// nothing answers until the services start anew (STATUS.md). RELISTEN on the control socket tests that path.
+// nothing answers until the services start anew (STATUS.md), once the console works again (control/service_restart.hpp).
+// RELISTEN on the control socket tests that path. No log line from here while the ports are gone and the console isn't back:
+// what is written to a file then can be lost, with what was in it.
 bool wait_or_ports_lost(const std::shared_ptr<safe::event_t<bool>> &shutdown_event, const Ports &ports,
                         const ServicePorts &services, prospero::ControlServer &control) {
-    bool up = false, checked = false;
-    int refused = 0;
-    while (!shutdown_event->view(5s)) {
+    prospero::RestartWatch restart;
+    bool checked = false;
+    while (!shutdown_event->view(checked && (!console_works || restart.waiting()) ? 1s : 5s)) {
         if (control.take_relisten()) return true;
         // Once per start: a bind that failed is otherwise only in sunshine.log, and the app only sees that the host
         // never came up (GitHub issue 51).
@@ -138,12 +158,8 @@ bool wait_or_ports_lost(const std::shared_ptr<safe::event_t<bool>> &shutdown_eve
                 ps_diag_log("ProsperoSunshine: host not listening 5 s after the start: %s (sunshine.log has the bind error)\n",
                             down.c_str());
         }
-        if (std::none_of(ports.begin(), ports.end(), prospero::port_refused)) {
-            up = true;
-            refused = 0;
-        } else if (up && ++refused >= 2) {
-            return true;
-        }
+        const bool refused = std::any_of(ports.begin(), ports.end(), prospero::port_refused);
+        if (restart.feed(refused, console_works, service_files_readable)) return true;
     }
     // A stop before that first check: Sunshine stops the host when it can't bind HTTP(S) or RTSP. After the check a stop is
     // the owner's, and the services may have closed their ports already.
@@ -429,34 +445,37 @@ int main(int argc, char *argv[]) {
                     taken.c_str());
     prospero::ControlServer control(shutdown_event);
     prospero::web::WebServer web(control, shutdown_event);
-    // When the console goes to rest mode, the host ends its streams first and stays (end_streams_for_rest).
-    // end_streams_on_rest = 0 in sunshine.conf leaves them running into rest mode, as before.
-    std::jthread power_thread;
-    if (setting("end_streams_on_rest") != "0") {
-        power_thread = std::jthread([](std::stop_token stop) {
-            prospero::PowerWatch watch;
-            for (bool readable = false; !stop.stop_requested(); std::this_thread::sleep_for(100ms)) {
-                uint16_t state = 0;
-                uint64_t status = 0;
-                if (ps_power_read(&state, &status) != 0) {
-                    if (!readable) {
-                        BOOST_LOG(warning) << "Rest mode can't be noticed: the system's power state flags can't be read"sv;
-                        ps_diag_log("ProsperoSunshine: rest mode watch off, the power state flags can't be read\n");
-                        return;
-                    }
-                    continue;
-                }
-                readable = true;
-                const auto step = watch.feed(prospero::PowerState{state, status});
-                if (step == prospero::PowerWatch::Step::same) continue;
-                BOOST_LOG(debug) << "Power state "sv << state << ", status 0x"sv << std::hex << status << std::dec;
-                if (step == prospero::PowerWatch::Step::leaving) end_streams_for_rest(state, status);
-            }
-        });
-    } else {
+    // When the console goes to rest mode, the host ends its streams first and stays (end_streams_for_rest); its services
+    // start again only once the console works again (wait_or_ports_lost). end_streams_on_rest = 0 in sunshine.conf leaves
+    // the streams running into rest mode, as before.
+    const bool end_streams = setting("end_streams_on_rest") != "0";
+    if (!end_streams) {
         BOOST_LOG(info) << "Streams run on into rest mode (end_streams_on_rest = 0)"sv;
         ps_diag_log("ProsperoSunshine: host end_streams_on_rest=0\n");
     }
+    std::jthread power_thread([end_streams](std::stop_token stop) {
+        prospero::PowerWatch watch;
+        for (bool readable = false; !stop.stop_requested(); std::this_thread::sleep_for(100ms)) {
+            uint16_t state = 0;
+            uint64_t status = 0;
+            if (ps_power_read(&state, &status) != 0) {
+                if (!readable) {
+                    BOOST_LOG(warning) << "Rest mode can't be noticed: the system's power state flags can't be read"sv;
+                    ps_diag_log("ProsperoSunshine: rest mode watch off, the power state flags can't be read\n");
+                    return;
+                }
+                continue;
+            }
+            readable = true;
+            const auto step = watch.feed(prospero::PowerState{state, status});
+            if (step == prospero::PowerWatch::Step::same) continue;
+            const bool works = !watch.left();
+            if (console_works.exchange(works) != works && works)
+                ps_diag_log("ProsperoSunshine: rest mode: the console works again\n");
+            BOOST_LOG(debug) << "Power state "sv << state << ", status 0x"sv << std::hex << status << std::dec;
+            if (step == prospero::PowerWatch::Step::leaving && end_streams) end_streams_for_rest(state, status);
+        }
+    });
     for (bool again = true; again;) {
         ps_diag_trace("start the services: HTTP(S), RTSP, control socket, report, mDNS\n");
         std::jthread http_thread{nvhttp::start};

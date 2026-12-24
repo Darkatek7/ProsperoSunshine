@@ -58,6 +58,7 @@ run_test title_profile_test
 run_test profile_list_edit_test
 run_test listener_watch_test
 run_test power_state_test
+run_test service_restart_test
 run_test upnp_test
 run_test upnp_client_test -I "$root/tests/upnp_stubs" -pthread
 run_test device_modes_test

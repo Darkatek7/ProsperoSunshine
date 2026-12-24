@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- After rest mode the host starts its services again only once the console works again, where its power state can be read,
+  and their files are there. Rest mode takes the ports while the console is still on its way there, and a start right then
+  found no files: on 11.40 with 0.9.4 it ended the host and cost it its pairings in one of two sleeps.
+
 ## 1.0.0-rc.4 (2026-12-24, pre-release)
 
 ### Added
