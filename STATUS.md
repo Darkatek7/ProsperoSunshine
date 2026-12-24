@@ -18,6 +18,21 @@ hinzugefügt und entfernt; einmal 2,8 s nach einem Aufnahmeverlust gab die Konso
 Die Sonde lief in 144 s vollständig: Datensatz von 4.x öffnet und startet, Rate 3/20/50 verlangt, 3,9/11,1/34,1 geliefert, der
 Validator wies diesmal auch `0x170` ab. HEVC und HDR nicht versucht.
 
+## 1.0.0-rc.4 auf 13.00 (24. Dezember 2026)
+
+Dateien der CI aus Commit f9027795, Testclient auf dem Startbildschirm, 1080p60, je 30 s, keine fehlenden Frames, ffmpeg dekodierte
+alle ohne Fehler:
+
+| Host | H.264 | HEVC | Längster Abstand zweier Frames |
+| --- | --- | --- | --- |
+| normal, aus dem Speicher | 1795 | 1794 | 34 ms / 33 ms |
+| debug, aus dem Speicher | 1797 | 1791 | 52 ms / 33 ms |
+| normal, von der App installiert | 1795 | 1794 | nicht ausgewertet |
+
+- **App:** 01.000.047 über rc.3 hochgeladen und neu registriert. Beim Start legte sie ihren Host in den Datenordner und in den
+  Autoload-Platz (SHA-256 beider Kopien geprüft). Pairings und Einstellungen blieben.
+- **Nicht hier geprüft:** die Änderungen am Ruhemodus aus PR 96 (nur vom Mitwirkenden auf 11.40 gemessen) und Firmware 14.x.
+
 ## Testbuild für 14.23 auf 13.00 (23. Dezember 2026, Issue 95)
 
 Debug-Build c09afc8e (Branch `fw1423`, Startcode des SDK aus Commit c733146e, `crt1.o`), aus dem Speicher gestartet, je 30 s
