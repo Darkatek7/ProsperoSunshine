@@ -7,6 +7,9 @@
 - After rest mode the host starts its services again only once the console works again, where its power state can be read,
   and their files are there. Rest mode takes the ports while the console is still on its way there, and a start right then
   found no files: on 11.40 with 0.9.4 it ended the host and cost it its pairings in one of two sleeps.
+- A controller joins again after every rest mode, not only the first one in a host's life. Right after waking, the host
+  signed out a profile that rest mode had signed out already. After that failed call it no longer noticed the next
+  sign-out, so it didn't sign the profile in again and couldn't seat the controller (`0x809b0081`).
 
 ## 1.0.0-rc.4 (2026-12-24, pre-release)
 

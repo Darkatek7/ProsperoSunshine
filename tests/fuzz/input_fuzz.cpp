@@ -222,8 +222,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         facts.seated = in.ConsumeBool();
         facts.in_front = static_cast<Answer>(in.ConsumeIntegralInRange<int>(0, 2));
         facts.owns_unseated_pad = static_cast<Answer>(in.ConsumeIntegralInRange<int>(0, 2));
+        facts.signed_in = static_cast<Answer>(in.ConsumeIntegralInRange<int>(0, 2));
         const SignOut out = sign_out(facts);
         if (!facts.host_signed_in || facts.seated) FUZZ_CHECK(out == SignOut::never);
+        // Only a profile the console signed out is forgotten without a call, and none is made for one.
+        if (out == SignOut::gone) FUZZ_CHECK(facts.signed_in == Answer::no);
+        if (out == SignOut::now) FUZZ_CHECK(facts.signed_in != Answer::no);
         if (out == SignOut::now) FUZZ_CHECK(facts.in_front == Answer::no && facts.owns_unseated_pad == Answer::no);
         {
             const ProfileUse use{in.ConsumeBool(), static_cast<Answer>(in.ConsumeIntegralInRange<int>(0, 2)), in.ConsumeBool(),

@@ -211,6 +211,12 @@ int main() {
     // In front or seated still decides first.
     assert(sign_out({true, false, Answer::yes, Answer::no, Answer::yes}) == SignOut::kept);
     assert(sign_out({true, true, Answer::no, Answer::no, Answer::yes}) == SignOut::never);
+    // One the console signed out already (rest mode) is only forgotten, whatever else the console says; no answer isn't that.
+    assert(sign_out({true, false, Answer::no, Answer::no, Answer::no, Answer::no}) == SignOut::gone);
+    assert(sign_out({true, false, Answer::unknown, Answer::unknown, Answer::yes, Answer::no}) == SignOut::gone);
+    assert(sign_out({true, false, Answer::no, Answer::no, Answer::no, Answer::unknown}) == SignOut::now);
+    assert(sign_out({false, false, Answer::no, Answer::no, Answer::no, Answer::no}) == SignOut::never);
+    assert(sign_out({true, true, Answer::no, Answer::no, Answer::no, Answer::no}) == SignOut::never);
     static_assert(sign_out_grace >= std::chrono::seconds(30) && sign_out_grace <= std::chrono::seconds(60));
 
     // The host's profiles (issue 52): one kept as it was in front can be joined again, but isn't signed out by the host.
