@@ -1,16 +1,5 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-
-- After rest mode the host starts its services again only once the console works again, where its power state can be read,
-  and their files are there. Rest mode takes the ports while the console is still on its way there, and a start right then
-  found no files: on 11.40 with 0.9.4 it ended the host and cost it its pairings in one of two sleeps.
-- A controller joins again after every rest mode, not only the first one in a host's life. Right after waking, the host
-  signed out a profile that rest mode had signed out already. After that failed call it no longer noticed the next
-  sign-out, so it didn't sign the profile in again and couldn't seat the controller (`0x809b0081`).
-
 ## 1.0.0-rc.4 (2026-12-24, pre-release)
 
 ### Added
@@ -33,6 +22,13 @@
   95](https://github.com/Darkatek7/ProsperoSunshine/issues/95)). The SDK's start-up code they were built with didn't know
   these versions and ended them without a message. On 14.23 a user streamed H.264, HEVC and HDR up to 4K60 with a test
   build; 14.20 and 14.22 have no report yet.
+- After rest mode the host starts its services again only once the console works again, where its power state can be read,
+  and their files are there ([PR 96](https://github.com/Darkatek7/ProsperoSunshine/pull/96), by a contributor).
+  Rest mode takes the ports while the console is still on its way there, and a start right then found no files: on 11.40
+  with 0.9.4 it ended the host and cost it its pairings in one of two sleeps.
+- A controller joins again after every rest mode, not only the first one in a host's life. Right after waking, the host
+  signed out a profile that rest mode had signed out already. After that failed call it no longer noticed the next
+  sign-out, so it didn't sign the profile in again and couldn't seat the controller (`0x809b0081`).
 
 ### Documentation
 
