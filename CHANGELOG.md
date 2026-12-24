@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc.4 (2026-12-24, pre-release)
 
 ### Added
 
