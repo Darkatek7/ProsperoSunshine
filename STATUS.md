@@ -40,6 +40,9 @@ alle ohne Fehler:
   festgehalten, ein Log davon wurde nicht ausgewertet.
 - **Beim Stream-Ende auf dieser hängenden Konsole** kam der Host nach `capture Stop rc=0` nicht weiter (kein `Close` im Log),
   ein Screenshot schlug fehl, und Ausschalten per Payload wirkte zweimal nicht. Ob das Schließen nur daran hing, ist nicht geklärt.
+  Der Stream selbst endete im Host noch ganz (`sunshine.log` bis „Session app stopped“, keine „Hang detected“-Meldung). Nach dem Code
+  hielt also vermutlich der Haptik-Leser die Aufnahme als Letzter und blieb im Aufruf `sceAvcap2Close` stehen. Einen neuen Stream
+  hat danach niemand versucht; nach dem Code bekäme er kein Bild, bis die Konsole neu startet.
 - **Beim Testclient fehlten 340 Frame-Nummern**, fast alle um Mitternacht: Da liefen seine eigenen Warteschlangen über, als der PC
   seine täglichen Aufgaben startete. Ein Frame ging bei 632 s im Netz verloren.
 - **Nicht hier geprüft:** die Änderungen am Ruhemodus aus PR 96 (nur vom Mitwirkenden auf 11.40 gemessen) und Firmware 14.x.
