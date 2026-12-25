@@ -299,6 +299,10 @@ Die zwei langen Spielsitzungen für den Release Candidate bleiben offen.
       hineinschreibt, während der Host `ReadHaptic` liest. Dabei wird kein Spiel berührt;
     - dieselbe Anwendung mit `sceAvcap2OpenPadSpk`, zusammen mit der Probe aus Punkt 24;
     - erst danach entscheiden, ob sich am virtuellen Pad etwas ändern lässt.
+29. **Kernel-Zugriffe des Hosts nacheinander** (Issue 97): Das SDK liest und schreibt den Kernel über eine einzige Pipe ohne Sperre.
+    Die Aufnahme sucht ihre Funktionen unter `open_lock`, `profile_seat.c` nutzt eigene Sperren; beim Streamstart können sich beide
+    überschneiden. Das ist nicht als Ursache von Issue 97 belegt. Nach 1.0 eine gemeinsame, kurze Sperre nur um die Aufrufe
+    `kernel_*` legen, nicht um Aufrufe ins System oder das Laden von Modulen.
 
 ## Bisherige Kriterien für 1.0
 

@@ -19,7 +19,8 @@ typedef struct {
 
 // ra_handle: dynlib handle of libSceResourceArbitrator.sprx in this process.
 // Every call must resolve by NID; on a known firmware the result must equal the table offset, and the
-// table stands in if an NID is not found. Logs one klog line per call. Returns 0, or -1 (refuse).
+// table stands in if an NID is not found. A call with neither is looked up a few more times, 0.3 s in all. Logs one klog
+// line per call. Returns 0, or -1 (refuse); a later try may still find them (issue 97).
 int ps_ra_resolve(uint32_t ra_handle, ps_ra_functions *out);
 
 #ifdef __cplusplus

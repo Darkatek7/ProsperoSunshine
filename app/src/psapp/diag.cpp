@@ -262,6 +262,10 @@ HostLog parse_host_log(const std::string &text)
             log.commit = field(line, "commit");
             log.firmware = static_cast<std::uint32_t>(std::strtoul(field(line, "firmware").c_str(), nullptr, 16));
         }
+        else if (starts_with(line, "ra firmware="))
+        {
+            log.refused = false;  // a new lookup: an earlier refusal says nothing about it (issue 97)
+        }
         else if (starts_with(line, "ra refusing firmware"))
         {
             log.refused = true;

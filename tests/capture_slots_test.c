@@ -41,6 +41,21 @@ int main(void)
     const int switches[PS_EXP_SWITCH_COUNT] = {0};
     ps_capture_set_experimental(switches, NULL);
 
+    // A refused lookup of the ResourceArbitrator calls ends that open only (issue 97): the next one looks again, on either
+    // slot, and what it found stays.
+    {
+        ps_capture *s = NULL;
+        fake_ra_failures = 2;
+        assert(ps_capture_slot_open(0, &s) == PS_CAPTURE_FIRMWARE && !s);
+        assert(ps_capture_slot_open(1, &s) == PS_CAPTURE_FIRMWARE && !s);
+        assert(fake_ra_lookups == 2 && fake_opens == 0);
+        assert(ps_capture_slot_open(0, &s) == 0 && s);
+        assert(ps_capture_close(s) == 0);
+        assert(ps_capture_slot_open(0, &s) == 0 && s);
+        assert(ps_capture_close(s) == 0);
+        assert(fake_ra_lookups == 3);
+    }
+
     // Slot 1 writes the record slot 0 writes for the same mode, with its own resource; up to 1080p, on every layout.
     for (size_t f = 0; f < sizeof firmwares / sizeof firmwares[0]; f++)
         for (uint32_t codec = 0; codec < 2; codec++)

@@ -337,6 +337,9 @@ static void capture_line_tests()
     // The lock no switch can lift stays visible.
     log = diag::parse_host_log("ra refusing firmware 0x9000000: ResourceArbitrator calls not resolved\n");
     CHECK(diag::capture_summary(log).find("refused: the ResourceArbitrator calls were not found") == 0);
+    // A later open found them (issue 97).
+    CHECK(!diag::parse_host_log("ra firmware=0x12200005 known=0\nra refusing firmware 0x12200005: ResourceArbitrator calls not "
+                                "resolved\nra firmware=0x12200005 known=0\ncapture open ok\n").refused);
     CHECK(diag::capture_summary(log).find("no switch can help") != std::string::npos);
 }
 

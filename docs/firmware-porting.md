@@ -135,7 +135,9 @@ Adressen dagegen verschieben sich mit jedem Build des Moduls. Die Entscheidungsr
   sonst lehnt der Host mit `PS_CAPTURE_FIRMWARE` ab. Gelingt es, meldet klog ausdrücklich, dass die
   Firmware unverifiziert ist.
 
-Die Suche läuft einmal pro Host-Prozess beim ersten `ps_capture_open` und ruft nichts im Modul auf.
+Die Suche läuft beim ersten `ps_capture_open`, ruft nichts im Modul auf, und was sie findet, gilt für den Host-Prozess. Fehlt
+eine Funktion ohne Tabellenwert, sucht der Host sie bis zu viermal im Abstand von 100 ms. Eine Ablehnung gilt nur für diesen
+einen Versuch, der nächste Stream sucht neu: Auf 12.20 fehlte „list“ einmal, im nächsten Host war sie da (Issue 97).
 klog zeigt eine Zeile pro Funktion, z. B. auf 13.00:
 
 ```text

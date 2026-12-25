@@ -766,16 +766,16 @@ static int open_slot(int slot, ps_capture **out)
     if (!av || !ra) goto fail;
     // Firmware gate: the four ResourceArbitrator calls are exported only under NIDs whose names are
     // unknown, so they are resolved by NID and checked against the offsets verified per firmware
-    // (ra_resolve.c, docs/firmware-porting.md). Resolved once per process (opens are serialised by
-    // open_lock); a refusal is final.
+    // (ra_resolve.c, docs/firmware-porting.md). Kept for the process once found (opens are serialised by
+    // open_lock). A refusal holds for this open only: a lookup can fail once and work the next time (issue 97).
     static ps_ra_functions ra_calls;
-    static int ra_state; // 0 not yet resolved, 1 resolved, -1 refused
-    if (!ra_state) {
-        ps_diag_trace("capture ResourceArbitrator lookup\n");
-        ra_state = ps_ra_resolve(ra, &ra_calls) ? -1 : 1;
-    }
+    static int ra_resolved;
     step = "ResourceArbitrator";
-    if (ra_state < 0) { error = PS_CAPTURE_FIRMWARE; goto fail; }
+    if (!ra_resolved) {
+        ps_diag_trace("capture ResourceArbitrator lookup\n");
+        if (ps_ra_resolve(ra, &ra_calls)) { error = PS_CAPTURE_FIRMWARE; goto fail; }
+        ra_resolved = 1;
+    }
     intptr_t base = kernel_dynlib_mapbase_addr(-1, ra);
     if (!base) {
         SLOG(slot, "no map base for libSceResourceArbitrator.sprx\n");

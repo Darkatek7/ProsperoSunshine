@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- A host that once didn't find one of the console's capture calls no longer refuses every stream until it restarts ([issue
+  97](https://github.com/Darkatek7/ProsperoSunshine/issues/97), 12.20). It looks a missing call up again right away, and a
+  stream that still fails on it leaves the next one free to try anew. Firmware 13.00 and 10.20 weren't affected.
 - The host and the other payloads start on firmware 14.40 and 14.42 too: the SDK's start-up code they are built with now
   knows these versions. Older hosts end there without a message. No report from either version yet.
 

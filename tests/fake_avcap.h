@@ -62,9 +62,13 @@ static int fake_list(int32_t *active)
     return 0;
 }
 
+// How many lookups of the ResourceArbitrator calls still fail, and how many there were.
+static int fake_ra_failures, fake_ra_lookups;
 int ps_ra_resolve(uint32_t ra_handle, ps_ra_functions *out)
 {
     (void)ra_handle;
+    ++fake_ra_lookups;
+    if (fake_ra_failures) { --fake_ra_failures; return -1; }
     out->offset[PS_RA_REGISTER] = (uint32_t)(uintptr_t)fake_register;
     out->offset[PS_RA_UNREGISTER] = (uint32_t)(uintptr_t)fake_unregister;
     out->offset[PS_RA_REQUEST] = (uint32_t)(uintptr_t)fake_request;
