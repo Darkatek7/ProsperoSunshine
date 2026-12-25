@@ -14,9 +14,10 @@ RUN apt-get update -qq && apt-get install -y --no-install-recommends libclang-rt
 RUN apt-get update -qq && apt-get install -y --no-install-recommends make xz-utils patch \
     && rm -rf /var/lib/apt/lists/*
 # The start-up code linked into every payload (crt1.o), from a newer commit than the release: v0.45's knows firmware up to
-# 14.10 and ends the payload before main() on anything else, v0.50's stops at 14.22 (issue 95). The rest stays v0.45.
-ARG SDK_CRT_COMMIT=c733146e790f7f14aad2cc16e600fdce2ddedd90
-ARG SDK_CRT_SHA256=3604e24e9d58a49cc6aaa19cbcc6fb8e4e6caf0390e5089db6679a5d1d0fafb6
+# 14.10 and ends the payload before main() on anything else, v0.50's stops at 14.22 (issue 95), this commit's at 14.42. The rest
+# stays v0.45.
+ARG SDK_CRT_COMMIT=dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
+ARG SDK_CRT_SHA256=f7c0c8f221c4634355576b4e12d83bda072df0f0614e77147828bc43c6cb1955
 RUN curl -fL "https://github.com/ps5-payload-dev/sdk/archive/${SDK_CRT_COMMIT}.tar.gz" -o /tmp/crt.tar.gz \
     && echo "${SDK_CRT_SHA256}  /tmp/crt.tar.gz" | sha256sum -c - \
     && mkdir /tmp/crt && tar -xzf /tmp/crt.tar.gz -C /tmp/crt --strip-components=1 \

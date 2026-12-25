@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The host and the other payloads start on firmware 14.40 and 14.42 too: the SDK's start-up code they are built with now
+  knows these versions. Older hosts end there without a message. No report from either version yet.
+
 ## 1.0.0-rc.4 (2026-12-24, pre-release)
 
 ### Added

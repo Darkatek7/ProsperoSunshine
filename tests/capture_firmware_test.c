@@ -39,6 +39,7 @@ static const struct facts rows[] = {
     {0x13600007u, "13.60", "reports: streams with this record (issue 1)", 0x2e8, 0xe8, 8, 1, 0, {0}, 0, 0, 0, 0},
     {0x14100000u, "14.10", "report: 1.0.0-rc.3 works, which gives it 13.00's record", 0x2e0, 0xe0, 0, 1, 0, {0}, 0, 0, 0, 0},
     {0x14230000u, "14.23", "report: H.264, HEVC and HDR up to 4K60 with 13.60's record (issue 95)", 0x2e8, 0xe8, 8, 1, 0, {0}, 0, 0, 0, 0},
+    {0x14420000u, "14.42", "guess: 14.23's record; untested", 0x2e8, 0xe8, 8, 1, 0, {0}, 0, 0, 0, 0},
 };
 
 static uint64_t at64(const uint8_t *p, size_t at) { uint64_t v; memcpy(&v, p + at, sizeof v); return v; }

@@ -74,7 +74,8 @@ Host dort schickt (`record_shift` in `capture.c`); „Vermutung“ heißt, dass 
 | 14.10, Datensatz `0x2e0` | Bericht (1.0.0-rc.3 streamt laut Nutzer mit Bild; Codec und Modus nicht genannt) | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | Nutzer, über den Besitzer, ohne Log |
 | 14.20, 14.22, Datensatz `0x2e8` (Vermutung, wie 14.23) | ungeprüft (der Startcode ab 1.0.0-rc.4 kennt sie) | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | keiner |
 | 14.23 (`0x14230000`, PS5 Pro), Datensatz `0x2e8` | Bericht (Testbuild `1.0.0-rc.3-fw1423-1`; bis 1.0.0-rc.3 startet der Host nicht) | Bericht (1080p60) | Bericht (mit Schalter: 1080p30, 4K30) | Bericht (mit Schalter: 10 Bit 4K30 und 4K60, `variant=minimal`, `rc=0`) | über: Bericht (4K60 mit Schalter). Unter: ungeprüft | Bericht (Ziel des Encoders 117,45 Mbit/s bei 150 verlangt, Spitze gesendet 114,27; 115 s, 0 fehlende Bilder) | ungeprüft | ungeprüft | ungeprüft | ungeprüft (Host ohne App; Pairing über `control_lan`) | Issue 95, Nutzer mit Zahlen, Moonlight unter Windows 11, 5-GHz-WLAN |
-| neuer als 14.23 | ungeprüft; laut Code des SDK endet der Host vor seiner ersten Zeile (unten) | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | keiner |
+| 14.40, 14.42, Datensatz `0x2e8` (Vermutung, wie 14.23) | ungeprüft (der Startcode kennt sie ab 1.0.0; bis 1.0.0-rc.4 endet der Host dort sofort) | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | keiner |
+| neuer als 14.42 | ungeprüft; laut Code des SDK endet der Host vor seiner ersten Zeile (unten) | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | keiner |
 
 Die übrigen 4.x-Versionen bekommen `0x230`. 8.x- und 9.x-Versionen bekommen denselben Datensatz wie 8.40 (`0x2c0`), 10.00 bis 10.60 den von
 10.20, 11.x bis 13.20 den von 13.00, 13.40 bis 13.99 den von 13.60; keine davon ist berichtet.
@@ -106,7 +107,8 @@ einem neueren Stand des SDK (`SDK_CRT_COMMIT` in `scripts/Dockerfile`, Issue 95)
 Zeile im Kernel-Log, kein `host_diag.log`. Die App meldet dann nur, dass der Host nicht innerhalb von 30 s hochkam. Gelesen
 im Disassemblat von `crt1.o` aus dem Image, nicht auf einer Konsole beobachtet.
 
-Der Startcode von v0.45 (bis 1.0.0-rc.3) kennt die folgenden Versionen, der neuere dazu 14.20, 14.22 und 14.23: 1.00, 1.01, 1.02, 1.05, 1.10, 1.11, 1.12, 1.13, 1.14, 2.00, 2.20, 2.25, 2.26, 2.30, 2.50, 2.70, 3.00,
+Der Startcode von v0.45 (bis 1.0.0-rc.3) kennt die folgenden Versionen, der von 1.0.0-rc.4 dazu 14.20, 14.22 und 14.23, der ab
+1.0.0 auch 14.40 und 14.42: 1.00, 1.01, 1.02, 1.05, 1.10, 1.11, 1.12, 1.13, 1.14, 2.00, 2.20, 2.25, 2.26, 2.30, 2.50, 2.70, 3.00,
 3.10, 3.20, 3.21, 4.00, 4.02, 4.03, 4.50, 4.51, 5.00, 5.02, 5.10, 5.50, 6.00, 6.02, 6.50, 7.00, 7.01, 7.20, 7.40, 7.60, 7.61,
 8.00, 8.20, 8.40, 8.60, 9.00, 9.05, 9.20, 9.40, 9.60, 10.00, 10.01, 10.20, 10.40, 10.60, 11.00, 11.20, 11.40, 11.60, 12.00,
 12.02, 12.20, 12.40, 12.60, 12.70, 13.00, 13.20, 13.40, 13.42, 13.60, 14.00, 14.10. Alle Versionen der Matrix sind dabei; 11.20
@@ -138,7 +140,7 @@ Danach kann der Startcode noch scheitern, wenn eine Systembibliothek oder ein im
 - **12.40 (Issue 62):** `sunshine.log` der Streams, ein Diagnosebericht direkt nach einem Boot ohne Host (der im Bericht lief nicht) und das
   Kernel-Log eines solchen Boots. Offen sind Eingabe, Raumklang und Modi unter 1080p.
 - **14.10:** Diagnosebericht nach einem Stream: welche Codecs und Modi liefen, und dass der Datensatz `0x2e0` öffnet.
-- **14.00, 14.20, 14.22:** kein Bericht. Erster Schritt wäre ein Stream mit Diagnosebericht.
+- **14.00, 14.20, 14.22, 14.40, 14.42:** kein Bericht. Erster Schritt wäre ein Stream mit Diagnosebericht.
 - **14.23 (Issue 95):** Eingabe, Ton, Modi unter 1080p, längere Sitzung. `0x2e0` auf 14.10 und `0x2e8` auf 14.23 passen nur
   zusammen, wenn sich der Datensatz dazwischen änderte oder 14.x beide nimmt; ein Lauf der Sonde würde es zeigen.
 - **12.70:** H.264, HDR und 1440p/4K mit Schalter, jeweils mit Diagnosebericht.
@@ -146,5 +148,5 @@ Danach kann der Startcode noch scheitern, wenn eine Systembibliothek oder ein im
 - **13.42 (Issue 87):** Eingabe, HEVC, ob der Ausgabemodus 0 nach dem Verlust bei jedem Wiederöffnen so lange dauert.
 - **13.60 (Issue 18):** Raumklang braucht ein Ausgabegerät, das 6 oder 8 Kanäle LPCM meldet; ohne das keine Änderung am
   Host. Modi über 1080p mit Diagnosebericht an einem 4K-Fernseher.
-- **Neuer als 14.23:** erst ein Startcode, der die Version kennt. Bis dahin kann der Host dort nichts loggen; die App könnte es
+- **Neuer als 14.42:** erst ein Startcode, der die Version kennt. Bis dahin kann der Host dort nichts loggen; die App könnte es
   anhand der Firmware selbst sagen (noch nicht umgesetzt).
