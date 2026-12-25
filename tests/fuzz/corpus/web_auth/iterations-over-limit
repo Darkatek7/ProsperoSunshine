@@ -1,0 +1,4 @@
+user=a
+salt=b
+iterations=1000000009
+hash=c

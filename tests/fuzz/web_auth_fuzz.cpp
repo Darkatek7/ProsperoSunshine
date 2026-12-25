@@ -37,7 +37,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     const std::string file = in.ConsumeRandomLengthString(300);
     if (const auto login = parse_login(file)) {
         FUZZ_CHECK(!login->user.empty() && !login->salt.empty() && !login->hash.empty() && login->iterations > 0);
-        FUZZ_CHECK(login->iterations <= 1000000000u);
+        FUZZ_CHECK(login->iterations <= max_iterations);
         FUZZ_CHECK(login->user.find('\n') == std::string::npos);
     }
     // One the host wrote: the file reads back as it was.
@@ -46,7 +46,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         written.user = "u" + hex_word(in, 20);
         written.salt = hex_word(in, 64);
         written.hash = hex_word(in, 64);
-        written.iterations = in.ConsumeIntegralInRange<unsigned>(1, 100000000u);
+        written.iterations = in.ConsumeIntegralInRange<unsigned>(1, max_iterations);
         written.enabled = in.ConsumeBool();
         FUZZ_CHECK(valid_user(written.user));
         const auto back = parse_login(format_login(written));

@@ -20,6 +20,9 @@ int main() {
     assert(!parse_login("user=a\nsalt=b\nhash=c\n"));
     assert(!parse_login("user=a\nsalt=b\niterations=x\nhash=c\n"));
     assert(!parse_login("user=a\nsalt=b\niterations=99999999999\nhash=c\n"));
+    assert(parse_login("user=a\nsalt=b\niterations=100000000\nhash=c\n")->iterations == max_iterations);
+    assert(!parse_login("user=a\nsalt=b\niterations=100000001\nhash=c\n"));
+    assert(!parse_login("user=a\nsalt=b\niterations=1000000009\nhash=c\n"));
 
     // On or off: written as enabled=, a file from before the switch is on, and turning it off keeps the rest.
     assert(parsed->enabled);

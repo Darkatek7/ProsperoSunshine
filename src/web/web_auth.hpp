@@ -32,6 +32,9 @@ inline std::string format_login(const Login &login) {
            "\nhash=" + login.hash + "\nenabled=" + (login.enabled ? "1" : "0") + "\n";
 }
 
+// More than any host writes (web_login.cpp: 100000); a login that takes minutes to check is no login.
+inline constexpr unsigned max_iterations = 100000000u;
+
 inline std::optional<Login> parse_login(std::string_view text) {
     Login login;
     while (!text.empty()) {
@@ -53,8 +56,9 @@ inline std::optional<Login> parse_login(std::string_view text) {
         else if (key == "iterations") {
             unsigned n = 0;
             for (const char c : value) {
-                if (c < '0' || c > '9' || n > 100000000u) return std::nullopt;
+                if (c < '0' || c > '9') return std::nullopt;
                 n = n * 10 + static_cast<unsigned>(c - '0');
+                if (n > max_iterations) return std::nullopt;  // checked per digit, so n never overflows
             }
             login.iterations = n;
         }
