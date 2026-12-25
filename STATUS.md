@@ -1,6 +1,6 @@
 # Arbeitsstand
 
-Stand: 12. Dezember 2026. Release 0.9.4. Die folgenden Messungen
+Stand: 25. Dezember 2026. Release 0.9.4, Vorabversion 1.0.0-rc.4. Die folgenden Messungen
 gelten jeweils nur für die genannte Kombination. Ausgelieferte Änderungen stehen in
 `CHANGELOG.md`. Plan und Reihenfolge: `ROADMAP.md`. Architektur: `docs/adr/001-sunshine-port.md`.
 
@@ -36,6 +36,8 @@ alle ohne Fehler:
   Handlung und lief nur 28 Minuten: Um 23:01:55 endete sein Prozess (ShadowMountPlus-Log), ab da waren Bild und Ton leer. Warum es
   endete, ist offen; einen Eintrag im Fehlerverlauf der Konsole gab es nicht. Danach wiederholte der Kernel ohne Ende das Aushängen
   des Spiels (`ppr_pfs_unmount ... error = -2`, `sceSblPfsClearKey ret -2`).
+- **Zweistündige Spielsitzung:** erfüllt nach dem Bericht des Besitzers (25. Dezember 2026). Spiel, Version und Client sind nicht
+  festgehalten, ein Log davon wurde nicht ausgewertet.
 - **Beim Stream-Ende auf dieser hängenden Konsole** kam der Host nach `capture Stop rc=0` nicht weiter (kein `Close` im Log),
   ein Screenshot schlug fehl, und Ausschalten per Payload wirkte zweimal nicht. Ob das Schließen nur daran hing, ist nicht geklärt.
 - **Beim Testclient fehlten 340 Frame-Nummern**, fast alle um Mitternacht: Da liefen seine eigenen Warteschlangen über, als der PC

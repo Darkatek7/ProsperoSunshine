@@ -1,6 +1,6 @@
 # ProsperoSunshine Roadmap
 
-Stand: 15. Dezember 2026, Release 0.9.4, lokal 1.0.0-rc.2. Dieses Dokument sagt, was als Nächstes kommt. Was ausgeliefert ist, steht in
+Stand: 25. Dezember 2026, Release 0.9.4, Vorabversion 1.0.0-rc.4. Dieses Dokument sagt, was als Nächstes kommt. Was ausgeliefert ist, steht in
 `CHANGELOG.md`, was live geprüft ist, in `STATUS.md` (Kurzfassung und „Offen und bekannte Grenzen“). Ziel und Regeln für das
 PS5-Backend: `PLAN.md`. Bei Widersprüchen gilt für Fakten `STATUS.md`, für Reihenfolge und Abnahme dieses Dokument.
 
@@ -42,7 +42,8 @@ Ein fehlender Test auf einer weiteren Firmware schränkt die Zusage ein.
 - HDMI-Standby mit angeschlossenem TV prüfen, CEC an und aus, 4K und 1080p. Über einen echten
   Tailnet-Pfad den [Vergleich](docs/stream-report.md) mit denselben Client-Einstellungen wiederholen.
 - Firmware 4.03 durch den Mitwirkenden testen lassen. Angaben zu anderen 4.x-Versionen bleiben offen.
-- Vor 1.0 stehen die beiden vollständigen Spieltests, Upgrade und Rückkehr mit den finalen Paketen aus.
+- Die zweistündige Spielsitzung gilt nach dem Bericht des Besitzers vom 25. Dezember 2026 als erledigt (`STATUS.md`). Vor 1.0
+  stehen noch Upgrade und Rückkehr mit den finalen Paketen aus.
   Den gestoppten RC1-Lauf nicht als zweistündigen Nachweis zählen.
 
 ## Abnahme von 1.0.0-rc.1
