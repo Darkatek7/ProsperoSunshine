@@ -1,6 +1,6 @@
 # ProsperoSunshine Roadmap
 
-Stand: 25. Dezember 2026, Release 0.9.4, Vorabversion 1.0.0-rc.4. Dieses Dokument sagt, was als Nächstes kommt. Was ausgeliefert ist, steht in
+Stand: 26. Dezember 2026, Release 0.9.4, Vorabversion 1.0.0-rc.5. Dieses Dokument sagt, was als Nächstes kommt. Was ausgeliefert ist, steht in
 `CHANGELOG.md`, was live geprüft ist, in `STATUS.md` (Kurzfassung und „Offen und bekannte Grenzen“). Ziel und Regeln für das
 PS5-Backend: `PLAN.md`. Bei Widersprüchen gilt für Fakten `STATUS.md`, für Reihenfolge und Abnahme dieses Dokument.
 

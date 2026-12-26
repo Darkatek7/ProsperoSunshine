@@ -1,6 +1,6 @@
 # Arbeitsstand
 
-Stand: 26. Dezember 2026. Release 0.9.4, Vorabversion 1.0.0-rc.4. Die folgenden Messungen
+Stand: 26. Dezember 2026. Release 0.9.4, Vorabversion 1.0.0-rc.5. Die folgenden Messungen
 gelten jeweils nur für die genannte Kombination. Ausgelieferte Änderungen stehen in
 `CHANGELOG.md`. Plan und Reihenfolge: `ROADMAP.md`. Architektur: `docs/adr/001-sunshine-port.md`.
 

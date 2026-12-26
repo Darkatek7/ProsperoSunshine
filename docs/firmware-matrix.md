@@ -74,7 +74,7 @@ Host dort schickt (`record_shift` in `capture.c`); „Vermutung“ heißt, dass 
 | 14.10, Datensatz `0x2e0` | Bericht (1.0.0-rc.3 streamt laut Nutzer mit Bild; Codec und Modus nicht genannt) | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | Nutzer, über den Besitzer, ohne Log |
 | 14.20, 14.22, Datensatz `0x2e8` (Vermutung, wie 14.23) | ungeprüft (der Startcode ab 1.0.0-rc.4 kennt sie) | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | keiner |
 | 14.23 (`0x14230000`, PS5 Pro), Datensatz `0x2e8` | Bericht (Testbuild `1.0.0-rc.3-fw1423-1`; bis 1.0.0-rc.3 startet der Host nicht) | Bericht (1080p60) | Bericht (mit Schalter: 1080p30, 4K30) | Bericht (mit Schalter: 10 Bit 4K30 und 4K60, `variant=minimal`, `rc=0`) | über: Bericht (4K60 mit Schalter). Unter: ungeprüft | Bericht (Ziel des Encoders 117,45 Mbit/s bei 150 verlangt, Spitze gesendet 114,27; 115 s, 0 fehlende Bilder) | ungeprüft | ungeprüft | ungeprüft | ungeprüft (Host ohne App; Pairing über `control_lan`) | Issue 95, Nutzer mit Zahlen, Moonlight unter Windows 11, 5-GHz-WLAN |
-| 14.40, 14.42, Datensatz `0x2e8` (Vermutung, wie 14.23) | ungeprüft (der Startcode kennt sie ab 1.0.0; bis 1.0.0-rc.4 endet der Host dort sofort) | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | keiner |
+| 14.40, 14.42, Datensatz `0x2e8` (Vermutung, wie 14.23) | ungeprüft (der Startcode kennt sie ab 1.0.0-rc.5; bis 1.0.0-rc.4 endet der Host dort sofort) | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | keiner |
 | neuer als 14.42 | ungeprüft; laut Code des SDK endet der Host vor seiner ersten Zeile (unten) | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | ungeprüft | keiner |
 
 Die übrigen 4.x-Versionen bekommen `0x230`. 8.x- und 9.x-Versionen bekommen denselben Datensatz wie 8.40 (`0x2c0`), 10.00 bis 10.60 den von
@@ -108,7 +108,7 @@ Zeile im Kernel-Log, kein `host_diag.log`. Die App meldet dann nur, dass der Hos
 im Disassemblat von `crt1.o` aus dem Image, nicht auf einer Konsole beobachtet.
 
 Der Startcode von v0.45 (bis 1.0.0-rc.3) kennt die folgenden Versionen, der von 1.0.0-rc.4 dazu 14.20, 14.22 und 14.23, der ab
-1.0.0 auch 14.40 und 14.42: 1.00, 1.01, 1.02, 1.05, 1.10, 1.11, 1.12, 1.13, 1.14, 2.00, 2.20, 2.25, 2.26, 2.30, 2.50, 2.70, 3.00,
+1.0.0-rc.5 auch 14.40 und 14.42: 1.00, 1.01, 1.02, 1.05, 1.10, 1.11, 1.12, 1.13, 1.14, 2.00, 2.20, 2.25, 2.26, 2.30, 2.50, 2.70, 3.00,
 3.10, 3.20, 3.21, 4.00, 4.02, 4.03, 4.50, 4.51, 5.00, 5.02, 5.10, 5.50, 6.00, 6.02, 6.50, 7.00, 7.01, 7.20, 7.40, 7.60, 7.61,
 8.00, 8.20, 8.40, 8.60, 9.00, 9.05, 9.20, 9.40, 9.60, 10.00, 10.01, 10.20, 10.40, 10.60, 11.00, 11.20, 11.40, 11.60, 12.00,
 12.02, 12.20, 12.40, 12.60, 12.70, 13.00, 13.20, 13.40, 13.42, 13.60, 14.00, 14.10. Alle Versionen der Matrix sind dabei; 11.20
