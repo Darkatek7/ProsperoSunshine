@@ -74,8 +74,8 @@ Dateien des Releases (CI, `4db1285d`), Testclient, 1080p60, je 30 s, Startbildsc
   Kopplungen und Einstellungen sind unverändert.
 - **Konsole einmal weg, Ursache offen:** In einem früheren Durchgang (Dateien von main, gleicher Commit) antwortete die Konsole
   nicht mehr, als der Debug-Host startete. Seine letzte Zeile stand in der Selbstprüfung vor `selfcheck ra`. Zugleich lief ein
-  fremdes Payload in der ShellUI. Ob die Konsole abstürzte oder ausgeschaltet wurde, ist nicht bekannt. Nach dem Neustart, ohne
-  dieses Payload, startete der Debug-Host sechsmal ohne Fehler.
+  fremdes Payload in der ShellUI. Ausgeschaltet hat sie niemand. Der Besitzer vermutet den neuen Exploit, der teils noch
+  instabil ist; belegt ist das nicht. Nach dem Neustart, ohne das fremde Payload, startete der Debug-Host sechsmal ohne Fehler.
 - **Nicht gemessen:** ein echter Client mit DualSense, andere Firmware, Ruhemodus.
 
 ## Vibration ab Werk an, lokal auf 13.00 (26. Dezember 2026)
