@@ -73,7 +73,7 @@ Signaturen aus den Wrappern abgeleitet; Argumente, die nur als 4/8-Byte-Puffer s
 | `3nHpE7Dp5SE` | 0x190 | `sceAvcap2OpenAudio` | 0xa70000 | `(h**, cfg*0x38, u8)` Audio-Kanal oeffnen; IPC-Nutzlast `{u8, cfg[0x38]}` |
 | `4jwUgirLFrA` | 0x360 | `sceAvcap2OpenVideo` | 0xa70001 | `(h**, cfg*0x2E0, u8)`; IPC `{u64 (Default 0x5000000000), u8 flag}` + cfg[0x2E0]; Antwort: Kanal-Id, u8, u32 |
 | `Tzk7-W5mp0A` | 0x730 | `sceAvcap2OpenHaptic` | 0xa70002 | `(h**, cfg*0x18, u8)` Haptik (Controller) |
-| `ijHDdN-xBf4` | 0x8C0 | `sceAvcap2OpenPadSpk` | 0xa70003 | `(h**, cfg*0x18, u8)` Controller-Lautsprecher |
+| `ijHDdN-xBf4` | 0x8C0 | `sceAvcap2OpenPadSpk` | 0xa70003 | `(h**, cfg*0x18, u8)` Controller-Lautsprecher; nur auf Sonys „Cronos“-Hardware (`haptics.md`, „Controller-Lautsprecher“) |
 | `tR7gPe1i8hw` | 0xA50 | `sceAvcap2Close` | 0xa70004 | `(h)` schliesst Kanal, gibt Handle frei |
 | `8CGNCwBsItI` | 0xB40 | `sceAvcap2Start` | 0xa70005 | `(h)` |
 | `Z5dKK0xnQ8g` | 0xBD0 | `sceAvcap2Stop` | 0xa70006 | `(h)` |
@@ -82,7 +82,7 @@ Signaturen aus den Wrappern abgeleitet; Argumente, die nur als 4/8-Byte-Puffer s
 | `jkv9MlN7gvs` | 0xF00 | `sceAvcap2ReadVideo2` | - | 11-Byte-Thunk: `ReadVideo3(h,dst,cap,desc,NULL,flags)` |
 | `TyUnv8GHF0o` | 0xF10 | `sceAvcap2ReadVideo3` | - | `(h, dst, cap, desc*, extra*0x2DC oder NULL, flags)` neuere Variante, Desc >= 0x88 |
 | `1Xp85wUaVTE` | 0x10E0 | `sceAvcap2ReadHaptic` | - | aus dem 13.00-Wrapper gelesen `(h, dst, cap, hdr*, flags)`, Header 0x18; auf 9.60 gemessen `(h, buffer, hdr*, flags)` (Abschnitt „Haptik auf 9.60“) |
-| `8j-pBJmjL7M` | 0x1170 | `sceAvcap2ReadPadSpk` | - | `(h, dst, cap, hdr*, flags)`, Header 0x20 |
+| `8j-pBJmjL7M` | 0x1170 | `sceAvcap2ReadPadSpk` | - | `(h, buffer, hdr*, flags)` wie `ReadHaptic`: Paket ab `buffer + 8`, höchstens 0x4000 Byte, Header 0x20 (13.00, gelesen) |
 | `ysFbdZrSCMM` | 0x1200 | `sceAvcap2Select` | - | `(n, h*[n], u64* readyMask)` wartet (Event-Flag) bis mind. ein Kanal Daten hat; kein IPC |
 | `S4nvYDibKBw` | 0x1340 | unbekannt | - | `(h, u64*)` Event-Flag-Poll (kein IPC, sceKernelWaitEventFlag Timeout 0) |
 | `BjHu5q5-6NI` | 0x13D0 | unbekannt | - | `(h)` setzt Event-Flag Bits 3 (weckt Warter); kein IPC |

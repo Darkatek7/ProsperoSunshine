@@ -137,6 +137,8 @@ prospero_probe(udp_burst_spike)
 prospero_probe(audio_spike prospero_capture prospero_pad)
 prospero_probe(dual_open_probe prospero_capture)
 prospero_probe(ra_nid_probe prospero_ra)
+# Issue 68: whether the console has a ring with the controller speaker's sound, read only (docs/re/haptics.md).
+prospero_probe(padspk_probe)
 
 # The host: Sunshine's protocol core (pinned, patched sources from .cache/deps/src) with the PS5
 # replacements in src/sunshine. Built once Boost and FFmpeg are present in out/deps.
