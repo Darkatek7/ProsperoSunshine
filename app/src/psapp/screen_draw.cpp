@@ -420,7 +420,7 @@ void Screen::draw_home(hui::gfx::DrawList &list, std::uint32_t glass) const
         notice = {data_location::held_text(snap_.data), true};
     if (notice.text.empty())
     {
-        const std::string mode = saved("haptic_mode", "off");
+        const std::string mode = saved("haptic_mode", "native");
         notice.text = haptics::notice(snap_.haptic_block, mode == "rumble" || mode == "native");
     }
     if (!notice.text.empty())

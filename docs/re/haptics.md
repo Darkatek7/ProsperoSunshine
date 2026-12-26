@@ -5,7 +5,10 @@ Spiele für die PS5 steuern den DualSense über einen Audio-ähnlichen Haptik-Ka
 `sunshine.conf` während eines Streams `sceAvcap2ReadHaptic` und gibt den Pegel als Rumble weiter
 (`poll_haptics` in `src/sunshine/input_ps5.cpp`, `src/platform/ps5/haptic_envelope.hpp`).
 
-## Wellenform zum Client (`haptic_mode = native`, von uns nicht auf der Konsole geprüft)
+Ab Werk ist `haptic_mode` nach 1.0.0-rc.4 `native`, davor war es aus: Vibration soll ohne Einstellung da sein wie an der Konsole
+(Wunsch eines Nutzers, Entscheidung des Besitzers, 26. Dezember 2026). `off` schaltet sie ab; ein Tippfehler gilt als `off`.
+
+## Wellenform zum Client (`haptic_mode = native`, mit echtem Client von uns nicht geprüft)
 
 Der Beitragende, der es gebaut hat, nutzt es nach eigener Angabe täglich mit Delos und Nightjar; ein Lauf auf unserer Konsole
 mit Paketmitschnitt steht aus.
@@ -59,7 +62,11 @@ bekommt den Kanal nicht zusätzlich als Rumble; das klassische Rumble eines Spie
 bekommt weder das eine noch das andere, der Kanal gehört der ganzen Konsole. Das Log nennt, welcher Pad die Wellenform bekommt.
 
 Clients (Stand Dezember 2026, aus den Quellen): Nightjar (Android und macOS nur mit DualSense am USB-Kabel, ab Werk aus),
-Delos (Android, USB) und Nonarys moonlight-qt (Windows und Linux, USB und Bluetooth; auf macOS ohne Haptik).
+Delos (Android, USB) und Nonarys moonlight-qt (Windows und Linux, USB und Bluetooth; auf macOS ohne Haptik). ProsperoLight
+(eine PS5 als Client, Stand 27dde0d vom 25. Dezember 2026, gelesen, nicht geprüft): nennt `0x04` und `0x8000`, sobald sein
+Haptik-Port offen ist, prüft Version, Format und Folgenummer wie Nonarys Client und verwirft seinen Vorrat nach einer Lücke. Es
+nimmt auch den Controller-Lautsprecher als `0x5602` an (Merkmal `0x08`, Fähigkeit `0x4000`, eine Ankunftsmeldung mit 20 Byte,
+Blöcke bis 240 Frames); den schickt der Host noch nicht.
 
 ## AudioOut2-Ports (Bericht aus Issue 94, hier nicht gemessen)
 
@@ -82,6 +89,22 @@ Vergleich des Melders vom 23. Dezember 2026 (Firmware 12.20, eine Konsole, nur G
   nur ein Pad, das die Konsole als Ausgabe für diese Ports nimmt. Für den Lautsprecher sagt das nichts.
 
 Astro's Playroom und Teardown füllen den Kanal auch mit dem virtuellen Pad (unten); sie fragen den Zustand vermutlich nicht ab.
+
+## Controller-Lautsprecher (Issue 68): auf einer normalen PS5 nicht zu holen
+
+Stand 26. Dezember 2026, Firmware 13.00:
+
+- **Avcap2 lehnt ab (gelesen, nicht aufgerufen).** `SceAvCapture` öffnet `PadSpk` nur mit Encoder 8, und nur wenn
+  `sceKernelIsCronos()` nicht 0 ist, sonst `0x81950001`. Das ist vermutlich Sonys Hardware fürs Cloud-Gaming. Auf der
+  Testkonsole gibt der Aufruf 0.
+- **Den Ring dahinter gibt es nicht (gemessen, `padspk_probe.elf`).** Der Dienst kopiert nur aus Ringen im gemeinsamen Speicher,
+  die `orbis_audiod` füllt; `libSceAudioOut` bildet sie über die Nummer ab (`cYDvFPDrl6g(id, &adresse, &größe)`, nur lesend). Die
+  Nummern 0 bis 3 und 5 bis 7 gehen auf und laufen, 8 (`shm_acap.padspk`) und 4 geben `0x8026800f`. Dasselbe mit laufendem
+  Stream, dem virtuellen Pad des Hosts und Astro's Playroom im Vordergrund, während die Haptik-Ringe 6 und 7 Signal trugen.
+  Nicht geprüft: mit einem echten DualSense an der Konsole und auf anderer Firmware.
+- **Übrig** blieben Eingriffe in `orbis_audiod` oder in den Prozess des Spiels. Beides kommt nicht in den Host (Issues 41, 94).
+
+Die Leitung wäre da: Vibepollos `0x5602`, das ProsperoLight schon annimmt (oben).
 
 ## Gemessen auf 13.00
 

@@ -273,8 +273,9 @@ Die zwei langen Spielsitzungen für den Release Candidate bleiben offen.
     die anderen bekommen weiter Rumble (`docs/re/haptics.md`, „Wellenform zum Client“). Seit 0.8.2; auf 13.00 mit dem
     Testclient gemessen (STATUS, „Haptik als DualSense-Wellenform“), mit einem echten Client noch nicht. Offen: Nightjar unter Android und auf dem Mac mit einem DualSense am USB-Kabel in Teardown
     und Astro's Playroom, die Verzögerung gegenüber Rumble, und ob die Uhr des Kanals (64 Frames je 21,3 ms) gegen die des
-    Hosts so wenig driftet wie angenommen. Danach, getrennt: der Controller-Lautsprecher über `sceAvcap2OpenPadSpk` als
-    `0x5602` (Issue 68), erst als Probe.
+    Hosts so wenig driftet wie angenommen. Der Controller-Lautsprecher (Issue 68) ist
+    geprüft und geht so nicht: Eine normale PS5 gibt seinen Ton nicht heraus (`docs/re/haptics.md`, „Controller-Lautsprecher“).
+    Nach 1.0.0-rc.4 ist `native` die Vorgabe.
 25. **Übernahme von einem Controller an der Konsole** (Issue 77, `take_over_at_console`, seit 0.8.2): auf 13.00 gemessen
     (STATUS, „Profil von einem Controller an der Konsole übernehmen“). Offen auf der Konsole: das Zurückholen am DualSense
     nach einer Übernahme, ein Gerät, das nicht als das Profil spielen darf, und 10.20. Issue 71, Fall B (den Controller an
@@ -297,7 +298,7 @@ Die zwei langen Spielsitzungen für den Release Candidate bleiben offen.
       als Ausgabe; der Haptik-Kanal des Hosts trägt die Samples, sobald das Spiel welche liefert. Es liegt also am virtuellen Pad;
     - eine eigene Testanwendung, die selbst Ports vom Typ 3 und 6 öffnet, ihren Zustand mit beiden Controllern liest und einen Ton
       hineinschreibt, während der Host `ReadHaptic` liest. Dabei wird kein Spiel berührt;
-    - dieselbe Anwendung mit `sceAvcap2OpenPadSpk`, zusammen mit der Probe aus Punkt 24;
+    - den Lautsprecher kann diese Anwendung nicht mitlesen, `sceAvcap2OpenPadSpk` ist gesperrt (Punkt 24);
     - erst danach entscheiden, ob sich am virtuellen Pad etwas ändern lässt.
 29. **Kernel-Zugriffe des Hosts nacheinander** (Issue 97): Das SDK liest und schreibt den Kernel über eine einzige Pipe ohne Sperre.
     Die Aufnahme sucht ihre Funktionen unter `open_lock`, `profile_seat.c` nutzt eigene Sperren; beim Streamstart können sich beide

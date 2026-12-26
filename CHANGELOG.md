@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed
+
+- **Vibration is on unless you turn it off**, as with a controller at the console: without `haptic_mode` in `sunshine.conf`
+  it is now **Native** instead of off. A client that plays DualSense haptics gets the game's waveform, every other client
+  rumble. This also applies after an update if you never set it. To turn it off: Settings → Controller → **Vibration** →
+  Off in the app or on the web page (`haptic_mode = off`). An Off or Rumble you chose before stays.
+
 ### Fixed
 
 - A host that once didn't find one of the console's capture calls no longer refuses every stream until it restarts ([issue

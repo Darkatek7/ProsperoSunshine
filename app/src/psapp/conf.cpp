@@ -99,7 +99,7 @@ const std::vector<OptionSpec> &option_specs()
         // with native as the DualSense waveform to a client that plays it (input/haptic_pcm.hpp) and rumble to the others.
         {G::controller, I::sliders, "haptic_mode", "Vibration",
          "Native: DualSense haptics where the client plays them, else rumble.",
-         OptionKind::choice, "Off", {{"off", "Off"}, {"rumble", "Rumble"}, {"native", "Native"}}, 0, 0, 1, 0},
+         OptionKind::choice, "Native", {{"off", "Off"}, {"rumble", "Rumble"}, {"native", "Native"}}, 0, 0, 1, 0},
         {G::controller, I::sliders, "haptic_strength", "Vibration level",
          "How strong that vibration is. 100 is as measured, 200 twice as strong.",
          OptionKind::number, "100 %", {}, 0, 200, 5, 100, "%"},

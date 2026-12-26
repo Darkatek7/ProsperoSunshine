@@ -54,6 +54,8 @@ int main() {
     // The Controller group: the three the host reads itself (src/input/pad_settings.hpp), with its values and ranges.
     const psapp::OptionSpec *mode = psapp::find_option("haptic_mode");
     assert(mode && mode->group == psapp::OptionGroup::controller && mode->kind == psapp::OptionKind::choice);
+    // Without the key it is native (src/input/pad_settings.hpp), and off is a value of its own that is written.
+    assert(std::string(mode->default_label) == "Native" && !psapp::validate(*mode, "native"));
     assert(!psapp::validate(*mode, "rumble") && !psapp::validate(*mode, "off") && psapp::validate(*mode, "1"));
     const psapp::OptionSpec *level = psapp::find_option("haptic_strength");
     assert(level && level->group == psapp::OptionGroup::controller && level->min == 0 && level->max == 200);

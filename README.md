@@ -880,14 +880,15 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
   If a game's knock on firing is too hard, **Trigger knock** under Controller in the app's Settings turns it down
   (`trigger_knock_strength` in `sunshine.conf`, 0 to 100, 100 unless set, 0 for no knock; read within seconds while the
   host runs, so Save is enough).
-- PS5 games send their vibration through a haptic channel and leave the classic motors alone, so a client gets none.
-  **Vibration** set to Rumble under Controller in the app's Settings (`haptic_mode = rumble` in `sunshine.conf`, off unless
-  set) passes the channel's level on as rumble during a stream, a rough match for a DualSense on the console; **Vibration
+- PS5 games send their vibration through a haptic channel and leave the classic motors alone. The host passes that channel
+  on during a stream: **Vibration** under Controller in the app's Settings (`haptic_mode` in `sunshine.conf`) is Native
+  unless set (off up to 1.0.0-rc.4). Off (`haptic_mode = off`) turns it off. Rumble (`haptic_mode = rumble`) sends the
+  channel's level as rumble, a rough match for a DualSense on the console; **Vibration
   level** (`haptic_strength`, 0 to 200, 100 unless set) sets the strength. Both are read within seconds while the host
   runs, so Save is enough. A game with rumble of its own keeps it. The channel is one for the whole console, so only the
   host's controller gets this rumble, not a second player's. Measured on 9.60 and 13.00. With Artemis on Android, a DualSense
   over Bluetooth vibrates only with the client's rumble emulation on.
-  **Native** instead of Rumble (`haptic_mode = native`) sends the channel itself to a client that plays DualSense haptics, as
+  **Native** (`haptic_mode = native`) sends the channel itself to a client that plays DualSense haptics, as
   Vibepollo does (its waveform extension, message `0x5601`): the controller gets the game's haptic waveform. The console's
   channel has 3 kHz, the rate a DualSense gets over Bluetooth from the console; the extension carries 48 kHz, so the host
   joins each sample to the next with a straight line. As with Rumble, the channel goes only to the client driving the host's
@@ -895,7 +896,7 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
   client also gets rumble if its stream's control connection isn't encrypted (control v2) or lacks the extension's channel;
   the log says why. Clients that play it are Nightjar (Android and Mac with the DualSense on a USB cable; turn on **USB
   DualSense driver** and **USB DualSense audio and haptics** under Controller), Delos (Android, USB) and Nonary's Moonlight
-  fork (Windows and Linux). On 13.00 the waveform reached our test client in full, about 184 blocks a second; we haven't
+  fork (Windows and Linux). By its source, ProsperoLight (another PS5) plays it too; we haven't tried it with this host. On 13.00 the waveform reached our test client in full, about 184 blocks a second; we haven't
   felt it with a real client, the contributor who added it uses it daily with Delos and Nightjar. If the host stops while
   the channel is open, or a call into it crashes, the host leaves `haptic_blocked` in `/data/prosperosunshine/` and keeps
   the channel closed from then on. The app's home page and the web page's overview say so while Vibration is on. To let it

@@ -29,15 +29,15 @@ static_assert(falls_back("101", 100) && falls_back("201", 200) && falls_back("42
 static_assert(!falls_back("150", 200) && falls_back("150", 100));
 
 int main() {
-    // Nothing set: no knock change, no rumble, the default strength, nothing to say.
+    // Nothing set: no knock change, vibration native, the default strength, nothing to say.
     const std::unordered_map<std::string, std::string> none;
     const auto empty = read_pad_settings(none);
-    assert(empty.knock == 100 && !empty.rumble && empty.haptic_strength == 100 && empty.notes.empty());
+    assert(empty.knock == 100 && empty.native && empty.rumble && empty.haptic_strength == 100 && empty.notes.empty());
 
     // All three set as intended.
     const std::map<std::string, std::string> set{{"trigger_knock_strength", "70"}, {"haptic_mode", "rumble"}, {"haptic_strength", "150"}};
     const auto good = read_pad_settings(set);
-    assert(good.knock == 70 && good.rumble && good.haptic_strength == 150 && good.notes.empty());
+    assert(good.knock == 70 && good.rumble && !good.native && good.haptic_strength == 150 && good.notes.empty());
     assert(!(good == empty));
     PadSettings again = good;
     again.notes.push_back("ignored");
@@ -46,12 +46,12 @@ int main() {
     // trigger_knock_strength = 0 is no knock, not a typo.
     const std::map<std::string, std::string> zero{{"trigger_knock_strength", "0"}, {"haptic_mode", "off"}, {"haptic_strength", "0"}};
     const auto off = read_pad_settings(zero);
-    assert(off.knock == 0 && !off.rumble && off.haptic_strength == 0 && off.notes.empty());
+    assert(off.knock == 0 && !off.rumble && !off.native && off.haptic_strength == 0 && off.notes.empty());
 
     // Typos and values out of range: 100, rumble off, and a note for each.
     const std::map<std::string, std::string> typos{{"trigger_knock_strength", "off"}, {"haptic_mode", "on"}, {"haptic_strength", "250"}};
     const auto bad = read_pad_settings(typos);
-    assert(bad.knock == 100 && !bad.rumble && bad.haptic_strength == 100);
+    assert(bad.knock == 100 && !bad.rumble && !bad.native && bad.haptic_strength == 100);
     assert(bad.notes.size() == 3);
     assert(bad.notes[0] == "trigger_knock_strength isn't a whole number from 0 to 100, using 100");
     assert(bad.notes[1] == "haptic_strength isn't a whole number from 0 to 200, using 100");
@@ -61,7 +61,7 @@ int main() {
     const std::map<std::string, std::string> wave{{"haptic_mode", "native"}};
     const auto native = read_pad_settings(wave);
     assert(native.native && native.rumble && native.notes.empty());
-    assert(!good.native && !(native == good));
+    assert(!(native == good) && native == empty);  // what an absent key gives
 
     // take_over_at_console: off unless set, on only for 1; anything but 0 or 1 is off with a note. A change counts.
     assert(!empty.take_over);

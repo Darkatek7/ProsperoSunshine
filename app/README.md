@@ -92,7 +92,7 @@ room for.
 | PS for all players | `ps_button_all_players` | 1 on | off (only the host's controller has PS and Create) |
 | Error correction: At home | `fec_percentage` | 0 to 80 (%) | 20 |
 | Error correction: Internet | `internet_fec_percentage` | 0 to 80 (%) | the value at home |
-| Vibration | `haptic_mode` | off, rumble, native | off |
+| Vibration | `haptic_mode` | off, rumble, native | native |
 | Vibration level | `haptic_strength` | 0 to 200 (%) | 100 |
 | Trigger knock | `trigger_knock_strength` | 0 to 100 (%) | 100 |
 | Take over | `take_over_at_console` | 1 on: a stream that only watches as a controller at the console has its profile takes it with Up+Triangle held 2 s, and that controller turns off | off |

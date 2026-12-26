@@ -1,6 +1,6 @@
 # Arbeitsstand
 
-Stand: 25. Dezember 2026. Release 0.9.4, Vorabversion 1.0.0-rc.4. Die folgenden Messungen
+Stand: 26. Dezember 2026. Release 0.9.4, Vorabversion 1.0.0-rc.4. Die folgenden Messungen
 gelten jeweils nur für die genannte Kombination. Ausgelieferte Änderungen stehen in
 `CHANGELOG.md`. Plan und Reihenfolge: `ROADMAP.md`. Architektur: `docs/adr/001-sunshine-port.md`.
 
@@ -55,6 +55,19 @@ Fehler. Die Firmware-Sonde aus demselben Build lief in 173 s durch (Datensatz de
 und startete danach den installierten Host. Hier nicht auf 14.x geprüft. Ein Nutzer
 meldet für 14.23 (PS5 Pro) mit diesem Build Streams bis HEVC 10 Bit 4K60 (Issue 95); 14.10 läuft laut Nutzer mit 1.0.0-rc.3, das
 dort den Datensatz von 13.00 nimmt. Der Code gibt deshalb 14.00 und 14.10 wieder `0x2e0`, ab 14.20 `0x2e8`.
+
+## Vibration ab Werk an, lokal auf 13.00 (26. Dezember 2026)
+
+Lokale Builds auf `21c99e10` mit der neuen Vorgabe, aus dem Speicher, Testclient, 1080p60, je 30 s, Startbildschirm:
+
+- **Ohne `haptic_mode` in `sunshine.conf`:** beide Hosts melden `vibration native at 100%` und öffnen den Haptik-Kanal in jedem
+  Stream, H.264 und HEVC. Keine fehlenden Bildnummern, größte Lücke 21 bis 28 ms. Ausnahme: Im ersten Stream nach dem
+  Einschalten der Konsole nahm das System die Aufnahme einmal weg, 462 ms Pause, 1,2 s bevor der Kanal aufging. Derselbe Lauf
+  noch einmal: 46 ms.
+- **`haptic_mode = off`**, im laufenden Host gesetzt: nach Sekunden `vibration off`, der nächste Stream öffnet den Kanal nicht.
+- Kein `haptic_blocked`, `sunshine.conf` danach wie vorher.
+- **Nicht gemessen:** ein echter Client mit DualSense, andere Firmware. Bis 1.0.0-rc.4 öffnete der Kanal nur auf Wunsch.
+- **Controller-Lautsprecher (Issue 68):** Die Konsole gibt seinen Ton nicht heraus (`padspk_probe.elf`; `docs/re/haptics.md`).
 
 ## Nach 1.0.0-rc.3 lokal auf 13.00 (21. Dezember 2026)
 
@@ -340,7 +353,7 @@ Issue 36“) und ein Debug-Build in jedem Release („Debug-Build (PR 29) zusamm
    0.1.3). Mit offenem Spiel und laufendem Stream kam er nicht zurück, im ersten Test hing die Konsole. Moonlight kann die
    Konsole nicht wecken, Payloads stehen im Ruhemodus still (Archiv, „Stand 30. Oktober 2026“, „Wecken aus Moonlight“).
    Tests nur nach Rückfrage.
-8. **Haptik und Trigger:** Die Haptik des DualSense kommt nicht an. Mit `haptic_mode = rumble` (ab Werk aus) gibt der Host ihren
+8. **Haptik und Trigger:** Die Haptik des DualSense kommt nicht an. Mit `haptic_mode = rumble` gibt der Host ihren
    Pegel als Rumble an das Pad des Hosts, eine Annäherung („Haptik als Rumble und Trigger-Knock“). Adaptive Trigger gehen nur mit
    Moonlight am PC und bleiben nach dem Stream hart bis zum nächsten Verbinden (`docs/re/adaptive-triggers.md`).
 9. **HDR:** Avcap2 liefert keine Metadaten, der Host schickt feste HDR10-Werte. Geprüft an zwei echten Aufbauten: Moonlight
