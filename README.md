@@ -8,7 +8,7 @@ the PS5 screen, game audio and controller input over your LAN.
 > **Stable [0.9.4](https://github.com/Darkatek7/ProsperoSunshine/releases/tag/v0.9.4) · Development [1.0.0-rc.5](CHANGELOG.md)**
 > Pairing, H.264, HEVC and HDR from 360p up to 4K at 30 or 60 fps, game audio, controller, keyboard and mouse input work end to end
 > with Moonlight on PC, in the browser (Moonlight Web) and on iPhone. For measured results and remaining issues on firmware 13.00, see [test notes](STATUS.md). Firmware 10.20 was tested by a contributor at 1080p. Users report streams on
-> 8.60, 9.60, 10.40, 11.20, 11.40, 12.20, 12.40, 12.70, 13.40, 13.42, 13.60, 14.10 and 14.23, not measured here ([what is verified](#what-is-verified)). A second device can join a running stream as another player, in its own codec, dynamic range or resolution up to 1080p. Not every client or game has
+> 8.60, 9.60, 10.40, 11.20, 11.40, 12.20, 12.40, 12.70, 13.40, 13.42, 13.60, 14.00, 14.10 and 14.23, not measured here ([what is verified](#what-is-verified)). A second device can join a running stream as another player, in its own codec, dynamic range or resolution up to 1080p. Not every client or game has
 > been tried.
 
 ## How it works
@@ -68,9 +68,10 @@ more by being a good one. Per function and with the sources: [`docs/firmware-mat
 | 13.60 | user reports with diagnostics | H.264, HEVC and HDR up to 4K at a 4K TV; sound is stereo |
 | 4.03 | [contributor tests](https://github.com/Darkatek7/ProsperoSunshine/pull/85), tested with 1.0.0-rc.2 by a contributor ([issue 75](https://github.com/Darkatek7/ProsperoSunshine/issues/75)) | H.264 at 1080p60 with game audio and virtual controller: ten streams without a missing frame. 1440p and 4K requests end as 1080p60; the 150 Mbit/s and below-1080p switches work. HEVC and HDR aren't offered. Not measured here. |
 | 4.00, 8.40 | user reports with logs | Earlier releases failed to open capture. The new 4.x path still needs a 4.00 test. |
+| 14.00 | user report with probe report ([issue 98](https://github.com/Darkatek7/ProsperoSunshine/issues/98)) | Test build `1.0.0-rc.3-fw1423-1` on a PS5 (not Pro): H.264 at 1080p60, and HEVC with the experimental switch for over 2 minutes, no missing frames. Releases up to 1.0.0-rc.5 pair but show no picture; fixed after it |
 | 14.10 | user report | 1.0.0-rc.3 streams with picture; no log, codec and mode not named |
 | 14.23 (PS5 Pro) | user report with numbers ([issue 95](https://github.com/Darkatek7/ProsperoSunshine/issues/95)) | Test build for 1.0.0-rc.4: H.264 at 1080p60; with the experimental switches HEVC and HDR up to 4K60, 150 Mbit/s asked for, no missing frames in 115 s. 1.0.0-rc.3 and older don't start there |
-| 14.00, 14.20, 14.22, 14.40, 14.42 | none | No report. 14.20 and 14.22 need 1.0.0-rc.4 or newer, 14.40 and 14.42 need 1.0.0-rc.5 or newer |
+| 14.20, 14.22, 14.40, 14.42 | none | No report. 14.20 and 14.22 need 1.0.0-rc.4 or newer, 14.40 and 14.42 need 1.0.0-rc.5 or newer |
 
 | Client | Evidence | What is known |
 | --- | --- | --- |
@@ -81,7 +82,8 @@ more by being a good one. Per function and with the sources: [`docs/firmware-mat
 | Moonlight Web (browser) | measured here | H.264 at 1080p; HEVC and input not tried |
 | Artemis (Android) | measured by a contributor, user report | HEVC with sound and a DualSense, adaptive triggers |
 | Moonlight on a Nintendo Switch, on a PS Vita | measured by a contributor | 720p HEVC on the Switch, 540p H.264 on the Vita |
-| Steam Deck, Shield, Apple TV, macOS | none | No report |
+| Moonlight for macOS | user report ([issue 98](https://github.com/Darkatek7/ProsperoSunshine/issues/98)) | H.264 and HEVC at 1080p60; controller and sound not mentioned |
+| Steam Deck, Shield, Apple TV | none | No report |
 
 Not supported: rest mode (see [Known limits](#known-limits)) and the PS4. Experimental, and so outside of what is promised
 here: [IPv6](#over-ipv6-experimental), the error correction's own value for the internet and going on after a lost frame

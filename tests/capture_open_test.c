@@ -263,8 +263,70 @@ static int look_for_marker(const char *step, const uint8_t *record)
     return 0;
 }
 
+// 14.1x: OpenVideo takes only a record of taken_size bytes (14.00 answered RESOURCE_NOT_ACTIVE to the other, issue 98).
+static uint64_t taken_size;
+static int takes_one_size(const char *step, const uint8_t *record)
+{
+    uint64_t size;
+    memcpy(&size, record, sizeof size);
+    return !strcmp(step, "OpenVideo") && size != taken_size ? RESOURCE_NOT_ACTIVE : 0;
+}
+static void setup_unsure(uint32_t firmware, uint64_t takes)
+{
+    setup(firmware, 0, 0, 0, 0, 0, 4);
+    atomic_store(&other_record, 0);
+    atomic_store(&record_proven, 0);
+    taken_size = takes;
+    fake_decide = takes_one_size;
+}
+static void test_unsure_record(void)
+{
+    static const struct { uint32_t firmware; size_t first, other; } rows[] = {
+        {0x14100000u, 0x2e0, 0x2e8}, {0x141fffffu, 0x2e0, 0x2e8},
+    };
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
+        // The first record fits: one open, and nothing else is tried.
+        setup_unsure(rows[i].firmware, rows[i].first);
+        assert(open_and_close() == 0 && fake_opens == 1 && !logged("trying the other one"));
+        // Taken once, it stays: a later refusal doesn't bring the other one in.
+        taken_size = 0;
+        assert(open_and_close() == PS_CAPTURE_ERROR && !logged("trying the other one"));
+        assert(ps_capture_record_size() == rows[i].first);
+        // Only the other one fits: the same stream opens with it, the output's mode where that record has it.
+        setup_unsure(rows[i].firmware, rows[i].other);
+        assert(open_and_close() == 0 && fake_opens == 27 && logged("trying the other one"));
+        assert(ps_capture_record_size() == rows[i].other && record_u32(ps_capture_mode_offset()) == 0x13c);
+        // The next stream takes it at once.
+        fake_opens = 0;
+        assert(open_and_close() == 0 && fake_opens == 1);
+        // Neither fits: the first one is back, and the next stream tries both again.
+        setup_unsure(rows[i].firmware, 0);
+        assert(open_and_close() == PS_CAPTURE_ERROR && logged("neither was taken"));
+        assert(ps_capture_record_size() == rows[i].first);
+        // The output has no mode, as while a title starts: that says nothing about the record.
+        setup_unsure(rows[i].firmware, rows[i].first);
+        fake_output = 0;
+        fake_decide = refused_without_output;
+        assert(open_and_close() == PS_CAPTURE_ERROR && !logged("trying the other one"));
+        // A refused Start isn't the record's either.
+        setup_unsure(rows[i].firmware, rows[i].first);
+        fake_decide = start_needs_full;
+        assert(open_and_close() == PS_CAPTURE_ERROR && !logged("trying the other one"));
+    }
+    // Any other firmware keeps its record, whatever OpenVideo says.
+    setup_unsure(0x14230000u, 0x2e0);
+    assert(open_and_close() == PS_CAPTURE_ERROR && !logged("trying the other one") && ps_capture_record_size() == 0x2e8);
+    setup_unsure(0x14000039u, 0x2e0);
+    assert(open_and_close() == PS_CAPTURE_ERROR && !logged("trying the other one") && ps_capture_record_size() == 0x2e8);
+    setup_unsure(0x13000040u, 0x2e8);
+    assert(open_and_close() == PS_CAPTURE_ERROR && !logged("trying the other one") && ps_capture_record_size() == 0x2e0);
+    fake_decide = NULL;
+    atomic_store(&record_proven, 0);
+}
+
 int main(void)
 {
+    test_unsure_record();
     // 13.60: the minimal variant fails at Start, the full one runs and stays.
     setup(0x13600000u, 1, 0, 0, 1, 0, 4);
     assert(ps_capture_hevc_allowed() && !ps_capture_hdr_allowed() && !ps_capture_large_modes_allowed());

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Streams on firmware 14.00 ([issue 98](https://github.com/Darkatek7/ProsperoSunshine/issues/98)): the console refused the
+  capture settings the host used there (13.00's). It now uses those of 13.60. A user streams H.264 and HEVC at 1080p60 on
+  14.00 with a test build that has these settings, and the firmware probe there accepts no others.
+- On firmware 14.10, a stream whose capture settings are refused tries those of 13.60 before it gives up. No report needed
+  this yet.
+
 ## 1.0.0-rc.5 (2026-12-26, pre-release)
 
 ### Changed

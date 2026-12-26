@@ -54,7 +54,8 @@ Debug-Build c09afc8e (Branch `fw1423`, Startcode des SDK aus Commit c733146e, `c
 Fehler. Die Firmware-Sonde aus demselben Build lief in 173 s durch (Datensatz des Hosts bestätigt, alle Modi beider Codecs)
 und startete danach den installierten Host. Hier nicht auf 14.x geprüft. Ein Nutzer
 meldet für 14.23 (PS5 Pro) mit diesem Build Streams bis HEVC 10 Bit 4K60 (Issue 95); 14.10 läuft laut Nutzer mit 1.0.0-rc.3, das
-dort den Datensatz von 13.00 nimmt. Der Code gibt deshalb 14.00 und 14.10 wieder `0x2e0`, ab 14.20 `0x2e8`.
+dort den Datensatz von 13.00 nimmt. Der Code gab deshalb bis 1.0.0-rc.5 14.00 und 14.10 `0x2e0`, ab 14.20 `0x2e8`. Auf 14.00 öffnet
+laut Sonde eines Nutzers (PS5, nicht Pro) nur `0x2e8`, und derselbe Testbuild streamt dort H.264 und HEVC 1080p60 (Issue 98).
 
 ## 1.0.0-rc.5 auf 13.00 (26. Dezember 2026)
 
