@@ -56,6 +56,28 @@ und startete danach den installierten Host. Hier nicht auf 14.x geprüft. Ein Nu
 meldet für 14.23 (PS5 Pro) mit diesem Build Streams bis HEVC 10 Bit 4K60 (Issue 95); 14.10 läuft laut Nutzer mit 1.0.0-rc.3, das
 dort den Datensatz von 13.00 nimmt. Der Code gibt deshalb 14.00 und 14.10 wieder `0x2e0`, ab 14.20 `0x2e8`.
 
+## 1.0.0-rc.5 auf 13.00 (26. Dezember 2026)
+
+Dateien des Releases (CI, `4db1285d`), Testclient, 1080p60, je 30 s, Startbildschirm:
+
+| Lauf | Frames | größte Lücke |
+| --- | --- | --- |
+| normal H.264 (aus dem Speicher, ohne `haptic_mode`) | 1790 | 98 ms |
+| normal HEVC (ebenso) | 1794 | 28 ms |
+| debug H.264 (ebenso) | 1794 | 33 ms |
+| debug HEVC (ebenso) | 1792 | 28 ms |
+| installiert, H.264 | 1796 | 21 ms |
+| installiert, HEVC | 1794 | 28 ms |
+
+- Ohne `haptic_mode` ging der Haptik-Kanal in allen vier Streams auf. Kein `haptic_blocked`.
+- **App über rc.4 installiert** und neu registriert (`01.000.048`): Sie brachte ihren Host mit, die drei Kopien stimmen überein,
+  Kopplungen und Einstellungen sind unverändert.
+- **Konsole einmal weg, Ursache offen:** In einem früheren Durchgang (Dateien von main, gleicher Commit) antwortete die Konsole
+  nicht mehr, als der Debug-Host startete. Seine letzte Zeile stand in der Selbstprüfung vor `selfcheck ra`. Zugleich lief ein
+  fremdes Payload in der ShellUI. Ob die Konsole abstürzte oder ausgeschaltet wurde, ist nicht bekannt. Nach dem Neustart, ohne
+  dieses Payload, startete der Debug-Host sechsmal ohne Fehler.
+- **Nicht gemessen:** ein echter Client mit DualSense, andere Firmware, Ruhemodus.
+
 ## Vibration ab Werk an, lokal auf 13.00 (26. Dezember 2026)
 
 Lokale Builds auf `21c99e10` mit der neuen Vorgabe, aus dem Speicher, Testclient, 1080p60, je 30 s, Startbildschirm:
