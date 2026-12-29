@@ -5,10 +5,16 @@
 ### Fixed
 
 - Streams on firmware 14.00 ([issue 98](https://github.com/Darkatek7/ProsperoSunshine/issues/98)): the console refused the
-  capture settings the host used there (13.00's). It now uses those of 13.60. A user streams H.264 and HEVC at 1080p60 on
-  14.00 with a test build that has these settings, and the firmware probe there accepts no others.
-- On firmware 14.10, a stream whose capture settings are refused tries those of 13.60 before it gives up. No report needed
-  this yet.
+  capture settings the host used there (13.00's). It now uses those of 13.60. Users stream on 14.00, on a PS5
+  and a PS5 Pro, with a test build that has these settings, and the firmware probe there accepts no others. 14.10 gets them
+  too: a user's log shows a day of streams with them. If 14.10 refuses them, the same stream tries the earlier ones.
+
+### Changed
+
+- On firmware 14.x a second device no longer gets a capture channel of its own ([issue 101](https://github.com/Darkatek7/ProsperoSunshine/issues/101)).
+  On 14.10 the second channel once ended the running stream, and no stream started afterwards. A second device now joins the
+  running stream with its codec, dynamic range and resolution; one that needs another codec or dynamic range is turned away.
+  Firmware below 14.00 keeps the second channel; on 13.00 it works, also with vibration on.
 
 ## 1.0.0-rc.5 (2026-12-26, pre-release)
 

@@ -245,6 +245,8 @@ int ps_capture_high_bitrate_verified(void) { return ps_exp_bitrate_verified(kern
 
 int ps_capture_small_modes_verified(void) { return ps_exp_small_verified(kernel_get_fw_version()); }
 
+int ps_capture_second_channel_allowed(void) { return kernel_get_fw_version() < 0x14000000u; }
+
 // The Experimental switches (experimental.h). The lock also covers what the failure handling below changes.
 static pthread_mutex_t experiment_lock = PTHREAD_MUTEX_INITIALIZER;
 static ps_experiment experiment;
@@ -373,8 +375,9 @@ void ps_capture_set_open_attempts(int attempts) { atomic_store(&open_attempts, a
 // here, taken from two public projects that run on it (docs/firmware-porting.md). 13.40 refused 13.00's record at OpenVideo
 // with 0x80c70010, as 13.60 did before it got this one (GitHub issues 14 and 1), so it gets 13.60's, and so does
 // anything between them. 14.23 streams with 13.60's too (issue 95), and so does 14.00, where the firmware probe found that
-// OpenVideo takes only that one (issue 98). 14.10 is reported to work with 1.0.0-rc.3, which gave it 13.00's, without a log,
-// so it starts with 13.00's and tries 13.60's if that is refused (try_other_record). 12.70 streams with 13.00's (issue 17);
+// OpenVideo takes only that one (issue 98), and 14.10, in a log of a day's streams (issue 101). An earlier report without a log
+// has 14.10 streaming with 1.0.0-rc.3, which gave it 13.00's, so there that one is tried if 13.60's is refused
+// (try_other_record). 12.70 streams with 13.00's (issue 17);
 // where between 13.00 and 13.40 the block grew is unknown.
 // Firmware 10.x (measured on 10.20): the block is 0x18 bytes smaller, and what 13.00 keeps from 0x198 on sits 0x18 lower.
 // 13.00's rate fields land on other encoder fields there (Start returns 0x80c78000). The measured record also leaves out
@@ -387,7 +390,7 @@ void ps_capture_set_open_attempts(int attempts) { atomic_store(&open_attempts, a
 // HEVC is offered on 13.00 and 10.20 (ps_capture_hevc_verified). On 10.20 cfg+0x24 alone starts it, 8 and 10 bit, so
 // Remote Play's fields and the encoder memory are left out on 10.x. On 13.60 its fields would stay at 13.00's offsets;
 // PS_EXP_FULL moves those from 0x198 on with the rest. Where the inner ones sit there is unknown.
-// other_record: 14.1x takes 13.60's record instead of 13.00's. record_proven: OpenVideo has taken one.
+// other_record: 14.1x takes 13.00's record instead of 13.60's. record_proven: OpenVideo has taken one.
 static _Atomic int other_record, record_proven;
 
 static int record_unsure(uint32_t firmware) { return firmware >= 0x14100000u && firmware < 0x14200000u; }
@@ -397,7 +400,7 @@ static ptrdiff_t record_shift(void)
     const uint32_t firmware = kernel_get_fw_version();
     if (firmware < 0x10000000u) return -0x20;
     if (ps_exp_short_record(firmware)) return -0x18;
-    if (record_unsure(firmware)) return atomic_load(&other_record) ? 8 : 0;
+    if (record_unsure(firmware)) return atomic_load(&other_record) ? 0 : 8;
     return firmware >= 0x13400000u ? 8 : 0;
 }
 

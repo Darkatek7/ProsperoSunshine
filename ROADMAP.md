@@ -73,6 +73,9 @@ Die zwei langen Spielsitzungen für den Release Candidate bleiben offen.
    1080p neben 720p und SDR neben HDR auf Kanal 1, das erste Gerät geht zuerst, ein drittes Gerät, die Übernahme in
    Kanal 1, 4K für Kanal 1 und 5 Minuten Kanal 1 allein (`docs/status-archive.md`, „Zweiter Aufnahmekanal im Host“). Offen:
    - echtes Moonlight auf mehreren Geräten;
+   - 14.x: Der zweite Kanal ist dort aus (`ps_capture_second_channel_allowed`). Auf 14.10 bekam Profil 175 in 6 s keine
+     Zuteilung, der laufende Stream verlor seine Aufnahme, und 180 blieb danach belegt (Issue 101, ein Fall). Auf 13.00 trat
+     das in fünf Runden mit Vibration nicht auf. Wieder an, sobald ein Bericht zwei Kanäle auf 14.x zeigt.
    - 10.x: ob Profil 175 dort neben 180 aufgeht. Schlägt es fehl, tritt das Gerät wie in 0.2.3 bei oder wird abgewiesen.
    Eine eigene Bitrate je Gerät auf demselben Kanal geht nicht, beide Kanäle teilen bei gleichem Codec und gleicher
    Auflösung den Encoder (`docs/status-archive.md`, „HDR-Metadaten, Slices, 120 fps, zweiter Kanal“).
@@ -304,6 +307,9 @@ Die zwei langen Spielsitzungen für den Release Candidate bleiben offen.
     Die Aufnahme sucht ihre Funktionen unter `open_lock`, `profile_seat.c` nutzt eigene Sperren; beim Streamstart können sich beide
     überschneiden. Das ist nicht als Ursache von Issue 97 belegt. Nach 1.0 eine gemeinsame, kurze Sperre nur um die Aufrufe
     `kernel_*` legen, nicht um Aufrufe ins System oder das Laden von Modulen.
+30. **Töne der App abschaltbar** (Issue 103): ein Schalter in den Einstellungen der App, nach 1.0.
+31. **4K auf 4.x** (Issue 100): Die Sonde auf 4.03 bekam mit 2160p H.264 60 Bilder, aber bei Ausgabe 1080p. Offen ist, ob es bei
+    Ausgabe 2160p echte 4K-Bilder sind; der Melder wurde um einen Lauf mit Aufnahmen gebeten. HEVC lieferte dort keine Bilder.
 
 ## Bisherige Kriterien für 1.0
 
@@ -316,7 +322,7 @@ Stand der vier Punkte am 29. November 2026:
 
 - **Liste geprüfter Firmwares und Clients:** steht (README „What is verified“, mit den Nachweisen in
   `docs/firmware-matrix.md`). Sie trennt, was hier gemessen ist, was ein Mitwirkender gemessen hat und was Nutzer melden.
-  Ohne Bericht sind 14.20, 14.22, 14.40 und 14.42, Steam Deck, Shield und Apple TV.
+  Ohne Bericht sind 14.20, 14.22 und 14.40, Steam Deck, Shield und Apple TV.
 - **Mehrstündige Sitzung:** erfüllt nach dem Bericht des Besitzers (Punkt 8).
 - **Ruhemodus:** ausgeschlossen (Punkt 7).
 - **Neuinstallation ohne Vorwissen:** erfüllt nach dem Bericht des Besitzers: Mehrere Nutzer haben den Host ohne Hilfe aus

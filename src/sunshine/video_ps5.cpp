@@ -101,7 +101,8 @@ std::string_view at_120hz_note(int slot, uint32_t resolution) {
 // A device that wants another codec or dynamic range than the running streams gets a capture channel of its own while one
 // is free, so then everything is offered. With both channels busy it has to join one and gets its picture, so only their
 // codecs and dynamic ranges are offered: Moonlight then picks one of them. It can't be made to pick HEVC, so a client set
-// to H.264 is still turned away while both channels run HEVC.
+// to H.264 is still turned away while both channels run HEVC. On 14.x there is only the first channel
+// (ps_capture_second_channel_allowed), so that holds as soon as one stream runs.
 static_assert(prospero::capture_channels == PS_CAPTURE_SLOTS);
 std::atomic_int running_format[PS_CAPTURE_SLOTS] = {-1, -1};  // each channel's videoFormat, -1 while no stream holds it
 std::atomic_bool running_hdr[PS_CAPTURE_SLOTS] = {false, false};
@@ -111,7 +112,7 @@ void update_offers() {
     prospero::Channels running{};
     for (int slot = 0; slot < PS_CAPTURE_SLOTS; slot++) {
         const int format = running_format[slot];
-        running[slot] = {format >= 0, format, running_hdr[slot], 0};
+        running[slot] = {format >= 0, format, running_hdr[slot], 0, slot > 0 && !ps_capture_second_channel_allowed()};
     }
     active_hevc_mode = prospero::offered_hevc_mode(allowed, running);
     last_encoder_probe_supported_dynamic_range_for_codec[1] = active_hevc_mode == 3;
@@ -306,7 +307,8 @@ prospero::Channels channel_states() {
     for (int slot = 0; slot < PS_CAPTURE_SLOTS; slot++) {
         const channel_t &ch = captures.channels[slot];
         // A parked session still holds the channel in its mode: a new stream joins it and may take it over.
-        states[slot] = {ch.streaming || ch.parked != nullptr, ch.video_format, ch.hdr, ch.delivered.height};
+        states[slot] = {ch.streaming || ch.parked != nullptr, ch.video_format, ch.hdr, ch.delivered.height,
+                        slot > 0 && !ps_capture_second_channel_allowed()};
     }
     return states;
 }

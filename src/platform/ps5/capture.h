@@ -32,6 +32,9 @@ int ps_capture_large_modes_verified(void);
 int ps_capture_high_bitrate_verified(void);
 // Whether 360p, 540p and 720p were verified on this firmware: 10.20 and 13.00.
 int ps_capture_small_modes_verified(void);
+// Whether a second channel may open next to the first (slot 1): not on 14.x. The only one reported there, on 14.10, never got
+// its resource, took the running stream's away and left the console without capture until a restart (issue 101).
+int ps_capture_second_channel_allowed(void);
 // The app's Experimental switches from sunshine.conf, read once when the host starts, one value per entry of
 // app/src/psapp/experimental_list.h; a switch counts only where its function isn't verified. `marker` is a file that names
 // an attempt under way. A marker left by a host that went down keeps that function off for this run.
@@ -63,7 +66,7 @@ void ps_capture_override_extra(int slot, size_t field, uint32_t value);
 // settings for the next open, and without the override field. `record` holds 0x2e8 bytes; `output` is
 // sceAvcap2GetVideoOutMode's value; variant is a ps_exp_variant (experimental.h), PS_EXP_STANDARD as the host uses by
 // default. ps_capture_record_shift: how far this firmware's record moves the fields from 0x198 on (13.00: 0, 13.40 and
-// newer: 8, 10.x: -0x18, 9.60: -0x20). On 14.1x it is 0 or 8, whichever OpenVideo takes, 0 first.
+// newer: 8, 10.x: -0x18, 9.60: -0x20). On 14.1x it is 8 or 0, whichever OpenVideo takes, 8 first.
 typedef struct {
     uint32_t resolution, timing, codec, ten_bit;  // as ps_capture_set_video_mode, _set_codec, _set_ten_bit
     uint32_t average, peak;                       // bit/s

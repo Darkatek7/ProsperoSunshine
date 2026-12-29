@@ -56,6 +56,18 @@ und startete danach den installierten Host. Hier nicht auf 14.x geprüft. Ein Nu
 meldet für 14.23 (PS5 Pro) mit diesem Build Streams bis HEVC 10 Bit 4K60 (Issue 95); 14.10 läuft laut Nutzer mit 1.0.0-rc.3, das
 dort den Datensatz von 13.00 nimmt. Der Code gab deshalb bis 1.0.0-rc.5 14.00 und 14.10 `0x2e0`, ab 14.20 `0x2e8`. Auf 14.00 öffnet
 laut Sonde eines Nutzers (PS5, nicht Pro) nur `0x2e8`, und derselbe Testbuild streamt dort H.264 und HEVC 1080p60 (Issue 98).
+Auf 14.10 streamt er laut Log eines Nutzers ebenfalls mit `0x2e8` (Issue 101).
+
+## Zwei Aufnahmekanäle mit Vibration auf 13.00 (29. Dezember 2026, Issue 101)
+
+Anlass: Auf 14.10 endete ein laufender H.264-Stream, als ein zweites Gerät HEVC verlangte und Kanal 1 (Profil 175) öffnete.
+Danach öffnete in demselben Hostlauf kein Stream mehr, weil der ResourceArbitrator 180 weiter als belegt führte. Der
+Vibrationskanal war offen, seit 1.0.0-rc.5 ist er das ohne Einstellung in jedem Stream mit Controller.
+
+Debug-Build vom Stand `26ab298`, `haptic_mode` nicht gesetzt, zwei Testclients: A mit Controller, B sieben Sekunden später
+auf Kanal 1. Fünf Runden (A H.264 und B HEVC dreimal, umgekehrt zweimal; B geht zuerst oder A geht zuerst; einmal B mit
+Controller). Jedes Mal öffnete `capture2`, während der Vibrationskanal offen war. Keine fehlende Bildnummer, alle Ströme
+dekodiert, und nach jeder Runde öffnete ein neuer Stream. Der Fehler trat auf 13.00 nicht auf; auf 14.x ist hier nichts gemessen.
 
 ## 1.0.0-rc.5 auf 13.00 (26. Dezember 2026)
 

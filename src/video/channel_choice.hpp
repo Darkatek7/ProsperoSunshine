@@ -4,7 +4,8 @@
 //
 // The console runs up to two capture channels at once (STATUS.md): the first on ResourceArbitrator profile 180, 182 above
 // 1080p, the second on 175, up to 1080p. Two channels with the same codec and size deliver the same stream twice, so
-// streams that want the same codec, dynamic range and size share one.
+// streams that want the same codec, dynamic range and size share one. Where the second channel isn't used
+// (ps_capture_second_channel_allowed: 14.x, issue 101), every further device joins the first one or is turned away.
 #pragma once
 #include "video/capture_mode.hpp"
 #include <algorithm>
@@ -20,7 +21,8 @@ struct ChannelState {
     bool streaming = false;  // a stream holds it
     int video_format = 0;    // 0 H.264, 1 HEVC
     bool hdr = false;
-    int height = 0;  // what it delivers now
+    int height = 0;        // what it delivers now
+    bool missing = false;  // this console has no such channel: neither free nor to join
 };
 using Channels = std::array<ChannelState, capture_channels>;
 
@@ -43,7 +45,7 @@ constexpr ChannelChoice choose_channel(const Channels &channels, int video_forma
     for (int i = 0; i < capture_channels; i++)
         if (same_kind(channels[i]) && channels[i].height == wanted.height) return {ChannelPick::join, i};
     if (!channels[0].streaming) return {ChannelPick::open, 0};
-    const bool second_free = second_usable && !channels[1].streaming;
+    const bool second_free = second_usable && !channels[1].streaming && !channels[1].missing;
     if (second_free && wanted.resolution <= mode_1080p.resolution) return {ChannelPick::open, 1};
     for (int i = 0; i < capture_channels; i++)
         if (same_kind(channels[i])) return {ChannelPick::join, i};
@@ -55,7 +57,7 @@ constexpr ChannelChoice choose_channel(const Channels &channels, int video_forma
 // with its dynamic range to join), otherwise whether the running streams are in HDR. The codec is not known there yet.
 constexpr std::optional<bool> hdr_conflict(const Channels &channels, bool hdr) {
     for (const ChannelState &ch : channels)
-        if (!ch.streaming || ch.hdr == hdr) return std::nullopt;
+        if (!ch.missing && (!ch.streaming || ch.hdr == hdr)) return std::nullopt;
     return !hdr;
 }
 
@@ -65,6 +67,7 @@ constexpr std::optional<bool> hdr_conflict(const Channels &channels, bool hdr) {
 constexpr int offered_hevc_mode(int allowed, const Channels &channels) {
     bool any_hevc = false, any_hdr = false;
     for (const ChannelState &ch : channels) {
+        if (ch.missing) continue;
         if (!ch.streaming) return allowed;
         any_hevc |= ch.video_format == 1;
         any_hdr |= ch.video_format == 1 && ch.hdr;

@@ -76,6 +76,21 @@ int main() {
     // HEVC switched off since (a failure, hevc_mode = 1): never more than allowed.
     assert(offered_hevc_mode(1, both_sdr) == 1);
 
-    std::cout << "PASS: capture channels (same mode joins, own channel up to 1080p, fallback, offers, /resume)\n";
+    // A console without the second channel (14.x): the same codec and dynamic range joins, whatever its size, the rest is
+    // turned away, and what is offered follows the one running stream, so that Moonlight picks a codec that can join.
+    const ChannelState absent{false, 0, false, 0, true};
+    const Channels alone{ChannelState{}, absent}, single{running(h264, false, mode_1080p), absent};
+    const Channels single_hevc{running(hevc, false, mode_1080p), absent}, single_hdr{running(hevc, true, mode_1080p), absent};
+    assert(is(choose_channel(alone, hevc, true, mode_2160p, true), ChannelPick::open, 0));
+    assert(is(choose_channel(single, h264, false, mode_1080p, true), ChannelPick::join, 0));
+    assert(is(choose_channel(single, h264, false, mode_720p, true), ChannelPick::join, 0));
+    assert(is(choose_channel(single, hevc, false, mode_1080p, true), ChannelPick::refuse, -1));
+    assert(is(choose_channel(single, hevc, true, mode_2160p, true), ChannelPick::refuse, -1));
+    assert(!hdr_conflict(alone, true) && !hdr_conflict(alone, false) && !hdr_conflict(single, false));
+    assert(hdr_conflict(single, true) == std::optional<bool>(false) && hdr_conflict(single_hdr, false) == std::optional<bool>(true));
+    assert(offered_hevc_mode(3, alone) == 3 && offered_hevc_mode(3, single) == 1);
+    assert(offered_hevc_mode(3, single_hevc) == 2 && offered_hevc_mode(3, single_hdr) == 3);
+
+    std::cout << "PASS: capture channels (same mode joins, own channel up to 1080p, fallback, offers, /resume, one channel only)\n";
     return 0;
 }

@@ -282,7 +282,7 @@ static void setup_unsure(uint32_t firmware, uint64_t takes)
 static void test_unsure_record(void)
 {
     static const struct { uint32_t firmware; size_t first, other; } rows[] = {
-        {0x14100000u, 0x2e0, 0x2e8}, {0x141fffffu, 0x2e0, 0x2e8},
+        {0x14100000u, 0x2e8, 0x2e0}, {0x141fffffu, 0x2e8, 0x2e0},
     };
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
         // The first record fits: one open, and nothing else is tried.
@@ -327,6 +327,13 @@ static void test_unsure_record(void)
 int main(void)
 {
     test_unsure_record();
+    // The second channel: not on 14.x (issue 101).
+    fake_firmware = 0x13600007u;
+    assert(ps_capture_second_channel_allowed());
+    fake_firmware = 0x14000000u;
+    assert(!ps_capture_second_channel_allowed());
+    fake_firmware = 0x14420000u;
+    assert(!ps_capture_second_channel_allowed());
     // 13.60: the minimal variant fails at Start, the full one runs and stays.
     setup(0x13600000u, 1, 0, 0, 1, 0, 4);
     assert(ps_capture_hevc_allowed() && !ps_capture_hdr_allowed() && !ps_capture_large_modes_allowed());
