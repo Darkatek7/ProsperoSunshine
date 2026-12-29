@@ -71,7 +71,7 @@ more by being a good one. Per function and with the sources: [`docs/firmware-mat
 | 14.00 | user reports with a probe report ([issue 98](https://github.com/Darkatek7/ProsperoSunshine/issues/98)) | Test build `1.0.0-rc.3-fw1423-1` on a PS5 and a PS5 Pro: H.264 at 1080p60, and HEVC with the experimental switch for over 2 minutes, no missing frames. Releases up to 1.0.0-rc.5 pair but show no picture; fixed after it |
 | 14.10 | user report with a log ([issue 101](https://github.com/Darkatek7/ProsperoSunshine/issues/101)) | The same test build: H.264, and HEVC with the experimental switch, at 1080p60 over a day, one stream 56 minutes. A second capture channel broke the capture, so it is off on 14.x |
 | 14.23 (PS5 Pro) | user report with numbers ([issue 95](https://github.com/Darkatek7/ProsperoSunshine/issues/95)) | Test build for 1.0.0-rc.4: H.264 at 1080p60; with the experimental switches HEVC and HDR up to 4K60, 150 Mbit/s asked for, no missing frames in 115 s. 1.0.0-rc.3 and older don't start there |
-| 14.42 | user report ([issue 98](https://github.com/Darkatek7/ProsperoSunshine/issues/98)) | A build after 1.0.0-rc.5 works; codec and mode not named |
+| 14.42 | user report ([issue 98](https://github.com/Darkatek7/ProsperoSunshine/issues/98)) | A build after 1.0.0-rc.5: H.264 at 1080p60 with game audio (diagnostics report); HEVC at 1080p60 as well, by the user's account. A 1440p request ended as 1080p60 on a 1080p TV |
 | 14.20, 14.22, 14.40 | none | No report. 14.20 and 14.22 need 1.0.0-rc.4 or newer, 14.40 needs 1.0.0-rc.5 or newer |
 
 | Client | Evidence | What is known |

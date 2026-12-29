@@ -1217,6 +1217,8 @@ void phase_modes() {
             t.peak = codec ? 6600000 : 6720000;
             t.layout = working_layout(codec, modes[i].first, modes[i].second, 0);
             t.attempts = 2;
+            // The stream's own header names its size: whether 2160p really is 4K shows only there (issue 100).
+            if (modes[i].first == 6) t.save = codec ? "hevc_2160p60.h265" : "h264_2160p60.h264";
             const Result r = run(t);
             if (r.opened() && r.frames) found.modes_ok += " " + t.label;
             out("  %s: %s", t.label.c_str(), r.opened() ? outcome(r).c_str() : ("fail at " + outcome(r)).c_str());
@@ -1313,6 +1315,7 @@ int main() {
     keep_samples = std::ifstream(kSamplesOptIn).good();
     unlink(kSamplesOptIn);
     for (const char *name : {"h264_1080p60.h264", "hevc8_1080p60.h265", "hevc10_1080p60.h265", "hevc8_remoteplay_fields.h265",
+                             "h264_2160p60.h264", "hevc_2160p60.h265",
                              "audio_pcm_f32le_2ch.raw", "audio_opus.bin"}) {
         unlink((std::string(kSamples) + "/" + name).c_str());
         unlink((std::string(kDir) + "/" + name).c_str());  // where the probe's version 1 saved them

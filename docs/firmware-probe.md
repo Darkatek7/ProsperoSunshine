@@ -70,7 +70,7 @@ Der Bericht ist dafür gedacht, ihn so, wie er ist, in einem Issue zu posten:
 
 ## Video- und Audio-Proben
 
-Kurze Proben (H.264, HEVC 8 und 10 Bit, PCM, Opus) zum Dekodieren am PC. Sie zeigen, was während des Laufs auf dem
+Kurze Proben (H.264, HEVC 8 und 10 Bit, dazu der 2160p-Modus je Codec, PCM, Opus) zum Dekodieren am PC. Sie zeigen, was während des Laufs auf dem
 Bildschirm ist und was die Konsole abspielt, auf dem Startbildschirm also auch Avatar und Benutzernamen. Deshalb:
 
 - **Eigene Zustimmung:** Nur mit einer leeren Datei `/data/prosperosunshine/firmware_probe.samples`. Die Sonde löscht
