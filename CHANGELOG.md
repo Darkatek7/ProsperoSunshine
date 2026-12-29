@@ -13,7 +13,8 @@
 
 - On firmware 14.x a second device no longer gets a capture channel of its own ([issue 101](https://github.com/Darkatek7/ProsperoSunshine/issues/101)).
   On 14.10 the second channel once ended the running stream, and no stream started afterwards. A second device now joins the
-  running stream with its codec, dynamic range and resolution; one that needs another codec or dynamic range is turned away.
+  running stream with its codec, dynamic range and resolution. Moonlight picks a codec that fits by itself unless one is
+  forced; a device that asks for another dynamic range is told to change its HDR setting.
   Firmware below 14.00 keeps the second channel; on 13.00 it works, also with vibration on.
 
 ## 1.0.0-rc.5 (2026-12-26, pre-release)

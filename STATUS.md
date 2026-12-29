@@ -69,6 +69,19 @@ auf Kanal 1. Fünf Runden (A H.264 und B HEVC dreimal, umgekehrt zweimal; B geht
 Controller). Jedes Mal öffnete `capture2`, während der Vibrationskanal offen war. Keine fehlende Bildnummer, alle Ströme
 dekodiert, und nach jeder Runde öffnete ein neuer Stream. Der Fehler trat auf 13.00 nicht auf; auf 14.x ist hier nichts gemessen.
 
+Die Regel für 14.x (kein zweiter Kanal, `0b4cf5d`), auf 13.00 mit einem Testbuild geprüft, in dem sie schon ab 13.00 gilt; A
+streamt, B kommt dazu:
+
+| A | B | Ergebnis |
+| --- | --- | --- |
+| H.264 1080p | H.264 720p | tritt Kanal 0 bei, bekommt 1080p |
+| H.264 1080p | kann H.264 und HEVC | wählt H.264, tritt Kanal 0 bei |
+| HEVC 1080p | HEVC 1080p | tritt Kanal 0 bei |
+| H.264 1080p | HDR | `/resume` antwortet 409 („Turn HDR off in Moonlight to join.“), A läuft weiter |
+
+`capture2` öffnete nie, keine fehlende Bildnummer, danach öffnete ein neuer Stream. Beide echten Builds von `0b4cf5d` (normal
+und Debug) öffnen auf 13.00 weiter den zweiten Kanal für HEVC neben H.264, ohne fehlende Bilder.
+
 ## 1.0.0-rc.5 auf 13.00 (26. Dezember 2026)
 
 Dateien des Releases (CI, `4db1285d`), Testclient, 1080p60, je 30 s, Startbildschirm:
