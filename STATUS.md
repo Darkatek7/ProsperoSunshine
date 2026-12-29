@@ -75,7 +75,11 @@ Keine fehlenden Bilder, `OpenVideo` immer `rc=0`. `video out mode` war `0x138`, 
 Home-Bildschirm ist nicht hochskaliert (auf 1080p und zurück gerechnet 37,5 dB PSNR, ein hochskaliertes zum Vergleich 48,7 dB).
 GTA III kam bis zu Logos und Rechtehinweis, nicht ins Spiel.
 
-Nicht geprüft: eine Konsole, die zuletzt an einem 1080p-Bildschirm hing oder auf 1080p gestellt ist, längere Spiele, ob ein Spiel
+Am selben Tag mit der Auflösung in den Einstellungen der Konsole auf 1080p, je ein Stream mit 4K HEVC verlangt: ohne Kabel eingeschaltet
+kamen 3840x2160, mit Kabel 1920x1080, und nach dem Abziehen im Betrieb blieb es bei 1920x1080. Es zählt also das Einschalten ohne
+Kabel. Alle Messungen: `docs/re/video-output.md`.
+
+Nicht geprüft: eine Konsole, die zuletzt an einem Bildschirm hing, der nur 1080p kann, längere Spiele, ob ein Spiel
 ohne Bildschirm in HDR ausgibt, und das echte Moonlight.
 
 ## 1.0.0 auf 13.00 (29. Dezember 2026)
