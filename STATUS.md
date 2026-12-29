@@ -58,6 +58,26 @@ dort den Datensatz von 13.00 nimmt. Der Code gab deshalb bis 1.0.0-rc.5 14.00 un
 laut Sonde eines Nutzers (PS5, nicht Pro) nur `0x2e8`, und derselbe Testbuild streamt dort H.264 und HEVC 1080p60 (Issue 98).
 Auf 14.10 streamt er laut Log eines Nutzers ebenfalls mit `0x2e8` (Issue 101).
 
+## Einschalten ohne Bildschirm auf 13.00 (29. Dezember 2026)
+
+Der Besitzer zog das HDMI-Kabel an der ausgeschalteten Konsole ab und schaltete sie ohne Kabel ein. Vorher lief sie an einem
+4K-Fernseher. Exploit und Host (1.0.0, installiert) starteten ohne Bildschirm. Testclient, 30 Mbit/s eingestellt, alles 60 fps:
+
+| Vordergrund | Verlangt | Geliefert | Bilder | ffmpeg |
+| --- | --- | --- | --- | --- |
+| Home | HEVC 4K | 3840x2160 | 587 | fehlerfrei |
+| Home | H.264 4K | 3840x2160 | 595 | fehlerfrei |
+| Home | HEVC 1440p | 2560x1440 | 592 | fehlerfrei |
+| Home | HEVC 10 Bit (HDR) 4K | 3840x2160 | 455 (8 s) | fehlerfrei |
+| GTA III, aus dem Stream gestartet | HEVC 4K | 3840x2160 | rund 25 s | fehlerfrei |
+
+Keine fehlenden Bilder, `OpenVideo` immer `rc=0`. `video out mode` war `0x138`, also `0x13c` ohne das HDR-Bit `0x4`. Das 4K-Bild vom
+Home-Bildschirm ist nicht hochskaliert (auf 1080p und zurück gerechnet 37,5 dB PSNR, ein hochskaliertes zum Vergleich 48,7 dB).
+GTA III kam bis zu Logos und Rechtehinweis, nicht ins Spiel.
+
+Nicht geprüft: eine Konsole, die zuletzt an einem 1080p-Bildschirm hing oder auf 1080p gestellt ist, längere Spiele, ob ein Spiel
+ohne Bildschirm in HDR ausgibt, und das echte Moonlight.
+
 ## 1.0.0 auf 13.00 (29. Dezember 2026)
 
 Dateien des Releases (CI, `86938ea2`), Testclient, 1080p60, Startbildschirm. Keine fehlende Bildnummer in allen 14 Läufen:
