@@ -5,7 +5,7 @@
 A native, Sunshine-compatible game-stream host for the PlayStation 5. Add your console to Moonlight and stream
 the PS5 screen, game audio and controller input over your LAN.
 
-> **Stable [0.9.4](https://github.com/Darkatek7/ProsperoSunshine/releases/tag/v0.9.4) · Development [1.0.0-rc.5](CHANGELOG.md)**
+> **Stable [1.0.0](https://github.com/Darkatek7/ProsperoSunshine/releases/tag/v1.0.0)** · [Changes](CHANGELOG.md)
 > Pairing, H.264, HEVC and HDR from 360p up to 4K at 30 or 60 fps, game audio, controller, keyboard and mouse input work end to end
 > with Moonlight on PC, in the browser (Moonlight Web) and on iPhone. For measured results and remaining issues on firmware 13.00, see [test notes](STATUS.md). Firmware 10.20 was tested by a contributor at 1080p. Users report streams on
 > 8.60, 9.60, 10.40, 11.20, 11.40, 12.20, 12.40, 12.70, 13.40, 13.42, 13.60, 14.00, 14.10, 14.23 and 14.42, not measured here ([what is verified](#what-is-verified)). A second device can join a running stream as another player, in its own codec, dynamic range or resolution up to 1080p. Not every client or game has

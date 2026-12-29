@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (2026-12-29)
+
+The first stable release since 0.9.4. The sections of the release candidates below list what else came with it. Supported here
+are firmware 13.00 and 10.20; other versions rest on reports from users and contributors (README, "What is verified"). Rest mode
+is not part of the promise.
 
 ### Fixed
 
