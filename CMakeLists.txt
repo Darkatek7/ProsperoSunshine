@@ -125,6 +125,8 @@ target_compile_options(pad_profile_census PRIVATE ${PROSPERO_WARNINGS})
 target_link_libraries(pad_profile_census PRIVATE SceUserService pthread)
 prospero_probe(relisten_probe)
 prospero_probe(control_probe)
+# Issue 98: reads the console's resolution setting, and sets it only when a file asks (docs/re/video-output.md).
+prospero_probe(video_mode_probe SceRegMgr)
 prospero_probe(port_hold_probe)
 prospero_probe(rest_probe)
 prospero_probe(avcap_spike prospero_capture)
