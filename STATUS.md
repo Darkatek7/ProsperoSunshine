@@ -58,6 +58,25 @@ dort den Datensatz von 13.00 nimmt. Der Code gab deshalb bis 1.0.0-rc.5 14.00 un
 laut Sonde eines Nutzers (PS5, nicht Pro) nur `0x2e8`, und derselbe Testbuild streamt dort H.264 und HEVC 1080p60 (Issue 98).
 Auf 14.10 streamt er laut Log eines Nutzers ebenfalls mit `0x2e8` (Issue 101).
 
+## 1.0.0 auf 13.00 (29. Dezember 2026)
+
+Dateien des Releases (CI, `86938ea2`), Testclient, 1080p60, Startbildschirm. Keine fehlende Bildnummer in allen 14 Läufen:
+
+| Lauf | Dauer | Frames H.264 / HEVC | größte Lücke H.264 / HEVC |
+| --- | --- | --- | --- |
+| normal, aus dem Speicher, ohne `haptic_mode` | 30 s | 1796 / 1793 | 36 / 33 ms |
+| debug, ebenso | 30 s | 1797 / 1792 | 34 / 26 ms |
+| 0.9.4 installiert (über rc.5) | 12 s | 716 / 715 | 27 / 31 ms |
+| Update auf 1.0.0, ohne `haptic_mode` | 12 s | 717 / 714 | 25 / 24 ms |
+| 1.0.0 mit `haptic_mode = off` | 12 s | 716 / 714 | 31 / 25 ms |
+| zurück auf 0.9.4 | 12 s | 716 / 714 | 31 / 28 ms |
+| wieder 1.0.0 (bleibt installiert) | 30 s | 1793 / 1791 | 44 / 28 ms |
+
+- Nach jeder Installation stimmten die drei Kopien des Hosts mit der App überein (`01.000.043` und `01.000.049`), Kopplungen und
+  Einstellungen blieben unverändert. Ohne `haptic_mode` ging der Haptik-Kanal in jedem Stream von 1.0.0 auf, mit `off` in keinem.
+  Kein `haptic_blocked`.
+- **Nicht gemessen:** eine Konsole mit 14.x, ein echter Client mit DualSense, Ruhemodus.
+
 ## Zwei Aufnahmekanäle mit Vibration auf 13.00 (29. Dezember 2026, Issue 101)
 
 Anlass: Auf 14.10 endete ein laufender H.264-Stream, als ein zweites Gerät HEVC verlangte und Kanal 1 (Profil 175) öffnete.
