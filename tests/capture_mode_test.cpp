@@ -54,6 +54,12 @@ constexpr bool unchanged(int from, int to, bool small_modes_allowed) {
 }
 static_assert(unchanged(1080, 4400, true));
 static_assert(unchanged(-1, 4400, false));
+// Firmware 4.x has no 1440p mode: such a request gets 1080p, 4K stays 4K, and nothing else changes.
+static_assert(choose_capture_mode(1440, true, false, false).resolution == 4);
+static_assert(choose_capture_mode(2159, true, true, false).resolution == 4);
+static_assert(choose_capture_mode(2160, true, false, false).resolution == 6);
+static_assert(choose_capture_mode(2160, false, false, false).resolution == 4);
+static_assert(choose_capture_mode(720, true, true, false).resolution == 3);
 static_assert(prospero::capture_mode_of(6).height == 2160);
 static_assert(prospero::capture_mode_of(5).height == 1440);
 static_assert(prospero::capture_mode_of(4).height == 1080);  // also what a fallback sets

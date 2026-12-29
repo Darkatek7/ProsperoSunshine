@@ -384,7 +384,8 @@ void capture(safe::mail_t mail, config_t config, stream::session_t *channel_data
     const bool hevc = config.videoFormat == 1;
     const bool low_rate_wanted = config.framerate > 0 && config.framerate <= 30;
     const auto wanted =
-        prospero::choose_capture_mode(config.height, ps_capture_large_modes_allowed(), ps_capture_small_modes_allowed());
+        prospero::choose_capture_mode(config.height, ps_capture_large_modes_allowed(), ps_capture_small_modes_allowed(),
+                                      !ps_capture_legacy_record());
     BOOST_LOG(info) << "PS5 capture requested "sv << config.width << 'x' << config.height << '@' << config.framerate
                     << ", delivering "sv << wanted.width << 'x' << wanted.height << '@' << (low_rate_wanted ? 30 : 60);
     // What this stream gets: its own request, or the mode of the channel it joined or took over.

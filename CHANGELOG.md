@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- 4K with H.264 on firmware 4.x, behind the experimental switch "1440p and 4K", which had no effect there
+  ([issue 100](https://github.com/Darkatek7/ProsperoSunshine/issues/100)). A user's probe on 4.03 recorded 3840x2160 at 60 fps; no
+  stream has been tried yet. That firmware has no 1440p mode, so a device that asks for 1440p gets 1080p.
+
 ## 1.0.0 (2026-12-29)
 
 The first stable release since 0.9.4. The sections of the release candidates below list what else came with it. Supported here

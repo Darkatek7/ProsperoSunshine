@@ -308,10 +308,9 @@ Die zwei langen Spielsitzungen für den Release Candidate bleiben offen.
     überschneiden. Das ist nicht als Ursache von Issue 97 belegt. Nach 1.0 eine gemeinsame, kurze Sperre nur um die Aufrufe
     `kernel_*` legen, nicht um Aufrufe ins System oder das Laden von Modulen.
 30. **Töne der App abschaltbar** (Issue 103): ein Schalter in den Einstellungen der App, nach 1.0.
-31. **4K auf 4.x** (Issue 100): Die Sonde auf 4.03 bekam mit 2160p H.264 Bilder mit 60 fps, bei Ausgabe 1080p und am
-    29. Dezember 2026 auch bei Ausgabe 2160p. Ob der Strom wirklich 3840x2160 ist, zeigt erst sein Kopf; die Sonde
-    bewahrte ihn für diesen Modus nicht auf. Jetzt tut sie es (`samples/h264_2160p60.h264`), ein Lauf damit steht aus.
-    HEVC lieferte dort keine Bilder.
+31. **4K auf 4.x** (Issue 100): Die Sonde eines Nutzers auf 4.03 nahm am 29. Dezember 2026 bei Ausgabe 2160p echtes
+    3840x2160 in H.264 mit 60 fps auf (`docs/firmware-4.md`). Der Schalter „1440p and 4K“ wirkt dort jetzt (aus ohne Zutun),
+    1440p bleibt 1080p. Offen: ein Stream auf 4.x, Home-Bildschirm und Spiel, bevor es in ein Release kommt.
 32. **Tastatur und Maus neben einem Controller an der Konsole** (Issue 102): Mit `keyboard_mouse_pad = 0` nimmt die Konsole
     nichts von ihnen an, solange beim Verbinden schon ein Controller am selben Profil hängt; kommt er erst danach, gehen beide
     (Nutzerbericht, 14.42). Das ist die Regel in `padless_kbm_joins`: Sie gilt für Controller, bei einer reinen Tastatur

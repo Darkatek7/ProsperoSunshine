@@ -71,7 +71,7 @@ static void configure_for(const struct facts *row, uint32_t codec, uint32_t ten_
 }
 
 // What the host does on 4.x, which has its own record: size, mode and rate fields, nothing past the record, H.264 only, and
-// which switches the app offers (HEVC, HDR and 1440p/4K can't work there, the rate and the small modes can be tried).
+// which switches the app offers (HEVC and HDR can't work there; 4K, the rate and the small modes can be tried).
 static void check_legacy4(const struct facts *row)
 {
     fake_firmware = row->firmware;
@@ -83,36 +83,37 @@ static void check_legacy4(const struct facts *row)
     CHECK(row, "nothing verified, no table", !ps_exp_hevc_verified(row->firmware) && !ps_exp_large_verified(row->firmware) &&
                                                  !ps_exp_bitrate_verified(row->firmware) && !ps_exp_small_verified(row->firmware) &&
                                                  !ps_ra_find_known(row->firmware));
-    // The switches: HEVC, HDR, 1440p and 4K do nothing, and the host offers none of them even with everything on.
-    CHECK(row, "HEVC, HDR, 1440p/4K don't count", !ps_exp_counts(PS_EXP_HEVC, row->firmware) && !ps_exp_counts(PS_EXP_HDR, row->firmware) &&
-                                                      !ps_exp_counts(PS_EXP_LARGE, row->firmware));
-    CHECK(row, "the rate and the small modes count", ps_exp_counts(PS_EXP_BITRATE, row->firmware) && ps_exp_counts(PS_EXP_SMALL, row->firmware));
-    CHECK(row, "HEVC, HDR and 1440p/4K are not offered with every switch on",
-          !ps_capture_hevc_allowed() && !ps_capture_hdr_allowed() && !ps_capture_large_modes_allowed());
-    CHECK(row, "the rate and the small modes are offered once switched on",
-          ps_capture_high_bitrate_allowed() && ps_capture_small_modes_allowed());
+    // The switches: HEVC and HDR do nothing, and the host offers neither even with everything on.
+    CHECK(row, "HEVC and HDR don't count", !ps_exp_counts(PS_EXP_HEVC, row->firmware) && !ps_exp_counts(PS_EXP_HDR, row->firmware));
+    CHECK(row, "4K, the rate and the small modes count", ps_exp_counts(PS_EXP_LARGE, row->firmware) &&
+                                                             ps_exp_counts(PS_EXP_BITRATE, row->firmware) && ps_exp_counts(PS_EXP_SMALL, row->firmware));
+    CHECK(row, "HEVC and HDR are not offered with every switch on", !ps_capture_hevc_allowed() && !ps_capture_hdr_allowed());
+    CHECK(row, "4K, the rate and the small modes are offered once switched on",
+          ps_capture_large_modes_allowed() && ps_capture_high_bitrate_allowed() && ps_capture_small_modes_allowed());
     int off[PS_EXP_SWITCH_COUNT] = {0};
     ps_capture_set_experimental(off, NULL);
-    CHECK(row, "nothing is offered without a switch", !ps_capture_high_bitrate_allowed() && !ps_capture_small_modes_allowed());
+    CHECK(row, "nothing is offered without a switch", !ps_capture_large_modes_allowed() && !ps_capture_high_bitrate_allowed() && !ps_capture_small_modes_allowed());
 
     for (uint32_t codec = 0; codec < 2; codec++)
-        for (uint32_t resolution = 1; resolution <= 4; resolution++) {
+        for (uint32_t resolution = 1; resolution <= 6; resolution++) {
+            if (resolution == 5) continue;  // no 1440p there, see below
             uint8_t p[PS_CAPTURE_RECORD_CAPACITY];
             configure_for(row, codec, 0, resolution, 20000000u, PS_EXP_STANDARD, p);
             CHECK(row, "size at cfg+0 and of the next block", at64(p, 0) == 0x230 && at64(p, 8) == 0x28);
             CHECK(row, "nothing written past the record", all_zero(p, 0x230, PS_CAPTURE_RECORD_CAPACITY));
-            CHECK(row, "purpose, mode, timing, resource", at32(p, 0x14) == 2 && at32(p, 0x18) == resolution && at32(p, 0x1c) == 1 && at32(p, 0x28) == 180);
+            CHECK(row, "purpose, mode, timing, resource", at32(p, 0x14) == 2 && at32(p, 0x18) == (resolution == 6 ? 5u : resolution) &&
+                                                               at32(p, 0x1c) == 1 && at32(p, 0x28) == (resolution == 6 ? 182u : 180u));
             CHECK(row, "average and peak in the rate block at 0x90", at64(p, 0x90) == 0x68 && at32(p, 0xa0) == 20000000u &&
                                                                        at32(p, 0xa4) == 22400000u);
-            CHECK(row, "image block at 0x148", at64(p, 0x148) == 0xe8 && at32(p, 0x168) == (resolution == 4 ? 1920u : resolution == 3 ? 1280u : resolution == 2 ? 960u : 640u));
+            CHECK(row, "image block at 0x148", at64(p, 0x148) == 0xe8 && at32(p, 0x168) == (resolution == 6 ? 3840u : resolution == 4 ? 1920u : resolution == 3 ? 1280u : resolution == 2 ? 960u : 640u));
             CHECK(row, "video out mode at 0x218", at32(p, 0x218) == 0x13c);
             CHECK(row, "mask mode and its tail", at32(p, 0x21c) == 2 && at32(p, 0x228) == 1 && p[0x22c] == 1);
             CHECK(row, "the words the validator guards hold no 180", at32(p, 0x80) == 0 && at32(p, 0x100) == 0);
             CHECK(row, "no 13.00 word: codec, bit depth, slices", at32(p, 0x20) == 0 && at32(p, 0x24) == 0 && at32(p, 0x40) == 0 &&
                                                                    at32(p, 0x44) == 0 && at32(p, 0x48) == 0);
         }
-    // A client's 1440p or 4K request is capped to 1080p before the capture sees it: capture_mode.hpp does that where
-    // ps_capture_large_modes_allowed() says no (tests/capture_mode_test.cpp), checked above for every 4.x row.
+    // A client's 1440p request becomes 1080p before the capture sees it: capture_mode.hpp does that where the record has no such
+    // mode (tests/capture_mode_test.cpp), and a 4K one too without the switch.
     ps_capture_set_video_mode(4, 1);
 }
 
