@@ -58,6 +58,21 @@ dort den Datensatz von 13.00 nimmt. Der Code gab deshalb bis 1.0.0-rc.5 14.00 un
 laut Sonde eines Nutzers (PS5, nicht Pro) nur `0x2e8`, und derselbe Testbuild streamt dort H.264 und HEVC 1080p60 (Issue 98).
 Auf 14.10 streamt er laut Log eines Nutzers ebenfalls mit `0x2e8` (Issue 101).
 
+## Sperre um die Kernel-Zugriffe auf 13.00 (30. Dezember 2026)
+
+Commit `76d6361f`, aus dem Speicher gestartet, Testclient, Home-Bildschirm. Je Bauart (debug und normal):
+
+| Lauf | Bilder debug / normal | Fehlende Bildnummern |
+| --- | --- | --- |
+| dreimal starten, zweimal davon beenden | bereit nach 3,2 bis 3,3 s | |
+| H.264 1080p60, 20 s | 1197 / 1195 | keine |
+| HEVC 1080p60, 20 s | 1191 / 1192 | keine |
+| dreimal zwei Geräte zugleich, H.264 10 s und HEVC 7 s, beide mit Controller | 595 bis 597 und 409 bis 412 | keine |
+
+Einstellungen und Kopplungen danach unverändert. Das zeigt, dass die Sperre nichts stört. Dass sie einen Absturz verhindert, zeigt es nicht:
+Der Fehler trat hier auch ohne sie nicht auf. Der Hinweis auf eine zu kleine Ausgabe war nicht zu sehen, denn die Konsole gab 4K
+aus (`0x138`); geprüft ist er nur im Unit-Test mit dem gemessenen Modus `0x14`.
+
 ## Einschalten ohne Bildschirm auf 13.00 (29. Dezember 2026)
 
 Der Besitzer zog das HDMI-Kabel an der ausgeschalteten Konsole ab und schaltete sie ohne Kabel ein. Vorher lief sie an einem

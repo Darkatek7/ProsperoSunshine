@@ -303,7 +303,7 @@ Die zwei langen Spielsitzungen für den Release Candidate bleiben offen.
       hineinschreibt, während der Host `ReadHaptic` liest. Dabei wird kein Spiel berührt;
     - den Lautsprecher kann diese Anwendung nicht mitlesen, `sceAvcap2OpenPadSpk` ist gesperrt (Punkt 24);
     - erst danach entscheiden, ob sich am virtuellen Pad etwas ändern lässt.
-29. **Kernel-Zugriffe des Hosts nacheinander** (Issue 97): eingebaut, auf der Konsole noch nicht geprüft. Das SDK liest und schreibt
+29. **Kernel-Zugriffe des Hosts nacheinander** (Issue 97): eingebaut, läuft auf 13.00 (`STATUS.md`). Das SDK liest und schreibt
     den Kernel über eine einzige Pipe ohne Sperre; `patches/sdk/0001-kernel-serialize-copies.patch` legt eine um `kernel_copyin`
     und `kernel_copyout`, für alle Payloads. Dass der Fehler Issue 97 oder den Neustart aus Issue 104 (14.42) verursacht hat, ist
     nicht belegt.
