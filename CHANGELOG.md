@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- A stream that asks for 1440p or 4K while the console's output is too small for it now says so on the screen when it starts, and
+  what helps without a 4K screen: starting the console with the HDMI cable unplugged ([issue
+  98](https://github.com/Darkatek7/ProsperoSunshine/issues/98)). It stays quiet when a game holds the output at 120 Hz.
+
 ## 1.0.0 (2026-12-29)
 
 The first stable release since 0.9.4. The sections of the release candidates below list what else came with it. Supported here

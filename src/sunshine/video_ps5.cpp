@@ -8,6 +8,7 @@
 #include "capture/output_mode.h"
 #include "control/device_follow_size.hpp"
 #include "platform/ps5/capture.h"
+#include "platform/ps5/profile_seat.h"
 #include "video/capture_loss.hpp"
 #include "video/capture_mode.hpp"
 #include "video/channel_choice.hpp"
@@ -17,6 +18,7 @@
 #include "video/hevc_refs.hpp"
 #include "video/keyframe_policy.hpp"
 #include "video/loss_recovery.hpp"
+#include "video/output_notice.hpp"
 #include "src/config.h"
 #include "src/globals.h"
 #include "src/input.h"
@@ -881,6 +883,11 @@ void capture(safe::mail_t mail, config_t config, stream::session_t *channel_data
                 return;
             }
             check_fallback();
+            // Once per stream, where its player sees it: the console shows it in the picture that starts now.
+            if (const auto text = prospero::output_too_small_text(
+                    mode, prospero::capture_mode_of(ps_capture_slot_video_resolution(slot)), ps_capture_slot_open_output(slot));
+                !text.empty())
+                ps_notify(text.c_str());
             {
                 std::lock_guard lock(captures.mutex);
                 ch.average = ps_capture_slot_opening_average(slot);

@@ -78,6 +78,7 @@ run_test take_over_test
 run_test input_transport_test
 run_test stream_history_test
 run_test capture_mode_test
+run_test output_notice_test
 run_test channel_choice_test
 run_test frame_pacing_test
 run_test keyframe_policy_test

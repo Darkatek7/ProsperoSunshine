@@ -785,8 +785,9 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
   [experimental switches](#testing-other-firmware). The frame rate follows the client: 30 or 60 fps.
 - To stream 1440p or 4K without a 4K screen, start the console with the HDMI cable unplugged. A PS5 on 13.00 then outputs 4K,
   even with its resolution setting at 1080p. Unplugging the cable while the console runs keeps the output it had, so 1080p stays
-  1080p. This was measured with a 4K screen before and not on other firmware, and it only works if your jailbreak starts without
-  a screen.
+  1080p. The host says so on the screen when a stream starts smaller than asked for that reason. This was measured with a 4K
+  screen before, and it only works if your jailbreak starts without a screen. On 14.42 a user with a 1080p TV gets 1440p and 4K
+  this way too, and there unplugging the cable, entering rest mode and waking the console was enough (issue 98).
 - The console refuses 1440p and 4K capture in some titles (seen in a Mario 64 port and Teardown; GTA III works), and on 10.x
   while an app or game with a 1080p video output is in front (VLC for PS5, Black Myth: Wukong). A stream started then runs
   at 1080p. When such a title takes over during a 1440p or 4K stream, including one launched from Moonlight, the host ends

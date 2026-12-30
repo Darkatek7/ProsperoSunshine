@@ -23,7 +23,8 @@ Stream vom Home-Bildschirm, 4K HEVC verlangt. Der Bildschirm am Kabel kann 4K.
 * Ein Payload darf die Einstellung lesen und schreiben, und sie übersteht den Neustart. Im Betrieb ohne Kabel geschrieben (4 auf 0)
   änderte sie die Ausgabe nicht. Ob ein Schreiben mit gestecktem Kabel sofort wirkt, ist nicht gemessen.
 
-Offen: eine Konsole an einem Fernseher, der selbst nur 1080p meldet (hier war 1080p nur eingestellt), und andere Firmware.
+Nutzerbericht aus Issue 98 (14.42, Fernseher mit 1080p): 1440p und 4K kommen, wenn die Konsole nach dem Abziehen des Kabels in den
+Ruhemodus geht und wieder aufwacht. Steckt man das Kabel ein, schaltet die Ausgabe um und bleibt so bis zum nächsten Ruhemodus.
 
 ## Wie der Dienst die Auflösung wählt
 
