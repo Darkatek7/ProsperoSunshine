@@ -1,0 +1,97 @@
+diff --git a/crt/kernel.c b/crt/kernel.c
+index fd03aae..f1fec63 100644
+--- a/crt/kernel.c
++++ b/crt/kernel.c
+@@ -635,8 +635,35 @@ kernel_write(unsigned long kaddr, void* data, unsigned long len) {
+ }
+ 
+ 
+-int
+-kernel_copyin(const void *uaddr, unsigned long kaddr, unsigned long len) {
++/**
++ * A copy takes several steps on one pair of sockets and one pipe, which all threads of
++ * the payload share. Without a lock, a thread between two steps of another one redirects
++ * its data to a different kernel address.
++ *
++ * Waiting sleeps instead of only yielding: a thread with a higher real-time priority
++ * would otherwise keep the owner of the lock from running.
++ **/
++static int rw_lock = 0;
++
++
++static void
++kernel_rw_lock(void) {
++  long pause[2] = {0, 50000}; // struct timespec
++
++  while(__atomic_exchange_n(&rw_lock, 1, __ATOMIC_ACQUIRE)) {
++    __crt_syscall(SYS_nanosleep, pause, 0l);
++  }
++}
++
++
++static void
++kernel_rw_unlock(void) {
++  __atomic_store_n(&rw_lock, 0, __ATOMIC_RELEASE);
++}
++
++
++static int
++kernel_copyin_locked(const void *uaddr, unsigned long kaddr, unsigned long len) {
+   kernel_pipebuf_t buf = {0};
+ 
+   if(!kaddr || !uaddr || !len) {
+@@ -666,8 +693,8 @@ kernel_copyin(const void *uaddr, unsigned long kaddr, unsigned long len) {
+ }
+ 
+ 
+-int
+-kernel_copyout(unsigned long kaddr, void *uaddr, unsigned long len) {
++static int
++kernel_copyout_locked(unsigned long kaddr, void *uaddr, unsigned long len) {
+   kernel_pipebuf_t buf = {0};
+ 
+   if(!kaddr || !uaddr || !len) {
+@@ -697,6 +724,31 @@ kernel_copyout(unsigned long kaddr, void *uaddr, unsigned long len) {
+   return 0;
+ }
+ 
++
++int
++kernel_copyin(const void *uaddr, unsigned long kaddr, unsigned long len) {
++  int rc;
++
++  kernel_rw_lock();
++  rc = kernel_copyin_locked(uaddr, kaddr, len);
++  kernel_rw_unlock();
++
++  return rc;
++}
++
++
++int
++kernel_copyout(unsigned long kaddr, void *uaddr, unsigned long len) {
++  int rc;
++
++  kernel_rw_lock();
++  rc = kernel_copyout_locked(kaddr, uaddr, len);
++  kernel_rw_unlock();
++
++  return rc;
++}
++
++
+ int
+ kernel_setlong(unsigned long addr, unsigned long val) {
+   return kernel_copyin(&val, addr, sizeof(val));
+diff --git a/crt/syscall.h b/crt/syscall.h
+index 729550d..723ed33 100644
+--- a/crt/syscall.h
++++ b/crt/syscall.h
+@@ -33,6 +33,7 @@ along with this program; see the file COPYING. If not, see
+ #define SYS_setsockopt       105
+ #define SYS_stat             188
+ #define SYS_sysctl           202
++#define SYS_nanosleep        240
+ #define SYS___getcwd         326
+ #define SYS_mmap             477
+ #define SYS_lseek            478

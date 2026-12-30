@@ -15,7 +15,7 @@ verified state with evidence: `STATUS.md` (both German).
 - `src/web/` – the web page (HTTPS on base port + 1, off without a login): `web_auth.hpp`, `web_lines.hpp`, `web_plain.hpp` (plain HTTP gets a redirect) portable with
   tests in `tests/`; `web_login.cpp`, `web_server.cpp` host-only; `page/` HTML/JS/CSS and icon embedded into the ELF by
   `CMakeLists.txt`, each with its `Cache-Control` (`icon.png` is the app's `icon0.png` scaled to 96 px).
-- `patches/<dep>/` – patches applied on top of pinned sources; `deps.lock` pins every source by SHA256.
+- `patches/<dep>/` – patches applied on top of pinned sources (`patches/sdk/` by `scripts/Dockerfile`, to the SDK's start-up code); `deps.lock` pins every source by SHA256.
 - `app/` – the PS5 settings app `PPSA47989` (ps5-homebrew-ui, ShadowMountPlus title folder).
 - `tools/moonlight/` – automated Moonlight test client (pairing, smoke, reconnect, loss, A/V sync).
 - `docs/` – reverse-engineering notes (German), ADRs.

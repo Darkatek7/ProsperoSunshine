@@ -8,6 +8,12 @@
   what helps without a 4K screen: starting the console with the HDMI cable unplugged ([issue
   98](https://github.com/Darkatek7/ProsperoSunshine/issues/98)). It stays quiet when a game holds the output at 120 Hz.
 
+### Fixed
+
+- Two threads of the host can no longer disturb each other's kernel accesses. The SDK copies to and from the kernel in several steps
+  over one shared pipe, without a lock, so an access that overlapped with another could reach a wrong address. No report is
+  traced to this yet; it is a possible cause of a console that restarts or hangs.
+
 ## 1.0.0 (2026-12-29)
 
 The first stable release since 0.9.4. The sections of the release candidates below list what else came with it. Supported here

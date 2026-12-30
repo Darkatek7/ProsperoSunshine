@@ -303,10 +303,10 @@ Die zwei langen Spielsitzungen für den Release Candidate bleiben offen.
       hineinschreibt, während der Host `ReadHaptic` liest. Dabei wird kein Spiel berührt;
     - den Lautsprecher kann diese Anwendung nicht mitlesen, `sceAvcap2OpenPadSpk` ist gesperrt (Punkt 24);
     - erst danach entscheiden, ob sich am virtuellen Pad etwas ändern lässt.
-29. **Kernel-Zugriffe des Hosts nacheinander** (Issue 97): Das SDK liest und schreibt den Kernel über eine einzige Pipe ohne Sperre.
-    Die Aufnahme sucht ihre Funktionen unter `open_lock`, `profile_seat.c` nutzt eigene Sperren; beim Streamstart können sich beide
-    überschneiden. Das ist nicht als Ursache von Issue 97 belegt. Nach 1.0 eine gemeinsame, kurze Sperre nur um die Aufrufe
-    `kernel_*` legen, nicht um Aufrufe ins System oder das Laden von Modulen.
+29. **Kernel-Zugriffe des Hosts nacheinander** (Issue 97): eingebaut, auf der Konsole noch nicht geprüft. Das SDK liest und schreibt
+    den Kernel über eine einzige Pipe ohne Sperre; `patches/sdk/0001-kernel-serialize-copies.patch` legt eine um `kernel_copyin`
+    und `kernel_copyout`, für alle Payloads. Dass der Fehler Issue 97 oder den Neustart aus Issue 104 (14.42) verursacht hat, ist
+    nicht belegt.
 30. **Töne der App abschaltbar** (Issue 103): ein Schalter in den Einstellungen der App, nach 1.0.
 31. **4K auf 4.x** (Issue 100): Die Sonde auf 4.03 bekam mit 2160p H.264 Bilder mit 60 fps, bei Ausgabe 1080p und am
     29. Dezember 2026 auch bei Ausgabe 2160p. Ob der Strom wirklich 3840x2160 ist, zeigt erst sein Kopf; die Sonde
