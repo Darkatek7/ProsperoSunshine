@@ -718,6 +718,19 @@ inline bool handover_keeps(const std::optional<ProfileSet> &set, uint32_t picked
     return true;
 }
 
+// --- Notices ---
+
+// Said to a stream whose picked profile is in use. by_guess: the console's controller table can't be read on this firmware
+// (seen on 4.03 and 7.00) and no stream's controller plays as it, so it counts as in use only because it is signed in
+// (issue 106). Its device may then still get in as the console's user, where its list has the plain "PS5 Screen".
+inline std::string card_in_use_text(const std::string &who, const std::string &profile, bool by_guess, bool has_plain_screen) {
+    if (by_guess && has_plain_screen)
+        return who + " only watches: " + profile + " is signed in on the console. To play, leave the stream, turn off the "
+                                                   "controller at the console and start the PS5 Screen without a name";
+    return who + " only watches: " + profile +
+           " is in use on the console. To play, leave the stream and pick another profile in Moonlight";
+}
+
 // --- Without libSceMbus ---
 
 // While libSceMbus isn't up, no device can be bound to a profile, and the console asks who uses a new one unless exactly one

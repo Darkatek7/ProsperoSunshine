@@ -654,5 +654,15 @@ int main() {
         host.add(user2, "device-a");
         assert(starts_grace(host, user2, false) && !starts_grace(host, user2, true) && !starts_grace(host, 0, false));
     }
+    // Issue 106: a profile that only counts as in use as the controller table can't be read says what helps.
+    {
+        const std::string other = "Phone only watches: User1 is in use on the console. To play, leave the stream and pick another "
+                                  "profile in Moonlight";
+        assert(card_in_use_text("Phone", "User1", false, true) == other);
+        assert(card_in_use_text("Phone", "User1", true, false) == other);  // a device with a list has no plain PS5 Screen
+        assert(card_in_use_text("Phone", "User1", true, true) ==
+               "Phone only watches: User1 is signed in on the console. To play, leave the stream, turn off the controller at the "
+               "console and start the PS5 Screen without a name");
+    }
     return 0;
 }

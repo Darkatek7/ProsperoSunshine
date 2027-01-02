@@ -1011,9 +1011,12 @@ pad_open add_pad(input_raw_t &input, int nr, bool host, bool take_over) {
     // The stream only watches and stays so (card_in_use), until its player leaves it and picks another.
     const auto in_use = [&](uint32_t picked) {
         input.card_in_use[nr] = true;
+        bool stream_plays = false;
+        for (int m = 0; m < MAX_GAMEPADS && !stream_plays; ++m) stream_plays = input.pads[m] && input.seat[m] == picked;
+        const auto set = profiles_of(device.uuid);
         tell("the profile its stream was started for is in use"sv,
-             who + " only watches: " + profile_name(picked) +
-                 " is in use on the console. To play, leave the stream and pick another profile in Moonlight",
+             prospero::card_in_use_text(who, profile_name(picked), controller_table_told.load() == 0 && !stream_plays,
+                                        !set || set->free),
              true);
         return pad_open::watching;
     };

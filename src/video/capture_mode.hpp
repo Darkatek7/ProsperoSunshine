@@ -17,8 +17,9 @@ inline constexpr CaptureMode mode_360p{1, 640, 360}, mode_540p{2, 960, 540}, mod
 // From 1080 lines up, the largest mode that doesn't exceed the request. Below that, where the smaller modes are allowed, the
 // nearest by height, a tie going to the larger one: 960x544 (PS Vita) gets 960x540, 854x480 960x540, 1280x800 1280x720, and
 // 1600x900 keeps 1080p. Without them smaller requests get 1080p and the client scales it.
-// A request without a height gets 1080p.
-constexpr CaptureMode choose_capture_mode(int requested_height, bool large_modes_allowed, bool small_modes_allowed) {
+// A request without a height gets 1080p, and one for 1440p where the capture has no such mode (has_1440p, firmware 4.x) too.
+constexpr CaptureMode choose_capture_mode(int requested_height, bool large_modes_allowed, bool small_modes_allowed,
+                                          bool has_1440p = true) {
     if (requested_height <= 0) return mode_1080p;
     if (requested_height < mode_1080p.height && small_modes_allowed) {
         const auto distance = [requested_height](const CaptureMode &mode) {
@@ -31,7 +32,7 @@ constexpr CaptureMode choose_capture_mode(int requested_height, bool large_modes
     }
     if (!large_modes_allowed) return mode_1080p;
     if (requested_height >= mode_2160p.height) return mode_2160p;
-    if (requested_height >= mode_1440p.height) return mode_1440p;
+    if (requested_height >= mode_1440p.height && has_1440p) return mode_1440p;
     return mode_1080p;
 }
 

@@ -8,7 +8,7 @@ the PS5 screen, game audio and controller input over your LAN.
 > **Stable [1.0.0](https://github.com/Darkatek7/ProsperoSunshine/releases/tag/v1.0.0)** · [Changes](CHANGELOG.md)
 > Pairing, H.264, HEVC and HDR from 360p up to 4K at 30 or 60 fps, game audio, controller, keyboard and mouse input work end to end
 > with Moonlight on PC, in the browser (Moonlight Web) and on iPhone. For measured results and remaining issues on firmware 13.00, see [test notes](STATUS.md). Firmware 10.20 was tested by a contributor at 1080p. Users report streams on
-> 8.60, 9.60, 10.40, 11.20, 11.40, 12.20, 12.40, 12.70, 13.40, 13.42, 13.60, 14.00, 14.10, 14.23 and 14.42, not measured here ([what is verified](#what-is-verified)). A second device can join a running stream as another player, in its own codec, dynamic range or resolution up to 1080p. Not every client or game has
+> 7.00, 8.60, 9.60, 10.40, 11.20, 11.40, 12.20, 12.40, 12.70, 13.40, 13.42, 13.60, 14.00, 14.10, 14.23, 14.40 and 14.42, not measured here ([what is verified](#what-is-verified)). A second device can join a running stream as another player, in its own codec, dynamic range or resolution up to 1080p. Not every client or game has
 > been tried.
 
 ## How it works
@@ -66,13 +66,15 @@ more by being a good one. Per function and with the sources: [`docs/firmware-mat
 | 13.40 | user report with a log | H.264 at 1080p |
 | 13.42 | user report with a log (issue 87) | Host 0.9.4 streams H.264 at 1080p60 with sound. One capture loss after about 49 s, reopened in 1.9 s. The app failed with CE-105773-3 while it asked for 1 GiB of flexible memory; with 512 MiB (1.0.0-rc.3) it starts |
 | 13.60 | user reports with diagnostics | H.264, HEVC and HDR up to 4K at a 4K TV; sound is stereo |
-| 4.03 | [contributor tests](https://github.com/Darkatek7/ProsperoSunshine/pull/85), tested with 1.0.0-rc.2 by a contributor ([issue 75](https://github.com/Darkatek7/ProsperoSunshine/issues/75)) | H.264 at 1080p60 with game audio and virtual controller: ten streams without a missing frame. 1440p and 4K requests end as 1080p60; the 150 Mbit/s and below-1080p switches work. HEVC and HDR aren't offered. Not measured here. |
+| 4.03 | [contributor tests](https://github.com/Darkatek7/ProsperoSunshine/pull/85), tested with 1.0.0-rc.2 by a contributor ([issue 75](https://github.com/Darkatek7/ProsperoSunshine/issues/75)) | H.264 at 1080p60 with game audio and virtual controller: ten streams without a missing frame. 1440p requests end as 1080p60, and so do 4K ones without the experimental switch; with it a user's log shows 4K60 for over 7 minutes without a missing frame ([issue 100](https://github.com/Darkatek7/ProsperoSunshine/issues/100)), after 1.0.0. The 150 Mbit/s and below-1080p switches work. HEVC and HDR aren't offered. Not measured here. |
+| 7.00 | user report with a diagnostics report ([issue 106](https://github.com/Darkatek7/ProsperoSunshine/issues/106)) | 1.0.0: H.264 at 1080p60 with game audio and controller, four streams without a missing frame. The host can't read the console's list of controllers there, so a profile signed in on the console always says "Spectator only" and Take over has no effect: turn the DualSense off and use the plain "PS5 Screen" |
 | 4.00, 8.40 | user reports with logs | Earlier releases failed to open capture. The new 4.x path still needs a 4.00 test. |
 | 14.00 | user reports with a probe report ([issue 98](https://github.com/Darkatek7/ProsperoSunshine/issues/98)) | Test build `1.0.0-rc.3-fw1423-1` on a PS5 and a PS5 Pro: H.264 at 1080p60, and HEVC with the experimental switch for over 2 minutes, no missing frames. Releases up to 1.0.0-rc.5 pair but show no picture; fixed after it |
-| 14.10 | user report with a log ([issue 101](https://github.com/Darkatek7/ProsperoSunshine/issues/101)) | The same test build: H.264, and HEVC with the experimental switch, at 1080p60 over a day, one stream 56 minutes. A second capture channel broke the capture, so it is off on 14.x |
+| 14.10 | user report with a log ([issue 101](https://github.com/Darkatek7/ProsperoSunshine/issues/101)) | The same test build: H.264, and HEVC with the experimental switch, at 1080p60 over a day, one stream 56 minutes. A second capture channel broke the capture, so it is off on 14.x. On a PS5 Pro with 1.0.0 and the switches, HEVC and HDR streamed, 1440p with a 4K title in front and 120 Hz Output off; the home screen stayed at 1080p there ([issue 105](https://github.com/Darkatek7/ProsperoSunshine/issues/105)) |
 | 14.23 (PS5 Pro) | user report with numbers ([issue 95](https://github.com/Darkatek7/ProsperoSunshine/issues/95)) | Test build for 1.0.0-rc.4: H.264 at 1080p60; with the experimental switches HEVC and HDR up to 4K60, 150 Mbit/s asked for, no missing frames in 115 s. 1.0.0-rc.3 and older don't start there |
-| 14.42 | user report ([issue 98](https://github.com/Darkatek7/ProsperoSunshine/issues/98)) | A build after 1.0.0-rc.5: H.264 at 1080p60 with game audio (diagnostics report); HEVC at 1080p60 as well, by the user's account. A 1440p request ended as 1080p60 on a 1080p TV |
-| 14.20, 14.22, 14.40 | none | No report. 14.20 and 14.22 need 1.0.0-rc.4 or newer, 14.40 needs 1.0.0-rc.5 or newer |
+| 14.42 | user report ([issue 98](https://github.com/Darkatek7/ProsperoSunshine/issues/98)) | A build after 1.0.0-rc.5: H.264 at 1080p60 with game audio (diagnostics report); HEVC at 1080p60 as well, by the user's account. A 1440p request ended as 1080p60 on a 1080p TV. Another user's logs show HEVC HDR at 1440p60 with the experimental switches, no missing frames ([issue 104](https://github.com/Darkatek7/ProsperoSunshine/issues/104)) |
+| 14.40 (PS5 Pro) | user report with numbers ([issue 95](https://github.com/Darkatek7/ProsperoSunshine/issues/95)) | 1.0.0: H.264 at 1080p60 in a game, 0 % frames dropped. HEVC, HDR and sizes above 1080p not tried. Needs 1.0.0-rc.5 or newer |
+| 14.20, 14.22 | none | No report. They need 1.0.0-rc.4 or newer |
 
 | Client | Evidence | What is known |
 | --- | --- | --- |
@@ -441,7 +443,8 @@ controller on the profile and turns the controller at the console off; the game 
 next press, and the console says who took which profile over. Only a device that may play as that profile can (its card,
 its list of profiles, or as the console's user, by the rules above), and only when nothing but the controller at the
 console keeps it out: never a profile another stream's controller plays as, nor from a card one the host holds for
-another device. A device that can choose freely (**Risky** in **Devices**), or whose profiles aren't set yet, may play
+another device. It has no effect where the host can't read the console's list of controllers (seen on 4.03 and 7.00).
+A device that can choose freely (**Risky** in **Devices**), or whose profiles aren't set yet, may play
 as any profile, so it can turn off anyone's controller at the console; give it only its own profiles before turning
 this on.
 - The same hold asks another player for their controller (passing the controller, above) wherever a stream only watches
@@ -915,6 +918,8 @@ If you try it from outside, an issue with `sunshine.log` and what happened helps
 - Moonlight can't wake the console. It wakes a host with a Wake-on-LAN packet, and the PS5 ignores those: it only wakes for
   Remote Play's own wake message. The host can't help either, because the console stops it in rest mode. To wake the console
   from your phone, use a Remote Play client that can wake it, such as chiaki-ng, then start Moonlight.
+  Without a PSN account, [ps5-wakeup](https://github.com/second-reality/ps5-wakeup) wakes a console in rest mode through its
+  Spotify Connect service, by its author's account ([issue 69](https://github.com/Darkatek7/ProsperoSunshine/issues/69)); we haven't tested it.
   A console that is fully off needs extra hardware: the separate project
   [PS5 Remote](https://github.com/cosmicflow2512/ps5-remote-esp32) uses an ESP32 to turn it on over Bluetooth and to run
   menu macros, such as signing in and starting the jailbreak. We haven't tested it, and the host doesn't talk to it.

@@ -6,7 +6,7 @@
 // constructor constants are left out, the mode group (0xf8 up to 0x148, with the request kind at 0x100) stays zero.
 // Measured on one console, 4.03, by that contributor with Moonlight for Windows: OpenVideo and Start return 0, and H.264
 // 1080p60 with game audio streamed for 320 s and 389 s; the rate fields work (39717 kbit/s sent for 38988 asked). Not tried:
-// HEVC (4.03 has no ReadVideo2), 1440p, 4K, modes below 1080p and the other 4.x versions. The firmware probe fits the layout:
+// HEVC (4.03 has no ReadVideo2), a 4K stream and the other 4.x versions. The firmware probe fits the layout:
 // the words the validator guards on 4.03 are 0x80, 0x100, 0x21c and 0x228 (9.60 and 13.00: 0x80, 0x168, 0x1d8, 0x2a8), and
 // 0x100, 0x21c and 0x228 are this layout's kind, mask mode and mask mode + 0xc. libSceAvcap2's OpenVideo sits at 0x340 on
 // 4.03, as that profile says. docs/firmware-4.md has the rest.
@@ -29,8 +29,8 @@ static inline int ps_legacy4_firmware(uint32_t firmware) { return ps_exp_legacy4
 
 // The host's resolution (1 = 640x360, 2 = 960x540, 3 = 1280x720, 4 = 1920x1080, 5 = 2560x1440, 6 = 3840x2160) as the
 // capture service of 4.x numbers it: 480, 640, 960, 1280, 1920, 3840 wide, so 360p to 1080p keep their numbers, 2160p is 5,
-// and there is no 1440p (it becomes 1080p). The host asks for nothing above 1080p there (the switch for it does nothing, and
-// capture_mode.hpp caps a client's request), so 5 and 6 only come from the firmware probe, from the profile and untested.
+// and there is no 1440p (it becomes 1080p). The host never asks for 1440p there (capture_mode.hpp gives such a client 1080p),
+// and for 2160p only with the switch: on 4.03 the firmware probe got 3840x2160 H.264 at 60 fps with it (issue 100).
 static inline uint32_t ps_legacy4_resolution(uint32_t resolution)
 {
     if (resolution >= 6) return 5;

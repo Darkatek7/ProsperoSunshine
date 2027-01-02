@@ -111,7 +111,7 @@ const std::vector<OptionSpec> &option_specs()
         // src/input/take_over.hpp). Off, a stream's controller only watches while a controller at the console plays as
         // its profile. It has the tile Keys by game had: the page has no room for a fifth Controller tile.
         {G::controller, I::sliders, "take_over_at_console", "Take over",
-         "On: a stream that only watches as a controller at the console has its profile takes it with Up+Triangle held 2 s.",
+         "On: a stream that only watches as a controller at the console has its profile takes it with Up+Triangle held 2 s. Not on 4.03 or 7.00.",
          OptionKind::toggle, "Off", {}, 0, 0, 1, 0},
         };
         // The Experimental switches, which the host reads itself (src/sunshine/main_ps5.cpp), not Sunshine.

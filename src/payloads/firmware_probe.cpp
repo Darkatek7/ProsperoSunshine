@@ -1204,7 +1204,7 @@ void phase_modes() {
     const char *names[] = {"360p60", "540p60", "720p60", "1080p30", "1440p60", "2160p60"};
     if (working.legacy4)
         out("  4.x: H.264 only. 1440p is 1080p in that record (no 2560 wide mode) and 2160p is numbered 5 there; the host asks for "
-            "neither");
+            "2160p only with its switch");
     for (uint32_t codec = 0; codec < 2; codec++)
         for (size_t i = 0; i < 6; i++) {
             if (working.legacy4 && codec == 1) continue;

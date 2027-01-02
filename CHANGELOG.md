@@ -7,6 +7,15 @@
 - A stream that asks for 1440p or 4K while the console's output is too small for it now says so on the screen when it starts, and
   what helps without a 4K screen: starting the console with the HDMI cable unplugged ([issue
   98](https://github.com/Darkatek7/ProsperoSunshine/issues/98)). It stays quiet when a game holds the output at 120 Hz.
+- 4K with H.264 on firmware 4.x, behind the experimental switch "1440p and 4K", which had no effect there
+  ([issue 100](https://github.com/Darkatek7/ProsperoSunshine/issues/100)). A user streams 3840x2160 at 60 fps on 4.03 with it, over
+  seven minutes without a missing frame. That firmware has no 1440p mode, so a device that asks for 1440p gets 1080p.
+
+### Changed
+
+- Where the host can't read which controllers are at the console (seen on firmware 4.03 and 7.00), a stream kept out of its profile
+  now hears what helps: turn off the controller at the console and start the plain "PS5 Screen". The Take over setting
+  says that it doesn't work there ([issue 106](https://github.com/Darkatek7/ProsperoSunshine/issues/106)).
 
 ### Fixed
 

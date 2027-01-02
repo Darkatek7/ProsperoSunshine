@@ -371,11 +371,13 @@ static void experimental_tests()
     CHECK(diag::experimental_needed(0x13600000, "experimental_high_bitrate"));
     CHECK(diag::experimental_needed(0x12400000, "experimental_high_bitrate"));
     CHECK(diag::experimental_needed(0, "experimental_high_bitrate"));
-    // 4.x (docs/firmware-4.md): no HEVC, HDR or 1440p/4K there, so those switches do nothing; the rate has fields to act on.
-    for (const char *key : {"experimental_hevc", "experimental_hdr", "experimental_large_modes"}) {
+    // 4.x (docs/firmware-4.md): no HEVC or HDR there, so those switches do nothing; 4K and the rate can be tried.
+    for (const char *key : {"experimental_hevc", "experimental_hdr"}) {
         CHECK(!diag::experimental_needed(0x04030000, key));
         CHECK(diag::experimental_no_effect(0x04030000, key));
     }
+    CHECK(diag::experimental_needed(0x04030000, "experimental_large_modes"));
+    CHECK(!diag::experimental_no_effect(0x04030000, "experimental_large_modes"));
     CHECK(diag::experimental_needed(0x04030000, "experimental_high_bitrate"));
     CHECK(!diag::experimental_no_effect(0x04030000, "experimental_high_bitrate"));
     CHECK(diag::experimental_needed(0x04030000, "experimental_small_modes"));

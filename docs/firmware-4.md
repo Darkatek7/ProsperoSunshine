@@ -59,8 +59,11 @@ unter 9.60“); sie sind nicht umgesetzt.
 | Maskenmodus und Rest | `0x21c`, `0x220`, `0x228`, `0x22c` | 2, `0x10` (64 Bit), 1, Byte 1 |
 
 Die Auflösungsnummern sind die der 4.x-Liste (480, 640, 960, 1280, 1920, 3840 Pixel breit): 360p bis 1080p behalten ihre Nummern
-1 bis 4, 2160p wäre 5, und es gibt kein 1440p (es würde 1080p). Der Host fragt auf 4.x nichts über 1080p an (unten); die Zuordnung
-für 5 und 6 ist die des Profils und ungeprüft.
+1 bis 4, 2160p wäre 5, und es gibt kein 1440p (es würde 1080p). 2160p als 5 ist auf 4.03 belegt: Mit der Sonde aus 1.0.0 (Issue 100, 29. Dezember 2026,
+Ausgabe 2160p, Home-Bildschirm, Ressource 182, 6 Mbit/s) nahm ein Nutzer 60 Bilder in 3840x2160 auf, H.264 Main, Level 6.0,
+59,94 fps, fehlerfrei dekodiert. Es ist kein hochskaliertes 1080p: einmal auf 1080p und zurück gerechnet weicht das Bild deutlich
+ab (38,6 dB PSNR; die 1080p-Aufnahme desselben Bildschirms, auf 4K vergrößert, 50,4 dB). Der Host fragt 2160p nur mit dem Schalter
+an, 1440p nie.
 
 **Die Wörter, die der Validator auf 4.03 schützt**, fand die Firmware-Sonde: `0x80`, `0x100`, `0x21c`, `0x228` (9.60 und 13.00:
 `0x80`, `0x168`, `0x1d8`, `0x2a8`). In diesem Datensatz sind `0x100`, `0x21c` und `0x228` die Art, der Maskenmodus und der Maskenmodus
@@ -76,12 +79,13 @@ Offsets baut oder liest, fragt zuerst `ps_capture_legacy_record()` und nimmt `ps
 | --- | --- | --- |
 | H.264 bis 1080p60 | an | gemessen |
 | HEVC, HDR | **nicht angeboten, der Schalter wirkt nicht** | `ReadVideo2`, `ReadVideo3`, `GetNonVclNalUnitStream3`, `GetImagePasteMemory`, `GetVideoEncoderCapability` und sechs weitere Exporte fehlen auf 4.03; ohne `ReadVideo2` kann der Host HEVC nicht lesen. Der Datensatz hat auch kein Wort für den Codec |
-| 1440p und 4K | **nicht angeboten, der Schalter wirkt nicht** | der Datensatz hat kein 1440p, und 2160p ist nur eine Vermutung. Ein Client, der 1440p oder 4K verlangt, bekommt 1080p, wie auf jeder Firmware ohne diese Modi (`choose_capture_mode` in `src/video/capture_mode.hpp`; `tests/capture_mode_test.cpp`, `tests/experimental_test.cpp`) |
+| 4K | Schalter „1440p and 4K“ | die Sonde bekam auf 4.03 echtes 3840x2160 mit 60 fps (oben); ein Nutzer streamte damit 437 s ohne fehlendes Bild, 30988 kbit/s (LAN, Log vom 31. Dezember 2026, Issue 100) |
+| 1440p | **nicht angeboten** | der Datensatz hat kein 1440p. Ein Client, der es verlangt, bekommt 1080p, auch mit dem Schalter (`choose_capture_mode` in `src/video/capture_mode.hpp`; `tests/capture_mode_test.cpp`, `tests/experimental_test.cpp`) |
 | Modi unter 1080p | Schalter „Unter 1080p“ | der Datensatz kennt 360p bis 720p, auf 4.x nicht gemessen |
 | Bitrate über 50 Mbit/s | Schalter „150 Mbit/s“ | der Datensatz hat Rate-Felder und die 4.03-Messung folgt dem Verlangten; über 50 Mbit/s nicht gemessen |
 
-In der App und auf der Web-Seite steht bei HEVC, HDR und 1440p/4K auf 4.x „No effect here“ (mit eigener Hilfe je Schalter), beim
-Schalter für die Bitrate nicht mehr (`ps_exp_legacy4` und `ps_exp_short_record` in `app/src/psapp/experimental_list.h`).
+In der App und auf der Web-Seite steht bei HEVC und HDR auf 4.x „No effect here“ (mit eigener Hilfe je Schalter), bei den
+Schaltern für 4K und die Bitrate nicht mehr (`ps_exp_legacy4` und `ps_exp_short_record` in `app/src/psapp/experimental_list.h`).
 Die Stream-Auswertung der Web-Seite behandelt den Encoder auf 4.x wie auf 13.00 als einen, der der Rate folgt (`rate_honoured`).
 
 ## Der Insert-Aufruf des Pads
@@ -108,6 +112,8 @@ Form gegangen ist.
   (`kernel_get_fw_version`), und danach richtet sich alles hier.
 
 ## Prüfrunde auf 4.03 (vereinbart in Issue 75, gelaufen am 15. Dezember 2026, Ergebnis oben)
+
+Seitdem geändert: Der Schalter für 1440p und 4K wirkt auf 4.x (Issue 100), die Punkte 2 und 3 gelten so nur ohne ihn.
 
 Mit einem Testbuild dieses Stands, auf derselben Konsole:
 
